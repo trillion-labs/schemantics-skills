@@ -17,7 +17,7 @@ HEADER = """<Model name="schemantics" uri="https://schemantics.ai/plant">
   <Import prefix="Core" source="https://data.dexpi.org/models/2.0.1/Core.xml"/>
   <Import prefix="Plant" source="https://data.dexpi.org/models/2.0.1/Plant.xml"/>
 </Model>"""
-LOCATION = {"field": "Field", "control-room": "CentralLocation", "local-panel": "LocalPanel"}
+LOCATION = {"field": "Field", "control-room": "CentralLocation", "local-panel": "ControlPanel"}  # DEXPI 2.0.1 literals
 
 
 def _comp(parent, prop: str):

@@ -6,6 +6,8 @@ change to a copy of the original, validate, return the bytes. Unchanged objects 
 
 from __future__ import annotations
 
+import re
+
 import copy
 from dataclasses import dataclass, field
 
@@ -18,7 +20,7 @@ from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
 from .project import project
-from .xml import components, index_ids, parse, refs, set_string
+from .xml import components, index_ids, parse, refs, set_multilanguage, set_reference, set_string
 
 
 class ExportInvalid(Exception):
@@ -82,22 +84,29 @@ class _Overlay:
     def apply(self, d: dict) -> None:
         added_items = {a["uid"] for a in d["added"]["items"]}
         for ch in d["changed"]:
-            if ch["type"] == "line" and "path" in ch["fields"]:
-                old, new = ch["fields"]["path"]
-                for pos, uid in enumerate(new):
-                    if uid in added_items and uid not in old:
-                        self._insert_component(ch["uid"], new, pos)
-                        self.handled.add(uid)
-                rest = {k: v for k, v in ch["fields"].items() if k != "path"}
-                if rest:
-                    self.report.append(f"not exported yet: line {ch['uid']} fields {sorted(rest)}")
-            elif ch["type"] == "item" and set(ch["fields"]) <= {"tag", "position"}:
-                if "tag" in ch["fields"]:
-                    self._retag(ch["uid"], ch["fields"]["tag"][1])
-                if "position" in ch["fields"]:
+            if ch["type"] == "line":
+                fields = dict(ch["fields"])
+                if "path" in fields:
+                    old, new = fields.pop("path")
+                    for pos, uid in enumerate(new):
+                        if uid in added_items and uid not in old:
+                            self._insert_component(ch["uid"], new, pos)
+                            self.handled.add(uid)
+                left = self._line_data(ch["uid"], fields)
+                if left:
+                    self._not_written(ch["uid"], left)
+            elif ch["type"] == "item":
+                fields = dict(ch["fields"])
+                if "tag" in fields:
+                    self._retag(ch["uid"], fields.pop("tag")[1])
+                if "position" in fields:
+                    fields.pop("position")
                     self._redraw(ch["uid"])
+                left = self._item_data(ch["uid"], fields)
+                if left:
+                    self._not_written(ch["uid"], left)
             else:
-                self.report.append(f"not exported yet: {ch['type']} {ch['uid']} fields {sorted(ch['fields'])}")
+                self._not_written(ch["uid"], ch["fields"])
         for a in d["added"]["items"]:
             if a["uid"] not in self.handled:
                 item = self.objs[a["uid"]]
@@ -122,11 +131,61 @@ class _Overlay:
         if obj is None:
             return
         if item["kind"] == "instrument":
-            self.report.append(f"not exported yet: instrument retag {tag}")
+            letters, number = _split_instrument_tag(tag or "")
+            set_string(obj, "ProcessInstrumentationFunctionCategory", letters[:1])
+            set_string(obj, "ProcessInstrumentationFunctions", letters[1:])
+            set_string(obj, "ProcessInstrumentationFunctionNumber", number)
             return
         prop = "TagName" if item["kind"] == "equipment" else component_number_property(item["class"])
         if prop:
             set_string(obj, prop, tag or "")
+
+    # DEXPI 2.0.1 has no place for these: say so instead of dropping them silently
+    NOT_IN_DEXPI = {"fail_position", "normal_position", "actuator", "size"}
+
+    def _not_written(self, uid: str, fields) -> None:
+        o = self.objs.get(uid) or self.base.get(uid) or {}
+        name = o.get("tag") or o.get("line_number") or o.get("class") or uid
+        for f in sorted(fields):
+            why = "DEXPI 2.0.1 has no property for it" if f in self.NOT_IN_DEXPI else "not exported yet"
+            self.report.append(f"{name}: {f} not written ({why})")
+
+    def _item_data(self, uid: str, fields: dict) -> list[str]:
+        """Write name and location; return the fields DEXPI cannot carry."""
+        obj = self.ids.get(self.did(uid))
+        item = self.objs[uid]
+        left = []
+        for key, (_, new) in fields.items():
+            if obj is not None and key == "name" and item["kind"] == "equipment":
+                set_multilanguage(obj, "EquipmentDescription", new or "")
+            elif (
+                obj is not None
+                and key == "name"
+                and item["kind"] == "piping_component"
+                and _has_prop(item["class"], "PipingComponentName")
+            ):
+                set_string(obj, "PipingComponentName", new or "")
+            elif obj is not None and key == "location" and item["kind"] == "instrument":
+                set_reference(
+                    obj, "Location", f"Plant/Enumerations.LocationClassification.{LOCATION_LITERAL.get(new, 'Field')}"
+                )
+            else:
+                left.append(key)
+        return left
+
+    def _line_data(self, uid: str, fields: dict) -> list[str]:
+        """Line data lives on the segment (size, service, spec) and its piping system (line number)."""
+        seg = self.ids.get(self.did(uid))
+        left = []
+        for key, (_, new) in fields.items():
+            prop = {"size": "NominalDiameterRepresentation", "service": "FluidCode", "spec": "PipingClassCode"}.get(key)
+            if seg is not None and prop:
+                set_string(seg, prop, new or "")
+            elif seg is not None and key == "line_number":
+                set_string(seg.getparent().getparent(), "LineNumber", new or "")
+            else:
+                left.append(key)
+        return left
 
     def _insert_component(self, line_uid: str, path: list[str], pos: int) -> None:
         seg = self.ids[self.did(line_uid)]
@@ -262,6 +321,22 @@ class _Overlay:
         dia = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.Diagram")
         groups = dia.find("Components[@property='Groups']")
         groups.append(representation(represents, shape_id, placement, extent, node_ids))
+
+
+LOCATION_LITERAL = {"field": "Field", "control-room": "CentralLocation", "local-panel": "ControlPanel"}
+
+
+def _split_instrument_tag(tag: str) -> tuple[str, str]:
+    """'PI-4712.09' -> ('PI', '4712.09')."""
+    m = re.match(r"^\s*([A-Za-z]+)[\s_-]*(.*)$", tag)
+    return (m.group(1).upper(), m.group(2).strip()) if m else ("", tag)
+
+
+def _has_prop(cls: str, prop: str) -> bool:
+    from .classes import metamodel, qualified
+
+    q = qualified(cls)
+    return bool(q) and prop in metamodel().props(q)
 
 
 def _components(parent, prop: str):

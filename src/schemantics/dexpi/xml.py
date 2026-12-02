@@ -81,6 +81,31 @@ def set_string(obj, prop: str, value: str) -> None:
     s.text = value
 
 
+def _data_slot(obj, prop: str):
+    e = obj.find(f"Data[@property='{prop}']")
+    if e is None:
+        e = etree.SubElement(obj, "Data", property=prop)
+        _place_data(obj, e)
+    for c in list(e):
+        e.remove(c)
+    return e
+
+
+def set_multilanguage(obj, prop: str, value: str, lang: str = "en") -> None:
+    """A Core/DataTypes.MultiLanguageString with one language, as DEXPI writes descriptions."""
+    e = _data_slot(obj, prop)
+    mls = etree.SubElement(e, "AggregatedDataValue", type="Core/DataTypes.MultiLanguageString")
+    strings = etree.SubElement(mls, "Data", property="SingleLanguageStrings")
+    sls = etree.SubElement(strings, "AggregatedDataValue", type="Core/DataTypes.SingleLanguageString")
+    etree.SubElement(etree.SubElement(sls, "Data", property="Language"), "String").text = lang
+    etree.SubElement(etree.SubElement(sls, "Data", property="Value"), "String").text = value
+
+
+def set_reference(obj, prop: str, data: str) -> None:
+    """An enumeration value, e.g. Plant/Enumerations.LocationClassification.Field."""
+    etree.SubElement(_data_slot(obj, prop), "DataReference", data=data)
+
+
 def _place_data(obj, e) -> None:
     """Keep Data children sorted by property name, as DEXPI writers do."""
     obj.remove(e)

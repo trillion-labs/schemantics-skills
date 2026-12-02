@@ -20,6 +20,7 @@ from ..model.ulid import new_uid
 PROV = {"source": "moc-edit"}
 GAP = 0.006
 ATTR_KEYS = {"tag", "name", "size", "actuator", "fail_position", "normal_position", "location"}
+LINE_KEYS = {"line_number", "size", "service", "spec"}
 
 
 class ChangeRefused(Exception):
@@ -208,7 +209,7 @@ def add_signal(root: Path, *, frm: str, to: str, type: str, purpose: str) -> dic
 def set_attribute(root: Path, *, ref: str, key: str, value: str) -> dict:
     def fn(plant: Plant) -> set[str]:
         rel, t, obj = _locate(plant, ref)
-        if key in ATTR_KEYS:
+        if (t == "line" and key in LINE_KEYS) or (t != "line" and key in ATTR_KEYS):
             obj[key] = value
         elif key.startswith("attributes."):
             obj.setdefault("attributes", {})[key.split(".", 1)[1]] = value

@@ -10,7 +10,7 @@ from .classes import is_a
 from .geometry import owner_bboxes, read_sheet
 from .xml import components, data_str, index_ids, local, package, parse, refs
 
-LOCATION = {"Field": "field", "CentralLocation": "control-room", "LocalPanel": "local-panel"}
+LOCATION = {"Field": "field", "CentralLocation": "control-room", "ControlPanel": "local-panel"}
 MIN_BOX = 0.004
 
 
