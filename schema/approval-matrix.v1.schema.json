@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/trillion-labs/schemantics-skills/schema/approval-matrix.v1.schema.json",
+  "title": "moc/approval-matrix.yaml, schema v1",
+  "description": "Who signs off what. .github/CODEOWNERS is generated from this file: for each discipline and each scope entry, one CODEOWNERS line `<path-glob> <team>`. Tag patterns cannot be expressed in CODEOWNERS; they are enforced by the Action's approval check instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "disciplines"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "disciplines": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9-]*$"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["display", "team"],
+        "properties": {
+          "display": {"type": "string"},
+          "team": {"type": "string", "pattern": "^@[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", "description": "GitHub team, e.g. @acme/process-eng."},
+          "units": {"type": "array", "items": {"type": "string"}, "description": "Unit ids (folders under units/); empty or absent = all units."},
+          "tag_patterns": {"type": "array", "items": {"type": "string"}, "description": "Regexes on item tags, e.g. ^(PSV|PSE|LSHH|PSHH)-; a change touching a matching item requires this discipline."}
+        }
+      }
+    }
+  },
+  "examples": [
+    {"schema_version": 1, "disciplines": {
+      "process": {"display": "Process", "team": "@acme/process-eng"},
+      "instrument-control": {"display": "Instrument and control", "team": "@acme/ic", "tag_patterns": ["^[A-Z]{1,2}(T|I|C|S|SH|SL|SHH|SLL|V|Y)-"]},
+      "process-safety": {"display": "Process safety", "team": "@acme/psm", "tag_patterns": ["^(PSV|PSE|[A-Z]SHH|[A-Z]SLL)-"]},
+      "operations": {"display": "Operations", "team": "@acme/ops", "units": ["unit-321-bulk-powder"]},
+      "maintenance": {"display": "Maintenance", "team": "@acme/maint"}}}
+  ]
+}

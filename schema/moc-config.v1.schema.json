@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/trillion-labs/schemantics-skills/schema/moc-config.v1.schema.json",
+  "title": "moc/config.yaml, schema v1",
+  "description": "MOC lifecycle wording and rules for one plant repo. `plant-moc init` writes it from a preset; every label can be renamed. Stage keys are fixed (code depends on them); display names are free.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "preset", "stages", "revision"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "preset": {"enum": ["ccps", "kosha", "custom"]},
+    "language": {"enum": ["en", "ko"], "default": "en"},
+    "moc_number": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "permanent": {"type": "string", "default": "MOC-{yyyy}-{nnn}"},
+        "temporary": {"type": "string", "default": "TMOC-{yyyy}-{nnn}"}
+      }
+    },
+    "stages": {
+      "description": "Exactly these seven keys, in this order. Label on GitHub = 'moc:' + key.",
+      "type": "array", "minItems": 7, "maxItems": 7,
+      "prefixItems": [
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "initiated"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "screened"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "hazard-review"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "authorized"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "implemented"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "pssr-complete"}}},
+        {"$ref": "#/$defs/stage", "properties": {"key": {"const": "closed-out"}}}
+      ]
+    },
+    "types": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "temporary": {"type": "object", "additionalProperties": false, "properties": {
+          "display": {"type": "string", "default": "Temporary MOC"},
+          "max_days": {"type": "integer", "minimum": 1, "default": 90}}},
+        "emergency": {"type": "object", "additionalProperties": false, "properties": {
+          "display": {"type": "string", "default": "Emergency MOC"},
+          "authorize_within_days": {"type": "integer", "minimum": 1, "default": 7}}}
+      }
+    },
+    "revision": {
+      "type": "object", "additionalProperties": false, "required": ["style"],
+      "properties": {
+        "style": {"enum": ["letters-then-numbers", "numbers", "letters"], "description": "letters-then-numbers: A, B, C… before construction, 0, 1, 2… after."},
+        "cloud_color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "default": "#d23f31"},
+        "statuses": {"type": "object", "description": "Display names for plant.v1 revision.status values.",
+                      "propertyNames": {"enum": ["draft", "issued-for-review", "issued-for-approval", "issued-for-construction", "as-built", "superseded"]},
+                      "additionalProperties": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "stage": {
+      "type": "object", "additionalProperties": false, "required": ["key", "display", "required_approvals"],
+      "properties": {
+        "key": {"type": "string"},
+        "display": {"type": "string", "minLength": 1},
+        "required_approvals": {
+          "description": "Disciplines (keys of approval-matrix.yaml) that must approve before this stage can be recorded.",
+          "type": "array", "items": {"type": "string"}
+        },
+        "required_checks": {"type": "array", "items": {"enum": ["model-valid", "dexpi-valid", "impact-screen", "codeowners-match", "no-overlap", "decisions-resolved"]}}
+      }
+    }
+  },
+  "examples": [
+    {"schema_version": 1, "preset": "ccps", "language": "en",
+     "stages": [
+       {"key": "initiated", "display": "Initiated", "required_approvals": []},
+       {"key": "screened", "display": "Screened", "required_approvals": ["process"]},
+       {"key": "hazard-review", "display": "Hazard review", "required_approvals": ["process-safety"], "required_checks": ["impact-screen", "decisions-resolved"]},
+       {"key": "authorized", "display": "Authorized", "required_approvals": ["process", "instrument-control", "process-safety", "operations"], "required_checks": ["model-valid", "dexpi-valid", "codeowners-match", "no-overlap"]},
+       {"key": "implemented", "display": "Implemented", "required_approvals": ["maintenance"]},
+       {"key": "pssr-complete", "display": "PSSR complete", "required_approvals": ["operations", "process-safety"]},
+       {"key": "closed-out", "display": "Closed out", "required_approvals": ["process"]}],
+     "revision": {"style": "letters-then-numbers"}},
+    {"schema_version": 1, "preset": "kosha", "language": "ko",
+     "stages": [
+       {"key": "initiated", "display": "변경 요청", "required_approvals": []},
+       {"key": "screened", "display": "검토", "required_approvals": ["process"]},
+       {"key": "hazard-review", "display": "위험성평가", "required_approvals": ["process-safety"], "required_checks": ["impact-screen", "decisions-resolved"]},
+       {"key": "authorized", "display": "승인", "required_approvals": ["process", "instrument-control", "process-safety", "operations"], "required_checks": ["model-valid", "dexpi-valid", "codeowners-match", "no-overlap"]},
+       {"key": "implemented", "display": "시행", "required_approvals": ["maintenance"]},
+       {"key": "pssr-complete", "display": "가동 전 점검", "required_approvals": ["operations", "process-safety"]},
+       {"key": "closed-out", "display": "완료", "required_approvals": ["process"]}],
+     "revision": {"style": "letters-then-numbers"}}
+  ]
+}
