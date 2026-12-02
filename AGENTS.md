@@ -4,4 +4,4 @@
 - Checks: `uv run pytest`, `uv run ruff check .`, `pre-commit run --all-files`; viewer: `npm --prefix viewer test`.
 - Test first. Every plant-file write goes through `ChangeSet`; Claude changes plants only through `schemantics change …`.
 - Engineer-facing text never uses git words (branch, commit, merge, pull request, PR, YAML); keep it in `src/schemantics/strings/en.yaml` and `viewer/src/strings.ts`.
-- No AGPL/GPL code shipped; `third_party/pidkg/` is vendored MIT code (see its NOTICE). No non-commercial data in the repo.
+- No AGPL/GPL code shipped; `src/schemantics/_vendor/pidkg/` is vendored MIT code (see its NOTICE). No non-commercial data in the repo.

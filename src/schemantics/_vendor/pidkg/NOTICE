@@ -1,0 +1,5 @@
+Vendored from ScottDuncanAI/PID-to-Knowledge-Graph (MIT, see LICENSE in this folder)
+https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph @ 97e27f66ec3a
+Files: skills/pid-to-kg/scripts/pidkg/dexpi/{metamodel.py,validate.py}, skills/pid-to-kg/references/dexpi/2.0.1/*
+Change: metamodel.py MODEL_DIR points at ./models/2.0.1 (one line). Model files © DEXPI Initiative, CC BY 4.0 (see models/2.0.1/SOURCE.md).
+Planned replacement: own validator after the PoC (TODOS.md).

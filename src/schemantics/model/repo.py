@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import subprocess
 from pathlib import Path
 
@@ -47,6 +48,21 @@ def init_repo(root: Path, name: str) -> None:
     _git(root, "commit", "-qm", f"Plant {name} set up")
 
 
+def rev_tag(drawing_number: str, rev: str) -> str:
+    return f"{re.sub(r'[^A-Za-z0-9._-]+', '-', drawing_number).strip('-')}/rev-{rev}"
+
+
+def record_revision(root: Path, sheets: list[str], message: str) -> None:
+    """Save the current plant files as the revision already written in each sheet (used by imports)."""
+    root = Path(root)
+    plant = Plant.load(root)
+    _git(root, "add", "-A", "--", *_existing(root))
+    _git(root, "commit", "-qm", message)
+    for rel in sheets:
+        s = plant.sheets[rel]["sheet"]
+        _git(root, "tag", rev_tag(s["drawing_number"], s["revisions"][-1]["rev"]))
+
+
 def _next_rev(revisions: list[dict]) -> str:
     numbers = [int(r["rev"]) for r in revisions if str(r["rev"]).isdigit()]
     return str(max(numbers) + 1 if numbers else 0)
@@ -74,7 +90,7 @@ def revise(root: Path, sheets: list[str], description: str) -> dict[str, str]:
         _git(root, "add", "-A", "--", *_existing(root))
         _git(root, "commit", "-qm", f"{description} ({', '.join(f'{r} rev {v}' for r, v in new.items())})")
         for rel, rev in new.items():
-            _git(root, "tag", f"{plant.sheets[rel]['sheet']['drawing_number']}/rev-{rev}")
+            _git(root, "tag", rev_tag(plant.sheets[rel]["sheet"]["drawing_number"], rev))
     return new
 
 

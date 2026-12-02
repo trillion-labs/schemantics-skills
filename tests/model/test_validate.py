@@ -1,5 +1,3 @@
-import pytest
-
 from schemantics.model.plant import Plant
 from schemantics.model.validate import validate
 from tests.conftest import U, minimal_sheet, write_plant
@@ -79,7 +77,6 @@ def test_rule4_bbox_order(tmp_path, sheet):
     assert "R4" in rules(Plant.load(write_plant(tmp_path, {"units/u/a.plant.yaml": sheet})))
 
 
-@pytest.mark.xfail(reason="needs Task 4 vendored metamodel", strict=True)
 def test_rule5_class_kind_mismatch(tmp_path, sheet):
     sheet["items"][0]["class"] = "BallValve"  # equipment kind with a valve class
     assert "R5" in rules(Plant.load(write_plant(tmp_path, {"units/u/a.plant.yaml": sheet})))

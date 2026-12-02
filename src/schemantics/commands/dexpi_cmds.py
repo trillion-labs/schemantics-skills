@@ -1,0 +1,101 @@
+"""import-dexpi and export subcommands."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+from ..cli import register
+from ..dexpi.overlay import ExportInvalid, export_sheet
+from ..dexpi.project import WrongDexpiVersion, project
+from ..dexpi.xml import data_str, parse
+from ..model.changeset import ChangeSet
+from ..model.lock import plant_lock
+from ..model.plant import Plant, UnknownRef, dump_yaml, normalize_tag
+from ..model.repo import record_revision
+from ..model.sources import check_sources, source_hashes_after
+from ..strings import say
+
+
+def slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "sheet"
+
+
+def _cfg_import(p):
+    p.add_argument("file")
+    p.add_argument("--unit", required=True, help="unit folder name, e.g. area-47")
+    p.add_argument("--drawing", help="drawing number (default: from the file)")
+    p.add_argument("--root", default=".")
+
+
+@register("import-dexpi", _cfg_import)
+def cmd_import(args) -> int:
+    root, src = Path(args.root), Path(args.file)
+    data = src.read_bytes()
+    try:
+        xml = parse(data)
+        meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
+        drawing = args.drawing or (data_str(meta, "DrawingNumber") if meta is not None else None) or src.stem
+        unit = slug(args.unit)
+        name = slug(drawing)
+        rel_sheet, rel_src = f"units/{unit}/{name}.plant.yaml", f"units/{unit}/{name}.dexpi-source.xml"
+        sheet = project(data, drawing_number=drawing, source_file=rel_src)
+    except WrongDexpiVersion as e:
+        print(str(e))
+        return 1
+    with plant_lock(root):
+        index = yaml.safe_load((root / "plant.yaml").read_text())
+        units = index.setdefault("units", [])
+        entry = next((u for u in units if u["id"] == unit), None)
+        if entry is None:
+            entry = {"id": unit, "name": args.unit, "sheets": []}
+            units.append(entry)
+        if rel_sheet not in entry["sheets"]:
+            entry["sheets"].append(rel_sheet)
+        with ChangeSet(root) as cs:
+            cs.write(rel_src, data)
+            cs.write(".schemantics/sources.json", source_hashes_after(root, rel_src, data))
+            cs.write(rel_sheet, dump_yaml(sheet).encode())
+            cs.write("plant.yaml", dump_yaml(index).encode())
+        record_revision(root, [rel_sheet], f"Import {drawing} (revision 0)")
+    print(say("imported", sheet=drawing, n=len(sheet["items"])) + " " + say("revised", rev="0", sheet=drawing))
+    return 0
+
+
+def find_sheet(plant: Plant, ref: str) -> str:
+    if ref in plant.sheets:
+        return ref
+    want = normalize_tag(ref)
+    for rel, s in plant.sheets.items():
+        if normalize_tag(s["sheet"]["drawing_number"]) == want:
+            return rel
+    raise UnknownRef(ref)
+
+
+def _cfg_export(p):
+    p.add_argument("sheet", help="drawing number or sheet file")
+    p.add_argument("-o", "--output", required=True)
+    p.add_argument("--root", default=".")
+
+
+@register("export", _cfg_export)
+def cmd_export(args) -> int:
+    root = Path(args.root)
+    check_sources(root)
+    plant = Plant.load(root)
+    rel = find_sheet(plant, args.sheet)
+    sheet = plant.sheets[rel]
+    src_rel = sheet["sheet"]["source"].get("file") if sheet["sheet"]["source"]["kind"] == "dexpi" else None
+    source = (root / src_rel).read_bytes() if src_rel else None
+    try:
+        result = export_sheet(sheet, source)
+    except ExportInvalid as e:
+        print(say("export_invalid", reason=str(e)))
+        return 1
+    Path(args.output).write_bytes(result.xml)
+    print(say("exported", sheet=sheet["sheet"]["drawing_number"], file=args.output))
+    for line in result.report:
+        print("  note:", line)
+    return 0

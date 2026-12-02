@@ -1,0 +1,180 @@
+"""DEXPI diagram geometry: every drawn primitive in sheet coordinates, with the plant object it represents."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from .xml import components, data_float, data_points, data_str, index_ids, local, refs
+
+
+@dataclass
+class Primitive:
+    kind: str  # polyline | ellipse | text
+    points: list[tuple[float, float]]  # polyline points, or ellipse/text anchor
+    owner: str | None  # id of the plant object represented
+    rx: float = 0.0
+    ry: float = 0.0
+    rotation: float = 0.0
+    text: str = ""
+    size: float = 0.0
+    closed: bool = False
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class Sheet:
+    min_x: float
+    min_y: float
+    max_x: float
+    max_y: float
+    primitives: list[Primitive]
+
+    def normalize(self, x: float, y: float) -> tuple[float, float]:
+        """DEXPI y points up; normalized y points down (0 = top)."""
+        w, h = self.max_x - self.min_x, self.max_y - self.min_y
+        return (x - self.min_x) / w, (self.max_y - y) / h
+
+
+def _owner(el) -> str | None:
+    p = el.getparent()
+    while p is not None:
+        if p.tag == "Object":
+            r = refs(p, "Represents")
+            if r and local(p.get("type")) != "Diagram":
+                return r[0]
+        p = p.getparent()
+    return None
+
+
+def _transform(px, py, pos, rot_deg, sx, sy, mirrored):
+    if mirrored:
+        px = -px
+    px, py = px * sx, py * sy
+    a = math.radians(rot_deg)
+    return pos[0] + px * math.cos(a) - py * math.sin(a), pos[1] + px * math.sin(a) + py * math.cos(a)
+
+
+def _ellipse_points(cx, cy, rx, ry, rot, n=16):
+    a = math.radians(rot)
+    out = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        x, y = rx * math.cos(t), ry * math.sin(t)
+        out.append((cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)))
+    return out
+
+
+def _shape_primitives(shape, owner, pos, rot, sx, sy, mirrored) -> list[Primitive]:
+    out = []
+    for prim in components(shape, "Primitives"):
+        t = local(prim.get("type"))
+        if t == "PolyLine":
+            pts = [_transform(x, y, pos, rot, sx, sy, mirrored) for x, y in data_points(prim, "Points")]
+            out.append(Primitive("polyline", pts, owner))
+        elif t in ("Ellipse", "EllipseArc"):
+            c = data_points(prim, "Center")[0]
+            rx, ry = data_float(prim, "HorizontalSemiAxis"), data_float(prim, "VerticalSemiAxis")
+            pts = [_transform(x, y, pos, rot, sx, sy, mirrored) for x, y in _ellipse_points(c[0], c[1], rx, ry, 0)]
+            out.append(Primitive("polyline", pts, owner, closed=True))
+    return out
+
+
+def read_sheet(root) -> Sheet:
+    ids = index_ids(root)
+    dia = next(o for o in root.iter("Object") if o.get("type") == "Core/Diagram.Diagram")
+    sheet = Sheet(
+        data_float(dia, "MinX"), data_float(dia, "MinY"), data_float(dia, "MaxX"), data_float(dia, "MaxY"), []
+    )
+    node_pos = {}
+    for o in dia.iter("Object"):
+        if local(o.get("type")) in ("PipingNodePosition", "InstrumentationNodePosition") and o.get("id"):
+            pts = data_points(o, "Position")
+            if pts:
+                node_pos[o.get("id")] = pts[0]
+    for o in dia.iter("Object"):
+        t = local(o.get("type"))
+        owner = _owner(o)
+        n0 = len(sheet.primitives)
+        if t == "PolyLine" and not _inside_shape(o):
+            sheet.primitives.append(Primitive("polyline", data_points(o, "Points"), owner))
+        elif t in ("Ellipse", "EllipseArc") and not _inside_shape(o):
+            c = data_points(o, "Center")[0]
+            rx, ry = data_float(o, "HorizontalSemiAxis"), data_float(o, "VerticalSemiAxis")
+            sheet.primitives.append(
+                Primitive(
+                    "polyline", _ellipse_points(c[0], c[1], rx, ry, data_float(o, "Rotation")), owner, closed=True
+                )
+            )
+        elif t == "Text":
+            pos = data_points(o, "Position")
+            if pos:
+                sheet.primitives.append(
+                    Primitive(
+                        "text",
+                        pos,
+                        owner,
+                        text=data_str(o, "Text") or "",
+                        size=data_float(o, "Size", 2.5),
+                        rotation=data_float(o, "Rotation"),
+                        extra={"align": data_str(o, "Alignment") or "CenterCenter"},
+                    )
+                )
+        elif t == "ShapeUsage":
+            shape_id = refs(o, "Shape")
+            if shape_id and shape_id[0] in ids:
+                pos = data_points(o, "Position")[0]
+                mirrored = (data_str(o, "IsMirrored") or "false") == "true"
+                sheet.primitives += _shape_primitives(
+                    ids[shape_id[0]],
+                    owner,
+                    pos,
+                    data_float(o, "Rotation"),
+                    data_float(o, "ScaleX", 1),
+                    data_float(o, "ScaleY", 1),
+                    mirrored,
+                )
+        elif t == "ConnectorLine":
+            s, tg = refs(o, "Source"), refs(o, "Target")
+            pts = (
+                ([node_pos[s[0]]] if s and s[0] in node_pos else [])
+                + data_points(o, "InnerPoints")
+                + ([node_pos[tg[0]]] if tg and tg[0] in node_pos else [])
+            )
+            if len(pts) >= 2:
+                sheet.primitives.append(Primitive("polyline", pts, owner, extra={"connector": True}))
+        if len(sheet.primitives) > n0 and _in_label(o):
+            for prim in sheet.primitives[n0:]:
+                prim.extra["label"] = True
+    return sheet
+
+
+def _in_label(el) -> bool:
+    p = el.getparent()
+    while p is not None:
+        if p.tag == "Object" and local(p.get("type")).endswith("Label"):
+            return True
+        p = p.getparent()
+    return False
+
+
+def _inside_shape(el) -> bool:
+    p = el.getparent()
+    while p is not None:
+        if p.tag == "Object" and local(p.get("type")) in ("Shape", "ShapeCatalogue"):
+            return True
+        p = p.getparent()
+    return False
+
+
+def owner_bboxes(sheet: Sheet, include_text: bool = False) -> dict[str, list[float]]:
+    """Normalized [x0, y0, x1, y1] per represented plant object."""
+    acc: dict[str, list[float]] = {}
+    for p in sheet.primitives:
+        if p.owner is None or (p.kind == "text" and not include_text) or p.extra.get("label"):
+            continue
+        for x, y in p.points:
+            nx, ny = sheet.normalize(x, y)
+            b = acc.setdefault(p.owner, [nx, ny, nx, ny])
+            b[0], b[1], b[2], b[3] = min(b[0], nx), min(b[1], ny), max(b[2], nx), max(b[3], ny)
+    return acc
