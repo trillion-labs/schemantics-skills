@@ -164,7 +164,7 @@ def export_fresh(sheet: dict):
     # instruments
     pifs = _comp(pm, "ProcessInstrumentationFunctions")
     for uid, it in items.items():
-        if it["kind"] != "instrument":
+        if it["kind"] != "instrument" or uid in node_of:  # in-line elements were written as pipe parts above
             continue
         el = etree.SubElement(pifs, "Object", id=did[uid], type="Plant/Instrumentation.ProcessInstrumentationFunction")
         m = re.match(r"^([A-Z])([A-Z]*)-?(.*)$", normalize_tag(it.get("tag") or "X"))

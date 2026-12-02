@@ -127,3 +127,17 @@ def test_new_items_marked(ref, sheet):
     s = edited(sheet)
     svg = render_svg(export_sheet(s, ref).xml, s)
     assert f'data-uid="{NEW_UID}" data-new="true"' in svg or re.search(f'data-uid="{NEW_UID}"[^>]*data-new="true"', svg)
+
+
+def test_scan_sheet_with_inline_instrument_exports_valid_dexpi():
+    import json
+
+    from schemantics.importers.pidkg import from_pidkg
+
+    fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
+    sheet = from_pidkg(json.loads((fix / "kg/graph.json").read_text()),
+                       json.loads((fix / "extract/page_01.json").read_text()), drawing_rel="drawings/mini.pdf")
+    assert any(i["class"] == "InlineMeasuringElement" for i in sheet["items"])
+    out = export_sheet(sheet, None).xml
+    result = validate_bytes(out)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]

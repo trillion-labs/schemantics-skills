@@ -1,0 +1,546 @@
+schema: "plantfile/0.1"
+plant:
+  id: "plt_0000000000000000"
+  name: "Sample plant"
+revision:
+  number: 1
+  label: "PID-100 sample"
+  parent: null
+  mode: "replace"
+  created_at: "2026-01-01T00:00:00+00:00"
+dexpi:
+  name: "schemantics"
+  uri: "https://schemantics.ai/plant"
+  plant_model_id: "PlantModel1"
+  imports:
+  - prefix: "Core"
+    source: "https://data.dexpi.org/models/2.0.1/Core.xml"
+  - prefix: "Plant"
+    source: "https://data.dexpi.org/models/2.0.1/Plant.xml"
+documents:
+- id: "doc-1"
+  type: "dexpi"
+  name: "PID-100.dexpi.xml"
+  sha256: "e3098c4ca57d0c80f867c6d55225817442a29ce6336c195747af44ce7570d0ab"
+objects:
+- id: "eq-TK-100"
+  class: "Plant/ProcessEquipment.Tank"
+  category: "equipment"
+  tag: "TK-100"
+  parent: null
+  slot: "TaggedPlantItems"
+  dexpi_id: "Tank_K8AF89P5F1"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    TagName:
+      value: "TK-100"
+- id: "noz-TK-100-N1"
+  class: "Plant/ProcessEquipment.Nozzle"
+  category: "nozzle"
+  tag: "TK-100/N1"
+  parent: "eq-TK-100"
+  slot: "Nozzles"
+  dexpi_id: "Tank_K8AF89P5F1_N1"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    SubTagName:
+      value: "N1"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+- id: "noz-TK-100-N2"
+  class: "Plant/ProcessEquipment.Nozzle"
+  category: "nozzle"
+  tag: "TK-100/N2"
+  parent: "eq-TK-100"
+  slot: "Nozzles"
+  dexpi_id: "Tank_K8AF89P5F1_N2"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    SubTagName:
+      value: "N2"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+- id: "eq-P-101"
+  class: "Plant/ProcessEquipment.CentrifugalPump"
+  category: "equipment"
+  tag: "P-101"
+  parent: null
+  slot: "TaggedPlantItems"
+  dexpi_id: "CentrifugalPump_3RTEZE5DDT"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    TagName:
+      value: "P-101"
+- id: "noz-P-101-N1"
+  class: "Plant/ProcessEquipment.Nozzle"
+  category: "nozzle"
+  tag: "P-101/N1"
+  parent: "eq-P-101"
+  slot: "Nozzles"
+  dexpi_id: "CentrifugalPump_3RTEZE5DDT_N1"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    SubTagName:
+      value: "N1"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+- id: "noz-P-101-N2"
+  class: "Plant/ProcessEquipment.Nozzle"
+  category: "nozzle"
+  tag: "P-101/N2"
+  parent: "eq-P-101"
+  slot: "Nozzles"
+  dexpi_id: "CentrifugalPump_3RTEZE5DDT_N2"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    SubTagName:
+      value: "N2"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+- id: "line-4-PW-001"
+  class: "Plant/Piping.PipingNetworkSystem"
+  category: "line"
+  tag: "4\"-PW-001"
+  parent: null
+  slot: "PipingNetworkSystems"
+  dexpi_id: "PipingNetworkSystem_1"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    LineNumber:
+      value: "4\"-PW-001"
+- id: "seg-Segment-1"
+  class: "Plant/Piping.PipingNetworkSegment"
+  category: "segment"
+  tag: null
+  parent: "line-4-PW-001"
+  slot: "Segments"
+  dexpi_id: "Segment_1"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  references:
+    SourceItem:
+    - "noz-TK-100-N1"
+    SourceNode:
+    - "noz-TK-100-N1#1"
+    TargetItem:
+    - "noz-P-101-N1"
+    TargetNode:
+    - "noz-P-101-N1#1"
+- id: "vlv-GateValve-QRZN54YAY9"
+  class: "Plant/Piping.GateValve"
+  category: "valve"
+  tag: null
+  parent: "seg-Segment-1"
+  slot: "Items"
+  dexpi_id: "GateValve_QRZN54YAY9"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  ports:
+  - class: "Plant/Piping.PipingNode"
+  - class: "Plant/Piping.PipingNode"
+- id: "line-3-PW-002"
+  class: "Plant/Piping.PipingNetworkSystem"
+  category: "line"
+  tag: "3\"-PW-002"
+  parent: null
+  slot: "PipingNetworkSystems"
+  dexpi_id: "PipingNetworkSystem_2"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    LineNumber:
+      value: "3\"-PW-002"
+- id: "seg-Segment-2"
+  class: "Plant/Piping.PipingNetworkSegment"
+  category: "segment"
+  tag: null
+  parent: "line-3-PW-002"
+  slot: "Segments"
+  dexpi_id: "Segment_2"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  references:
+    SourceItem:
+    - "noz-P-101-N2"
+    SourceNode:
+    - "noz-P-101-N2#1"
+    TargetItem:
+    - "pc-OPC-F1J0X890S6"
+    TargetNode:
+    - "pc-OPC-F1J0X890S6#1"
+- id: "vlv-CheckValve-WP7448FYMJ"
+  class: "Plant/Piping.CheckValve"
+  category: "valve"
+  tag: null
+  parent: "seg-Segment-2"
+  slot: "Items"
+  dexpi_id: "CheckValve_WP7448FYMJ"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  ports:
+  - class: "Plant/Piping.PipingNode"
+  - class: "Plant/Piping.PipingNode"
+- id: "pc-InlineMeasuringElement-30WTQKEM5A"
+  class: "Plant/Piping.InlineMeasuringElement"
+  category: "piping_component"
+  tag: null
+  parent: "seg-Segment-2"
+  slot: "Items"
+  dexpi_id: "InlineMeasuringElement_30WTQKEM5A"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    PipingComponentNumber:
+      value: "FT-101"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+  - class: "Plant/Piping.PipingNode"
+- id: "vlv-OperatedValve-RMBNNG0NMQ"
+  class: "Plant/Piping.OperatedValve"
+  category: "valve"
+  tag: null
+  parent: "seg-Segment-2"
+  slot: "Items"
+  dexpi_id: "OperatedValve_RMBNNG0NMQ"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    PipingComponentNumber:
+      value: "FV-101"
+  ports:
+  - class: "Plant/Piping.PipingNode"
+  - class: "Plant/Piping.PipingNode"
+- id: "pc-OPC-F1J0X890S6"
+  class: "Plant/Piping.FlowOutPipeOffPageConnector"
+  category: "piping_component"
+  tag: null
+  parent: "seg-Segment-2"
+  slot: "Items"
+  dexpi_id: "OPC_F1J0X890S6"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  ports:
+  - class: "Plant/Piping.PipingNode"
+- id: "line-1-PW-003"
+  class: "Plant/Piping.PipingNetworkSystem"
+  category: "line"
+  tag: "1\"-PW-003"
+  parent: null
+  slot: "PipingNetworkSystems"
+  dexpi_id: "PipingNetworkSystem_3"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    LineNumber:
+      value: "1\"-PW-003"
+- id: "seg-Segment-3"
+  class: "Plant/Piping.PipingNetworkSegment"
+  category: "segment"
+  tag: null
+  parent: "line-1-PW-003"
+  slot: "Segments"
+  dexpi_id: "Segment_3"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  references:
+    TargetItem:
+    - "noz-TK-100-N2"
+    TargetNode:
+    - "noz-TK-100-N2#1"
+- id: "vlv-GlobeValve-FXQWK3HWV9"
+  class: "Plant/Piping.GlobeValve"
+  category: "valve"
+  tag: null
+  parent: "seg-Segment-3"
+  slot: "Items"
+  dexpi_id: "GlobeValve_FXQWK3HWV9"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+  ports:
+  - class: "Plant/Piping.PipingNode"
+  - class: "Plant/Piping.PipingNode"
+- id: "ins-LT-200"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "LT 200"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_F0ENE6C4H4"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "L"
+    ProcessInstrumentationFunctionNumber:
+      value: "200"
+    ProcessInstrumentationFunctions:
+      value: "T"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-LIC-200"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "LIC 200"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_S85GSYHQSA"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "L"
+    ProcessInstrumentationFunctionNumber:
+      value: "200"
+    ProcessInstrumentationFunctions:
+      value: "IC"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-LSLL-201"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "LSLL 201"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_0H2R8V10EQ"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "L"
+    ProcessInstrumentationFunctionNumber:
+      value: "201"
+    ProcessInstrumentationFunctions:
+      value: "SLL"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-PI-102"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "PI 102"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_AS2E6YV5BR"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "P"
+    ProcessInstrumentationFunctionNumber:
+      value: "102"
+    ProcessInstrumentationFunctions:
+      value: "I"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-FIC-101"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "FIC 101"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_BGJQWHTV6T"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "F"
+    ProcessInstrumentationFunctionNumber:
+      value: "101"
+    ProcessInstrumentationFunctions:
+      value: "IC"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-FY-101"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "FY 101"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_RX43NA4GC8"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "F"
+    ProcessInstrumentationFunctionNumber:
+      value: "101"
+    ProcessInstrumentationFunctions:
+      value: "Y"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+- id: "ins-SIC-101"
+  class: "Plant/Instrumentation.ProcessInstrumentationFunction"
+  category: "instrument"
+  tag: "SIC 101"
+  parent: null
+  slot: "ProcessInstrumentationFunctions"
+  dexpi_id: "ProcessInstrumentationFunction_BXM88PV1PC"
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties:
+    ProcessInstrumentationFunctionCategory:
+      value: "S"
+    ProcessInstrumentationFunctionNumber:
+      value: "101"
+    ProcessInstrumentationFunctions:
+      value: "IC"
+    Location:
+      value: "Plant/Enumerations.LocationClassification.Field"
+      type: "enum"
+connections:
+- id: "con-Segment-1-Pipe1"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-1"
+  slot: "Connections"
+  dexpi_id: "Segment_1_Pipe1"
+  from:
+    object: "noz-TK-100-N1"
+    port: 1
+  to:
+    object: "vlv-GateValve-QRZN54YAY9"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-1-Pipe2"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-1"
+  slot: "Connections"
+  dexpi_id: "Segment_1_Pipe2"
+  from:
+    object: "vlv-GateValve-QRZN54YAY9"
+    port: 2
+  to:
+    object: "noz-P-101-N1"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-2-Pipe1"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-2"
+  slot: "Connections"
+  dexpi_id: "Segment_2_Pipe1"
+  from:
+    object: "noz-P-101-N2"
+    port: 1
+  to:
+    object: "vlv-CheckValve-WP7448FYMJ"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-2-Pipe2"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-2"
+  slot: "Connections"
+  dexpi_id: "Segment_2_Pipe2"
+  from:
+    object: "vlv-CheckValve-WP7448FYMJ"
+    port: 2
+  to:
+    object: "pc-InlineMeasuringElement-30WTQKEM5A"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-2-Pipe3"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-2"
+  slot: "Connections"
+  dexpi_id: "Segment_2_Pipe3"
+  from:
+    object: "pc-InlineMeasuringElement-30WTQKEM5A"
+    port: 2
+  to:
+    object: "vlv-OperatedValve-RMBNNG0NMQ"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-2-Pipe4"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-2"
+  slot: "Connections"
+  dexpi_id: "Segment_2_Pipe4"
+  from:
+    object: "vlv-OperatedValve-RMBNNG0NMQ"
+    port: 2
+  to:
+    object: "pc-OPC-F1J0X890S6"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
+- id: "con-Segment-3-Pipe1"
+  class: "Plant/Piping.Pipe"
+  kind: "piping"
+  parent: "seg-Segment-3"
+  slot: "Connections"
+  dexpi_id: "Segment_3_Pipe1"
+  from:
+    object: "vlv-GlobeValve-FXQWK3HWV9"
+    port: 2
+  to:
+    object: "noz-TK-100-N2"
+    port: 1
+  status: "confirmed"
+  source:
+    doc: "doc-1"
+  properties: {}
