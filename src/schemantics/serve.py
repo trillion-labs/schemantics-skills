@@ -44,7 +44,9 @@ DEFAULT_AGENT = [
     "--output-format",
     "stream-json",
     "--permission-mode",
-    "acceptEdits",
+    "dontAsk",  # refuse anything not allowed below; acceptEdits would auto-approve rm/mv/sed on plant files
+    "--setting-sources",
+    "",  # ignore settings files, including a .claude/settings.json inside a shared plant folder
     "--plugin-dir",
     str(PLUGIN_ROOT),
     "--append-system-prompt",

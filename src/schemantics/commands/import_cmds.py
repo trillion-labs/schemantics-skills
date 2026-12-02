@@ -14,7 +14,7 @@ from ..model.lock import plant_lock
 from ..model.plant import dump_yaml
 from ..model.repo import record_revision
 from ..strings import say
-from .dexpi_cmds import slug
+from .dexpi_cmds import import_clash, slug, unit_id
 
 
 def _cfg(p):
@@ -30,11 +30,10 @@ def cmd_import_pidkg(args) -> int:
     graph = json.loads((work / "kg/graph.json").read_text())
     drawing_rel = f"drawings/{drawing.name}"
     sheets = {}
-    shared: dict[str, str] = {}
     try:
         for page_file in sorted((work / "extract").glob("page_*.json")):
-            sheet = from_pidkg(graph, json.loads(page_file.read_text()), drawing_rel=drawing_rel, shared=shared)
-            sheets[f"units/{slug(args.unit)}/{slug(sheet['sheet']['drawing_number'])}.plant.yaml"] = sheet
+            sheet = from_pidkg(graph, json.loads(page_file.read_text()), drawing_rel=drawing_rel)
+            sheets[f"units/{unit_id(args.unit)}/{slug(sheet['sheet']['drawing_number'])}.plant.yaml"] = sheet
     except ImportEmpty as e:
         print(say("import_empty", reason=str(e)))
         return 1
@@ -43,7 +42,14 @@ def cmd_import_pidkg(args) -> int:
         return 1
     with plant_lock(root):
         index = yaml.safe_load((root / "plant.yaml").read_text())
-        unit = slug(args.unit)
+        clash = import_clash(root, index, list(sheets), [s["sheet"]["drawing_number"] for s in sheets.values()])
+        if clash:
+            print(say("drawing_exists", sheet=clash))
+            return 1
+        if (root / drawing_rel).exists() and (root / drawing_rel).read_bytes() != drawing.read_bytes():
+            print(say("drawing_file_exists", file=drawing.name))
+            return 1
+        unit = unit_id(args.unit)
         entry = next((u for u in index.setdefault("units", []) if u["id"] == unit), None)
         if entry is None:
             entry = {"id": unit, "name": args.unit, "sheets": []}

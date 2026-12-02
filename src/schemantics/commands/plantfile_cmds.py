@@ -48,8 +48,10 @@ def cmd_import_plantfile(args) -> int:
     except NotPlantfile:
         print(say("not_plantfile"))
         return 1
-    lines = [f"{item.get('tag') or item['class']}: " + ", ".join(f"{k} {v}" for k, v in f.items())
-             for item, f in report["updates"]]
+    lines = [
+        f"{item.get('tag') or item['class']}: " + ", ".join(f"{k} {v}" for k, v in f.items())
+        for item, f in report["updates"]
+    ]
     print(say("plantfile_imported", sheet=report["drawing"], n=len(lines)))
     for line in lines:
         print("  " + line)

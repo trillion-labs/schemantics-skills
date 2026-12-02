@@ -109,8 +109,15 @@ def to_plantfile(
     def id_for(el, tag: str | None) -> str:
         cls, did = el.get("type"), el.get("id")
         cat = _category(cls, "")
-        prefix = {"equipment": "eq", "nozzle": "noz", "line": "line", "segment": "seg", "valve": "vlv",
-                  "piping_component": "pc", "instrument": "ins"}.get(cat, "obj")
+        prefix = {
+            "equipment": "eq",
+            "nozzle": "noz",
+            "line": "line",
+            "segment": "seg",
+            "valve": "vlv",
+            "piping_component": "pc",
+            "instrument": "ins",
+        }.get(cat, "obj")
         if cat == "valve":
             return f"vlv-{_slug(did)}"
         if cat in ("equipment", "nozzle", "line", "instrument") and tag:
@@ -169,16 +176,18 @@ def to_plantfile(
             "properties": _properties(el),
         }
         if cls == PIPE:
-            connections.append({
-                **base,
-                "kind": "piping",
-                "parent": pid.get(parent_did) if parent_did else None,
-                "slot": slot,
-                "dexpi_id": did,
-                "from": end(el, "SourceItem", "SourceNode"),
-                "to": end(el, "TargetItem", "TargetNode"),
-                **common_tail,
-            })
+            connections.append(
+                {
+                    **base,
+                    "kind": "piping",
+                    "parent": pid.get(parent_did) if parent_did else None,
+                    "slot": slot,
+                    "dexpi_id": did,
+                    "from": end(el, "SourceItem", "SourceNode"),
+                    "to": end(el, "TargetItem", "TargetNode"),
+                    **common_tail,
+                }
+            )
             continue
         obj = {
             **base,
@@ -244,7 +253,7 @@ def _emit(v, pad: str, out: list[str]) -> None:
             if isinstance(x, dict) and x:
                 first = len(out)
                 _emit(x, pad + "  ", out)
-                out[first] = pad + "- " + out[first][len(pad) + 2:]
+                out[first] = pad + "- " + out[first][len(pad) + 2 :]
             else:
                 out.append(f"{pad}- {_scalar(x)}")
 
@@ -296,8 +305,10 @@ def review_updates(pf: dict, sheet: dict) -> tuple[list[tuple[dict, dict]], list
             fields["class"] = cls
         status = o.get("status")
         prov = item.get("provenance") or {}
-        if status in ("confirmed", "rejected") and prov.get("review", "proposed" if prov.get("source") ==
-                                                              "claude-vision" else "confirmed") != status:
+        if (
+            status in ("confirmed", "rejected")
+            and prov.get("review", "proposed" if prov.get("source") == "claude-vision" else "confirmed") != status
+        ):
             fields["review"] = status
         if fields:
             updates.append((item, fields))

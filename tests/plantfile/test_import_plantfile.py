@@ -75,10 +75,23 @@ def test_reclassified_valve_comes_back(scan_plant):
 
 def test_unplaced_new_objects_are_listed_not_added(scan_plant, capsys):
     root, pf_path = scan_plant
-    edit(pf_path, lambda pf: pf["objects"].append({
-        "id": "eq-V-300", "class": "Plant/ProcessEquipment.Vessel", "category": "equipment", "tag": "V-300",
-        "parent": None, "slot": "TaggedPlantItems", "dexpi_id": "Vessel_NEW", "status": "proposed",
-        "source": {"doc": "doc-1"}, "properties": {"TagName": {"value": "V-300"}}}))
+    edit(
+        pf_path,
+        lambda pf: pf["objects"].append(
+            {
+                "id": "eq-V-300",
+                "class": "Plant/ProcessEquipment.Vessel",
+                "category": "equipment",
+                "tag": "V-300",
+                "parent": None,
+                "slot": "TaggedPlantItems",
+                "dexpi_id": "Vessel_NEW",
+                "status": "proposed",
+                "source": {"doc": "doc-1"},
+                "properties": {"TagName": {"value": "V-300"}},
+            }
+        ),
+    )
     before = len(Plant.load(root).sheets["units/feed/pid-100.plant.yaml"]["items"])
     capsys.readouterr()
     assert main(["import-plantfile", str(pf_path), "--drawing", "PID-100", "--root", str(root)]) == 0

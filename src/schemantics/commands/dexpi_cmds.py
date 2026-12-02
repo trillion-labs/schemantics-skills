@@ -14,13 +14,31 @@ from ..dexpi.xml import data_str, parse
 from ..model.changeset import ChangeSet
 from ..model.lock import plant_lock
 from ..model.plant import Plant, UnknownRef, dump_yaml, normalize_tag
-from ..model.repo import record_revision
+from ..model.repo import record_revision, rev_tag, tag_exists
 from ..model.sources import check_sources, source_hashes_after
 from ..strings import say
 
 
 def slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "sheet"
+    """File-name part for a drawing or unit; keeps non-Latin letters (e.g. Korean) so names stay distinct."""
+    return re.sub(r"[^\w]+|_+", "-", s.lower()).strip("-") or "sheet"
+
+
+def unit_id(name: str) -> str:
+    """Unit folder id: Latin letters, digits and dashes (schema); a name without any gets a stable short id."""
+    import hashlib
+
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    return base or "unit-" + hashlib.sha1(name.encode()).hexdigest()[:8]
+
+
+def import_clash(root: Path, index: dict, rels: list[str], drawings: list[str]) -> str | None:
+    """The drawing an import would overwrite or collide with, or None (review C2)."""
+    taken = {r for u in index.get("units") or [] for r in u.get("sheets") or []}
+    for rel, drawing in zip(rels, drawings):
+        if rel in taken or (root / rel).exists() or tag_exists(root, rev_tag(drawing, "0")):
+            return drawing
+    return None
 
 
 def _cfg_import(p):
@@ -38,7 +56,7 @@ def cmd_import(args) -> int:
         xml = parse(data)
         meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
         drawing = args.drawing or (data_str(meta, "DrawingNumber") if meta is not None else None) or src.stem
-        unit = slug(args.unit)
+        unit = unit_id(args.unit)
         name = slug(drawing)
         rel_sheet, rel_src = f"units/{unit}/{name}.plant.yaml", f"units/{unit}/{name}.dexpi-source.xml"
         sheet = project(data, drawing_number=drawing, source_file=rel_src)
@@ -47,6 +65,9 @@ def cmd_import(args) -> int:
         return 1
     with plant_lock(root):
         index = yaml.safe_load((root / "plant.yaml").read_text())
+        if import_clash(root, index, [rel_sheet], [drawing]):
+            print(say("drawing_exists", sheet=drawing))
+            return 1
         units = index.setdefault("units", [])
         entry = next((u for u in units if u["id"] == unit), None)
         if entry is None:
@@ -117,9 +138,24 @@ def _statuses(sheet: dict) -> dict[str, str]:
     return out
 
 
+PROTECTED = ("units", ".schemantics", ".git")
+
+
+def protected_output(root: Path, out: Path) -> bool:
+    """True if writing `out` would replace one of the plant's own files (review C3)."""
+    root, out = root.resolve(), out.resolve()
+    if root not in out.parents:
+        return False
+    first = out.relative_to(root).parts[0]
+    return first in PROTECTED or out == root / "plant.yaml" or out.name == ".schemantics.lock"
+
+
 @register("export", _cfg_export)
 def cmd_export(args) -> int:
     root = Path(args.root)
+    if protected_output(root, Path(args.output)):
+        print(say("export_protected", file=args.output))
+        return 1
     check_sources(root)
     plant = Plant.load(root)
     rel = find_sheet(plant, args.sheet)

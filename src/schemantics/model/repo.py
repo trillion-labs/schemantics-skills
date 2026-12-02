@@ -49,7 +49,15 @@ def init_repo(root: Path, name: str) -> None:
 
 
 def rev_tag(drawing_number: str, rev: str) -> str:
-    return f"{re.sub(r'[^A-Za-z0-9._-]+', '-', drawing_number).strip('-')}/rev-{rev}"
+    """Revision marker name; keeps non-Latin letters, never empty (git refuses an empty name part)."""
+    name = re.sub(r"[^\w.-]+", "-", drawing_number).strip("-.") or "sheet"
+    name = re.sub(r"\.{2,}", ".", name).removesuffix(".lock")
+    return f"{name}/rev-{rev}"
+
+
+def tag_exists(root: Path, tag: str) -> bool:
+    r = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"], cwd=root, capture_output=True)
+    return r.returncode == 0
 
 
 def record_revision(root: Path, sheets: list[str], message: str) -> None:

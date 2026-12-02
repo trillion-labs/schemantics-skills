@@ -30,7 +30,7 @@ Schemantics reads drawings with the open-source **pid-to-kg** skill (MIT), then 
    schemantics import-pidkg <work> --unit <unit-id> --drawing <original.pdf> --root <plant>
    ```
 
-   Each sheet becomes its own drawing at Rev 0. Tags that appear on several sheets become one item. Control loops and trips that pid-to-kg inferred but that are not drawn are left out on purpose.
+   Each sheet becomes its own drawing at Rev 0. A pipe that continues to an item on another sheet ends at a boundary named after that item. Control loops and trips that pid-to-kg inferred but that are not drawn are left out on purpose.
 
 5. **Check:** `schemantics validate --root <plant>`. If a sheet had nothing readable, the command says so and writes nothing; tell the user which sheet.
 

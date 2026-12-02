@@ -1,3 +1,4 @@
+import pytest
 import subprocess
 from pathlib import Path
 
@@ -58,3 +59,46 @@ def test_export_creates_output_folder(tmp_path, capsys):
     target = tmp_path / "out" / "deeper" / "x.xml"
     assert main(["export", "123/A93", "-o", str(target), "--root", str(root)]) == 0
     assert target.exists()
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "plant.yaml",
+        "units/area-47/123-a93.plant.yaml",
+        "units/area-47/123-a93.dexpi-source.xml",
+        ".schemantics/sources.json",
+        ".git/config",
+    ],
+)
+def test_export_refuses_to_overwrite_plant_files(tmp_path, capsys, target):
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    main(["import-dexpi", str(REF), "--unit", "area-47", "--root", str(root)])
+    path = root / target
+    before = path.read_bytes() if path.exists() else None
+    capsys.readouterr()
+    assert main(["export", "123/A93", "-o", str(path), "--format", "plantfile", "--root", str(root)]) == 1
+    assert "plant's own files" in capsys.readouterr().out
+    assert (path.read_bytes() if path.exists() else None) == before
+
+
+def test_export_into_exports_folder_is_fine(tmp_path, capsys):
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    main(["import-dexpi", str(REF), "--unit", "area-47", "--root", str(root)])
+    assert (
+        main(
+            [
+                "export",
+                "123/A93",
+                "-o",
+                str(root / "exports/123-A93.plant.yaml"),
+                "--format",
+                "plantfile",
+                "--root",
+                str(root),
+            ]
+        )
+        == 0
+    )

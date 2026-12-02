@@ -31,11 +31,11 @@ If a command says an item is unknown or ambiguous, ask the user which one they m
 - What changed since the last revision: `schemantics diff`.
 - Undo every unsaved change: `schemantics undo`.
 - Save as the next revision (Rev 0 → 1 → 2): `schemantics revise "<what this revision is for>"`. Do this only when the user asks to save or issue the change.
-- Check the plant: `schemantics validate`. Export a drawing: `schemantics export <drawing no.> -o <file.xml>` (DEXPI 2.0.1).
+- Check the plant: `schemantics validate`. Export a drawing: `schemantics export <drawing no.> -o exports/<drawing no.>.xml` (DEXPI 2.0.1; always into `exports/`, never over plant files).
 
 ## Schemantics
 
-- To move a drawing into Schemantics: `schemantics export <drawing no.> --format plantfile -o <name>.plant.yaml`, then the user commits that file in Schemantics (Plant models → Commit revision). Items Claude read from a scan arrive there as "proposed", for an engineer to confirm.
+- To move a drawing into Schemantics: `schemantics export <drawing no.> --format plantfile -o exports/<drawing no.>.plant.yaml`, then the user uploads that file in Schemantics (Plant models → Commit revision). Items Claude read from a scan arrive there as "proposed", for an engineer to confirm.
 - To bring Schemantics review results back (confirmed, rejected, renamed or reclassified items): `schemantics import-plantfile <downloaded>.plant.yaml --drawing <drawing no.>`. Objects Schemantics added without a drawing position are listed, not drawn; add them with a change. The results are unsaved until the user saves a revision.
 
 After a change, reply in one or two sentences: what changed, on which drawing, and that it is unsaved until they save it as a revision.

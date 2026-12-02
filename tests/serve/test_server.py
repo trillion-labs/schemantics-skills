@@ -276,3 +276,13 @@ def test_default_agent_loads_plugin_and_blocks_file_edits():
     assert {"Edit", "Write", "NotebookEdit"} <= set(blocked)
     rule = DEFAULT_AGENT[DEFAULT_AGENT.index("--append-system-prompt") + 1]
     assert "drawing" in rule
+
+
+def test_agent_runs_fenced():
+    """acceptEdits auto-approves rm/mv/sed; dontAsk refuses everything not on the allow list (review C1)."""
+    from schemantics.serve import DEFAULT_AGENT
+
+    assert DEFAULT_AGENT[DEFAULT_AGENT.index("--permission-mode") + 1] == "dontAsk"
+    assert "acceptEdits" not in DEFAULT_AGENT and "bypassPermissions" not in DEFAULT_AGENT
+    # no settings files: a shared plant folder's .claude/settings.json must not widen the allow list
+    assert DEFAULT_AGENT[DEFAULT_AGENT.index("--setting-sources") + 1] == ""

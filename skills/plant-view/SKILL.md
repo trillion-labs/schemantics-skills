@@ -20,4 +20,4 @@ What the user can do there:
 - **Save as revision:** describe the revision and save; the drawing moves to the next revision number.
 - **Export DEXPI:** downloads the drawing as a checked DEXPI 2.0.1 file.
 
-The chat box uses the user's own Claude Code sign-in; no keys are needed. It may only read files and run `schemantics` commands.
+The chat box uses the user's own Claude Code sign-in; no keys are needed. Claude Code runs in "don't ask" mode: it may read files and run `schemantics` commands, and everything else is refused.

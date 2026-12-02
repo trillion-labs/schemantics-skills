@@ -8,7 +8,6 @@ from __future__ import annotations
 import datetime as dt
 
 from ..dexpi.classes import class_kind_ok
-from ..model.plant import tag_key
 from ..model.ulid import new_uid
 
 LOCATION = {
@@ -31,18 +30,6 @@ class ImportEmpty(ValueError):
     pass
 
 
-def _local_only(extraction: dict) -> set[str]:
-    """Ids that only make sense on this page: lines, connectors, boundaries, untagged items."""
-    out = {x["id"] for sec in ("lines", "off_page_connectors", "boundaries") for x in extraction.get(sec) or []}
-    out |= {
-        e["id"]
-        for sec in ("equipment", "components", "instruments")
-        for e in extraction.get(sec) or []
-        if not e.get("tag")
-    }
-    return out
-
-
 def _classes(graph: dict, page: int) -> dict[str, str]:
     out = {}
     for n in graph.get("nodes") or []:
@@ -61,22 +48,17 @@ def _box(b) -> list[float]:
     return [round(x0, 5), round(y0, 5), round(x1, 5), round(y1, 5)]
 
 
-def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[str, str] | None = None) -> dict:
-    """`shared` links sheets of one import: tagged items get one id across pages (pid-to-kg merges by tag)."""
+def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str) -> dict:
+    """One page -> one sheet. Every sheet has its own ids; a pipe that runs to an item drawn on another sheet ends
+    at a boundary named after that item (review I2: one id on two sheets breaks rule 1)."""
     page = extraction.get("page", 1)
     if not (extraction.get("equipment") or extraction.get("components") or extraction.get("instruments")):
         raise ImportEmpty(f"Sheet {page} has no readable items")
     classes = _classes(graph, page)
-    shared = {} if shared is None else shared
-    defs = {e["id"]: e for sec in ("equipment", "components", "instruments") for e in extraction.get(sec) or []}
     uid: dict[str, str] = {}
 
     def u(local: str) -> str:
-        if local not in uid:
-            obj = defs.get(local)
-            tag = obj.get("tag") if obj else (local if local not in _local_only(extraction) else None)
-            uid[local] = shared.setdefault(f"tag:{tag_key(tag)}", new_uid()) if tag else new_uid()
-        return uid[local]
+        return uid.setdefault(local, new_uid())
 
     def prov(obj):
         p = {"source": "claude-vision"}
@@ -149,8 +131,9 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
         for b in extraction.get("boundaries") or []
     ]
     boundary_ids = {b["id"] for b in extraction.get("boundaries") or []}
+    here = set(by_local) | connector_ids | boundary_ids | {ln["id"] for ln in extraction.get("lines") or []}
 
-    def ref(r) -> dict:
+    def ref(r, side: str = "from") -> dict:
         if isinstance(r, dict):
             out = {"line": u(r["line"])}
             if r.get("after"):
@@ -160,6 +143,13 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
             return {"connector": u(r)}
         if r in boundary_ids:
             return {"boundary": u(r)}
+        if r not in here:  # drawn on another sheet
+            key = f"elsewhere:{side}:{r}"
+            if key not in uid:
+                boundaries.append(
+                    {"uid": u(key), "name": f"{r} (other sheet)", "direction": "source" if side == "from" else "sink"}
+                )
+            return {"boundary": u(key)}
         return {"item": u(r)}
 
     for e in extraction.get("instruments") or []:
@@ -176,8 +166,8 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
     for ln in extraction.get("lines") or []:
         out = {
             "uid": u(ln["id"]),
-            "from": ref(ln["from"]),
-            "to": ref(ln["to"]),
+            "from": ref(ln["from"], "from"),
+            "to": ref(ln["to"], "to"),
             "path": [u(p) for p in ln.get("path") or []],
             "flow_direction": ln.get("flow_direction", "shown"),
             "provenance": prov(ln),

@@ -111,3 +111,33 @@ def test_cli_import_pidkg_empty_writes_nothing(tmp_path, capsys):
         == 1
     )
     assert (root / "plant.yaml").read_text() == before
+
+
+def test_tag_drawn_on_two_sheets_imports(tmp_path, capsys):
+    """Review I2: pump P-101 drawn on both pages must not give one id to two sheets."""
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    work = tmp_path / "work"
+    shutil.copytree(FIX, work)
+    p1 = json.loads((work / "extract/page_01.json").read_text())
+    p2_path = work / "extract/page_02.json"
+    p2 = json.loads(p2_path.read_text())
+    pump = copy.deepcopy(next(e for e in p1["equipment"] if e.get("tag") == "P-101"))
+    pump["id"] = "P2PUMP"
+    p2["equipment"].append(pump)
+    p2_path.write_text(json.dumps(p2))
+    drawing = tmp_path / "mini.pdf"
+    drawing.write_bytes(b"%PDF-1.4 fake")
+    assert main(["import-pidkg", str(work), "--unit", "feed", "--drawing", str(drawing), "--root", str(root)]) == 0
+    plant = Plant.load(root)
+    assert validate(plant) == []
+    pumps = [i for s in plant.sheets.values() for i in s["items"] if i.get("tag") == "P-101"]
+    assert len(pumps) == 2 and pumps[0]["uid"] != pumps[1]["uid"]
+
+
+def test_line_to_item_on_other_sheet_ends_at_a_named_boundary(graph):
+    p2 = json.loads((FIX / "extract/page_02.json").read_text())
+    sheet = from_pidkg(graph, p2, drawing_rel="drawings/mini.pdf")
+    line = next(ln for ln in sheet["lines"] if ln.get("line_number") == '4"-PW-001')
+    b = next(b for b in sheet["boundaries"] if b["uid"] == line["to"]["boundary"])
+    assert "TK-100" in b["name"] and b["direction"] == "sink"

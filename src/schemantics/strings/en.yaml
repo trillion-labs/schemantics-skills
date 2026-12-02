@@ -24,3 +24,6 @@ exported_plantfile: "Exported {sheet} to {file} as a Schemantics plant file (pla
 not_plantfile: "This is not a Schemantics plant file (schema plantfile/0.1), so nothing was changed."
 plantfile_imported: "Brought {n} review result(s) from Schemantics onto {sheet}. They are unsaved until you save a revision."
 plantfile_unplaced: "Not added, because the file has no drawing positions for them; add them with a change: {items}"
+drawing_exists: "{sheet} is already in this plant (or another drawing has the same number), so nothing was changed. Importing a newer issue of a drawing is not supported yet; make the changes with change commands instead."
+drawing_file_exists: "A different drawing file named {file} is already in this plant, so nothing was changed. Rename the file and import again."
+export_protected: "{file} is one of the plant's own files, so nothing was written. Export into the plant's exports folder or anywhere outside the plant."
