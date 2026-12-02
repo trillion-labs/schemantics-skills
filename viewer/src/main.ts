@@ -5,6 +5,7 @@ import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, t
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
+import { latestOnly } from "./latest";
 import { asDrawers, gridColumns, loadPanels, savePanels } from "./layout";
 import { buildLists, type Lists } from "./lists";
 import { importDexpi, importKind, saveToInbox } from "./importer";
@@ -369,19 +370,23 @@ function locate(uid: string) {
   }
 }
 
+const revisionRequests = latestOnly(); // a slow answer for a revision you clicked away from is dropped
+
 async function showRevision(rev: string | null) {
-  viewing = rev;
-  revView = null;
-  if (rev !== null) {
-    const r = await fetch(`/api/revision/${encodeURIComponent(current)}/${encodeURIComponent(rev)}`).catch(() => null);
-    if (!r || !r.ok) {
-      viewing = null;
-      toast(`${S.rev(rev)}: HTTP ${r ? r.status : 0}`);
-    } else {
-      revView = await r.json();
-    }
-  }
-  render(true);
+  const sheet = current;
+  await revisionRequests(
+    async () => {
+      if (rev === null) return { ok: true, view: null };
+      const r = await fetch(`/api/revision/${encodeURIComponent(sheet)}/${encodeURIComponent(rev)}`).catch(() => null);
+      return r && r.ok ? { ok: true, view: await r.json() } : { ok: false, view: null, status: r ? r.status : 0 };
+    },
+    (res: { ok: boolean; view: any; status?: number }) => {
+      viewing = res.ok ? rev : null;
+      revView = res.view;
+      if (!res.ok) toast(`${S.rev(rev!)}: HTTP ${res.status}`);
+      render(true);
+    },
+  );
 }
 
 $("left").addEventListener("click", (e) => {
