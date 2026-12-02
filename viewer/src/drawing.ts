@@ -21,6 +21,11 @@ export function cloudPath(b: Box, pad: number, bump = Math.max(pad, 6)): string 
   return d + " Z";
 }
 
+/** A box in sheet fractions (0-1, y down) -> drawing units. */
+export function boxOf(b: number[], W: number, H: number): Box {
+  return { x0: b[0] * W, y0: b[1] * H, x1: b[2] * W, y1: b[3] * H };
+}
+
 /** Group boxes that overlap once padded, so nearby changes share one cloud. */
 export function clusters(boxes: Box[], pad: number): Box[] {
   const out: Box[] = boxes.map((b) => ({ ...b }));

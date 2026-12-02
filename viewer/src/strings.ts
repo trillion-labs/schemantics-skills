@@ -35,6 +35,15 @@ export const S = {
   savedAs: (revs: Record<string, string>) =>
     "Saved " + Object.entries(revs).map(([d, r]) => `${d} as Rev ${r}`).join(", "),
   status: "Status",
+  viewing: (n: string) => `Viewing Rev ${n}`,
+  changedIn: (n: string, prev: string) => `Changed in Rev ${n} (since Rev ${prev})`,
+  firstRevision: "First revision",
+  firstRevisionBody: "This is the drawing as it was first imported.",
+  nothingChangedIn: "No drawn changes in this revision.",
+  backToCurrent: "Back to current drawing",
+  now: "Now",
+  legendChanged: "Added or changed",
+  legendRemoved: "Removed",
   date: "Date",
   description: "Description",
 } as const;

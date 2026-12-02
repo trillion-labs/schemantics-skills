@@ -148,6 +148,60 @@ def plant_data(root: Path) -> dict:
     }
 
 
+def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
+    """One drawing as saved at revision `rev`, and what that revision changed since the one before it."""
+    from .model.diff import _git_show, diff_plants, load_at_ref
+    from .model.repo import rev_tag, tag_exists
+
+    current = Plant.load(root)
+    rel = next((r for r, s in current.sheets.items() if s["sheet"]["uid"] == sheet_uid), None)
+    if rel is None:
+        return None
+    sheet_now = current.sheets[rel]["sheet"]
+    revs = [str(r["rev"]) for r in sheet_now.get("revisions") or []]
+    tag = rev_tag(sheet_now["drawing_number"], rev)
+    if rev not in revs or not tag_exists(root, tag):
+        return None
+
+    def at(t: str) -> tuple[dict, bytes | None] | None:
+        sheet = load_at_ref(root, t).sheets.get(rel)
+        if sheet is None:
+            return None
+        src = sheet["sheet"].get("source") or {}
+        data = _git_show(root, t, src["file"]) if src.get("kind") == "dexpi" and src.get("file") else None
+        return sheet, data
+
+    sheet, source = at(tag)
+    i = revs.index(rev)
+    previous = revs[i - 1] if i > 0 else None
+    before = at(rev_tag(sheet_now["drawing_number"], previous)) if previous else None
+    diff = diff_plants(Plant(index={}, sheets={rel: (before or (sheet,))[0]}), Plant(index={}, sheets={rel: sheet}))
+    removed = []
+    if before:
+        old = {o["uid"]: o for o in before[0].get("items") or []}
+        for o in diff["removed"].get("items") or []:
+            item = old.get(o["uid"])
+            if item:
+                removed.append(
+                    {"uid": item["uid"], "name": item.get("tag") or item["class"], "bbox": item["position"]["bbox"]}
+                )
+    try:
+        xml = export_sheet(sheet, source).xml
+    except Exception:
+        xml = source
+    entry = next(r for r in sheet["sheet"]["revisions"] if str(r["rev"]) == rev)
+    return {
+        "rev": rev,
+        "previous": previous,
+        "description": entry.get("description", ""),
+        "date": entry.get("date"),
+        "status": entry.get("status"),
+        "svg": render_svg(xml, sheet),
+        "diff": diff,
+        "removed": removed,
+    }
+
+
 def _plant_mtimes(root: Path) -> tuple:
     files = [root / "plant.yaml", *sorted((root / "units").rglob("*.plant.yaml"))]
     return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.exists())
@@ -269,6 +323,12 @@ def _handler(srv_ref: list[Server]):
                 return self._drawing(url.path.rsplit("/", 1)[1])
             if url.path.startswith("/api/export/"):
                 return self._export(url.path.rsplit("/", 1)[1])
+            if url.path.startswith("/api/revision/"):
+                parts = url.path.split("/")[3:]
+                data = revision_data(self.srv.root, *parts) if len(parts) == 2 else None
+                if data is None:
+                    return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+                return self._json(data)
             return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
 
         def do_POST(self):

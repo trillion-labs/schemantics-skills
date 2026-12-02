@@ -56,6 +56,18 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1");
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
 
+  // click a revision: see what it changed
+  await page.locator("[data-rev='1']").click();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 1");
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(1);
+  await expect(page.getByTestId("changes")).toContainText("V-120");
+  await page.locator("[data-rev='0']").click();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+  await expect(page.getByText("First revision")).toBeVisible();
+  await page.getByRole("button", { name: "Back to current drawing" }).click();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1");
+
   const download = page.waitForEvent("download");
   await page.getByText("Export DEXPI").click();
   const file = join(root, "..", "export.xml");

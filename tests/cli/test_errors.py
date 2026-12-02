@@ -25,11 +25,14 @@ def run(capsys, argv):
     return code, out.out
 
 
-@pytest.mark.parametrize("argv,expect", [
-    (["export", "NO-SUCH", "-o", "x.xml"], "No item NO-SUCH"),
-    (["import-plantfile", "{pf}", "--drawing", "NO-SUCH"], "No item NO-SUCH"),
-    (["import-dexpi", "{bad}", "--unit", "a"], "not a DEXPI file"),
-])
+@pytest.mark.parametrize(
+    "argv,expect",
+    [
+        (["export", "NO-SUCH", "-o", "x.xml"], "No item NO-SUCH"),
+        (["import-plantfile", "{pf}", "--drawing", "NO-SUCH"], "No item NO-SUCH"),
+        (["import-dexpi", "{bad}", "--unit", "a"], "not a DEXPI file"),
+    ],
+)
 def test_expected_errors_are_plain(root, tmp_path, capsys, argv, expect):
     bad = tmp_path / "bad.xml"
     bad.write_text("this is not xml")

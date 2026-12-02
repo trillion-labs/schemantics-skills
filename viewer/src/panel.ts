@@ -24,25 +24,26 @@ export const nextRev = (rev: string) => (/^\d+$/.test(rev) ? String(+rev + 1) : 
 
 export type ChangeLine = { verb: string; name: string; detail?: string };
 
-export function changeLines(data: PlantData): ChangeLine[] {
-  const d = data.diff || { added: {}, removed: {}, changed: [] };
+export function changeLines(data: PlantData, diff?: any, names?: Record<string, string>): ChangeLine[] {
+  const d = diff || data.diff || { added: {}, removed: {}, changed: [] };
+  const nameOf = (uid: string) => names?.[uid] || objName(data, uid);
   const out: ChangeLine[] = [];
-  for (const [k, list] of Object.entries<any[]>(d.added || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.added, name: objName(data, o.uid) });
-  for (const c of d.changed || []) if (c.type !== "sheet") out.push({ verb: S.updated, name: objName(data, c.uid), detail: Object.keys(c.fields).join(", ") });
-  for (const [k, list] of Object.entries<any[]>(d.removed || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.removed, name: objName(data, o.uid) });
+  for (const [k, list] of Object.entries<any[]>(d.added || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.added, name: nameOf(o.uid) });
+  for (const c of d.changed || []) if (c.type !== "sheet") out.push({ verb: S.updated, name: nameOf(c.uid), detail: Object.keys(c.fields).join(", ") });
+  for (const [k, list] of Object.entries<any[]>(d.removed || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.removed, name: nameOf(o.uid) });
   return out;
 }
 
-export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {
+export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[], viewing: string | null = null): void {
   const sheet = data.sheets[current];
   const revs = [...(sheet?.sheet?.revisions || [])].reverse();
   el.innerHTML = `
     <div class="sec">${esc(S.changes)}</div>
-    <button class="row ${changes.length ? "on" : ""}" data-focus="changes">
+    <button class="row ${viewing === null ? "on" : ""}" data-focus="changes">
       <div class="t">${esc(S.currentChange)}</div>
       <div class="s ${changes.length ? "rev" : ""}">${changes.length ? esc(`${changes.length} · ${S.nextRev(nextRev(latestRev(sheet)))}`) : esc(S.noChange)}</div>
     </button>
-    ${revs.map((r: any) => `<div class="row"><div class="t">${esc(S.rev(r.rev))} <span class="muted">· ${esc(r.status)}</span></div><div class="s">${esc(r.description || "")} ${esc(r.date)}</div></div>`).join("")}
+    ${revs.map((r: any) => `<button class="row ${viewing === String(r.rev) ? "on" : ""}" data-rev="${esc(r.rev)}" aria-pressed="${viewing === String(r.rev)}"><div class="t">${esc(S.rev(r.rev))} <span class="muted">· ${esc(r.status)}</span></div><div class="s">${esc(r.description || "")} ${esc(r.date)}</div></button>`).join("")}
     <div class="sec">${esc(S.sheets)}</div>
     ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div></button>`).join("")}`;
 }
@@ -67,4 +68,19 @@ export function renderRight(el: HTMLElement, data: PlantData, current: string, c
     <h3>${esc(S.revisions)}</h3>
     <table><thead><tr><th>Rev</th><th>${esc(S.date)}</th><th>${esc(S.status)}</th><th>${esc(S.description)}</th></tr></thead>
     <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}</td><td>${esc(r.description || "")}</td></tr>`).join("")}</tbody></table>`;
+}
+
+export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: string, rev: any, lines: ChangeLine[]): void {
+  const sheet = data.sheets[current];
+  el.innerHTML = `
+    <h2 class="mono">${esc(sheet?.sheet?.drawing_number)}</h2>
+    <div class="muted">${esc(S.rev(rev.rev))} · ${esc(rev.status)} · ${esc(rev.date)}</div>
+    <p>${esc(rev.description || "")}</p>
+    <h3>${esc(rev.previous === null ? S.firstRevision : S.changedIn(rev.rev, rev.previous))}</h3>
+    <div class="card">${
+      lines.length
+        ? `<ul class="chg" data-testid="changes">${lines.map((c) => `<li><b>${esc(c.verb)}</b><span><span class="mono">${esc(c.name)}</span>${c.detail ? ` <span class="muted">(${esc(c.detail)})</span>` : ""}</span></li>`).join("")}</ul>`
+        : `<span class="muted">${esc(rev.previous === null ? S.firstRevisionBody : S.nothingChangedIn)}</span>`
+    }</div>
+    <div class="actions"><button id="backToCurrent">${esc(S.backToCurrent)}</button></div>`;
 }

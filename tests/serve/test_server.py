@@ -402,3 +402,40 @@ def test_page_is_protected_against_injected_markup(server, plant):
     page = r.read().decode()
     assert "<!--<script>" not in page
     assert "script-src" in (r.getheader("Content-Security-Policy") or "")
+
+
+def test_revision_shows_what_it_changed(server, plant):
+    """Click a revision: its drawing, and what changed since the revision before it."""
+    from schemantics.change import ops
+    from schemantics.model.repo import revise, unsaved_sheets
+
+    ops.insert_in_line(plant, line="HV4750.01", after="HV4750.01", cls="BallValve", tag="V-120")
+    revise(plant, unsaved_sheets(plant), "Add V-120")
+    p = Plant.load(plant)
+    uid = next(iter(p.sheets.values()))["sheet"]["uid"]
+    v120 = p.resolve("V-120")
+
+    one = json.loads(req(server, "GET", f"/api/revision/{uid}/1").read())
+    assert one["rev"] == "1" and one["previous"] == "0" and one["description"] == "Add V-120"
+    assert [a["uid"] for a in one["diff"]["added"]["items"]] == [v120]
+    assert f'data-uid="{v120}"' in one["svg"]
+
+    zero = json.loads(req(server, "GET", f"/api/revision/{uid}/0").read())
+    assert zero["previous"] is None and not any(zero["diff"]["added"].values())
+    assert f'data-uid="{v120}"' not in zero["svg"]
+
+    assert req(server, "GET", f"/api/revision/{uid}/9").status == 404
+
+
+def test_revision_lists_removed_items_with_their_place(server, plant):
+    from schemantics.change import ops
+    from schemantics.model.repo import revise, unsaved_sheets
+
+    ops.insert_in_line(plant, line="HV4750.01", after="HV4750.01", cls="BallValve", tag="V-120")
+    revise(plant, unsaved_sheets(plant), "Add V-120")
+    ops.remove(plant, ref="V-120")
+    revise(plant, unsaved_sheets(plant), "Remove V-120")
+    uid = next(iter(Plant.load(plant).sheets.values()))["sheet"]["uid"]
+    two = json.loads(req(server, "GET", f"/api/revision/{uid}/2").read())
+    (gone,) = two["removed"]
+    assert gone["name"] == "V-120" and len(gone["bbox"]) == 4

@@ -1,8 +1,8 @@
 import "./tokens.css";
 import { ask, exportDexpi, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
-import { changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
-import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRight } from "./panel";
+import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
+import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -14,6 +14,8 @@ let selection: string[] = [];
 let chat: ChatState = initialChat;
 let lastChange = "";
 let sheetSize = { w: 1000, h: 707 };
+let viewing: string | null = null; // a revision number while looking at an earlier revision
+let revView: any = null;
 
 const inner = $("inner"), wrap = $("wrap");
 const pz = new PanZoom(wrap, inner, () => sheetSize);
@@ -22,6 +24,7 @@ const pz = new PanZoom(wrap, inner, () => sheetSize);
 $("openIn").textContent = S.openInSchemantics;
 $("tabDrawing").textContent = S.drawing;
 $("fit").textContent = S.fit;
+$("legend").innerHTML = `<span class="key cloudkey"></span>${esc(S.legendChanged)}<span class="key removedkey"></span>${esc(S.legendRemoved)}`;
 $("fit").onclick = () => pz.fit();
 const askBox = $<HTMLTextAreaElement>("ask");
 askBox.placeholder = S.askPlaceholder;
@@ -38,7 +41,8 @@ function toast(msg: string) {
 function drawSheet(keepView: boolean) {
   if (!data) return;
   const sheet = data.sheets[current];
-  const svgText = data.svg[current] || "";
+  const svgText = revView ? revView.svg : data.svg[current] || "";
+  const diff = revView ? revView.diff : data.diff;
   const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svgText);
   sheetSize = vb ? { w: +vb[1], h: +vb[2] } : { w: 1000, h: 707 };
   inner.style.width = sheetSize.w + "px";
@@ -48,7 +52,7 @@ function drawSheet(keepView: boolean) {
   const svg = inner.querySelector("svg");
   if (!svg) return;
   svg.setAttribute("data-testid", "sheet-svg");
-  const changed = changedUids(data.diff);
+  const changed = changedUids(diff);
   const boxes: Box[] = [];
   const W = sheetSize.w, H = sheetSize.h;
   const items: Record<string, any> = Object.fromEntries((sheet.items || []).map((i: any) => [i.uid, i]));
@@ -67,7 +71,22 @@ function drawSheet(keepView: boolean) {
     if (b) boxes.push(b);
   }
   const pad = W * 0.01;
-  const rev = nextRev(latestRev(sheet));
+  const rev = revView ? revView.rev : nextRev(latestRev(sheet));
+  for (const r of revView?.removed || []) {
+    const b = boxOf(r.bbox, W, H);
+    const ghost = document.createElementNS(SVGNS, "g");
+    ghost.setAttribute("class", "removed");
+    ghost.setAttribute("data-testid", "removed-item");
+    const rect = document.createElementNS(SVGNS, "rect");
+    rect.setAttribute("x", String(b.x0)); rect.setAttribute("y", String(b.y0));
+    rect.setAttribute("width", String(b.x1 - b.x0)); rect.setAttribute("height", String(b.y1 - b.y0));
+    const label = document.createElementNS(SVGNS, "text");
+    label.setAttribute("x", String((b.x0 + b.x1) / 2)); label.setAttribute("y", String(b.y0 - 3));
+    label.textContent = r.name;
+    ghost.append(rect, label);
+    svg.appendChild(ghost);
+    boxes.push(b);
+  }
   for (const c of clusters(boxes, pad)) {
     const cloud = document.createElementNS(SVGNS, "path");
     cloud.setAttribute("class", "cloud");
@@ -128,26 +147,62 @@ function render(keepView = false) {
   const changes = changeLines(data);
   const pill = $("revPill");
   const rev = latestRev(sheet);
-  pill.textContent = changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
-  pill.className = "pill " + (changes.length ? "rev" : "live");
-  renderLeft($("left"), data, current, changes);
-  renderRight($("right"), data, current, changes);
+  pill.textContent = revView ? S.viewing(revView.rev) : changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
+  pill.className = "pill " + (revView ? "" : changes.length ? "rev" : "live");
+  renderLeft($("left"), data, current, changes, viewing);
+  const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
+  $("revSeg").innerHTML = [`<button data-rev-seg="" aria-pressed="${viewing === null}">${esc(S.now)}</button>`,
+    ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
+  if (revView) {
+    const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
+    renderRevisionPanel($("right"), data, current, revView, changeLines(data, revView.diff, names));
+  } else {
+    renderRight($("right"), data, current, changes);
+  }
   drawSheet(keepView);
   renderChips();
   renderStatus();
 }
 
-$("left").addEventListener("click", (e) => {
-  const b = (e.target as Element).closest<HTMLElement>("[data-sheet]");
-  if (b?.dataset.sheet && b.dataset.sheet !== current) {
-    current = b.dataset.sheet;
-    selection = [];
-    render();
+$("revSeg").addEventListener("click", (e) => {
+  const b = (e.target as Element).closest<HTMLElement>("[data-rev-seg]");
+  if (b) showRevision(b.dataset.revSeg ? b.dataset.revSeg : null);
+});
+
+async function showRevision(rev: string | null) {
+  viewing = rev;
+  revView = null;
+  if (rev !== null) {
+    const r = await fetch(`/api/revision/${encodeURIComponent(current)}/${encodeURIComponent(rev)}`).catch(() => null);
+    if (!r || !r.ok) {
+      viewing = null;
+      toast(`${S.rev(rev)}: HTTP ${r ? r.status : 0}`);
+    } else {
+      revView = await r.json();
+    }
   }
+  render(true);
+}
+
+$("left").addEventListener("click", (e) => {
+  const t = e.target as Element;
+  const sheetBtn = t.closest<HTMLElement>("[data-sheet]");
+  if (sheetBtn?.dataset.sheet && sheetBtn.dataset.sheet !== current) {
+    current = sheetBtn.dataset.sheet;
+    selection = [];
+    viewing = null;
+    revView = null;
+    render();
+    return;
+  }
+  const revBtn = t.closest<HTMLElement>("[data-rev]");
+  if (revBtn?.dataset.rev !== undefined) return void showRevision(revBtn.dataset.rev);
+  if (t.closest("[data-focus=changes]")) showRevision(null);
 });
 
 $("right").addEventListener("click", async (e) => {
   const target = e.target as HTMLElement;
+  if (target.id === "backToCurrent") return void showRevision(null);
   if (target.id === "export") {
     e.preventDefault();
     const r = await exportDexpi(target.getAttribute("href") || "");
@@ -211,6 +266,7 @@ $("status").addEventListener("click", async (e) => {
 async function send() {
   const text = askBox.value.trim();
   if (!text || chat.status === "working") return;
+  if (viewing !== null) await showRevision(null);
   dispatch({ type: "send" });
   await ask(text, selection, {
     progress: (t) => dispatch({ type: "progress", text: t }),
@@ -245,6 +301,7 @@ async function refresh() {
     dispatch({ type: "error", message: String(e) });
     return;
   }
+  if (viewing !== null) return showRevision(viewing);
   render(true);
 }
 

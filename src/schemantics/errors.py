@@ -16,8 +16,12 @@ def plain_message(e: Exception) -> str:
     if isinstance(e, UnknownRef):
         return say("no_item", ref=e.ref)
     if isinstance(e, AmbiguousRef):
-        return say("ambiguous", ref=e.ref, drawings=", ".join(e.drawings) or "this drawing",
-                   example=f"{(e.drawings or ['<drawing>'])[0]}:{e.ref}")
+        return say(
+            "ambiguous",
+            ref=e.ref,
+            drawings=", ".join(e.drawings) or "this drawing",
+            example=f"{(e.drawings or ['<drawing>'])[0]}:{e.ref}",
+        )
     if isinstance(e, PlantBusy):
         return say("busy")
     if isinstance(e, SourceModified):
