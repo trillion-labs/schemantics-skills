@@ -152,3 +152,100 @@ def test_svg_escapes_ids(sheet):
     s["items"][0]["provenance"] = {"source": "moc-edit"}
     svg = render_svg(None, s)
     assert "<img" not in svg
+
+
+def _mini_scan_sheet():
+    import json
+
+    from schemantics.importers.pidkg import from_pidkg
+
+    fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
+    return from_pidkg(
+        json.loads((fix / "kg/graph.json").read_text()),
+        json.loads((fix / "extract/page_01.json").read_text()),
+        drawing_rel="drawings/mini.pdf",
+    )
+
+
+def test_scan_sheet_with_unclassified_items_exports_valid_dexpi():
+    """Items read from a scan whose kind pid-to-kg could not name are Unclassified*: not DEXPI classes."""
+    s = _mini_scan_sheet()
+    tank = next(i for i in s["items"] if i["tag"] == "TK-100")
+    tank["class"] = "UnclassifiedEquipment"
+    valve = next(i for i in s["items"] if i["kind"] == "piping_component")
+    valve["class"] = "UnclassifiedPipingComponent"
+    out = export_sheet(s, None).xml
+    result = validate_bytes(out)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+    again = project(out, drawing_number="X")
+    assert {"UnclassifiedEquipment", "UnclassifiedPipingComponent"} <= {i["class"] for i in again["items"]}
+
+
+def test_scan_sheet_with_bare_pipe_exports_valid_dexpi():
+    """A pipe with nothing drawn on it, between two pieces of equipment, has no segment items."""
+    s = _mini_scan_sheet()
+    tank = next(i for i in s["items"] if i["tag"] == "TK-100")
+    pump = next(i for i in s["items"] if i["tag"] == "P-101")
+    s["lines"].append(
+        {
+            "uid": NEW_UID,
+            "from": {"item": pump["uid"]},
+            "to": {"item": tank["uid"]},
+            "path": [],
+            "flow_direction": "shown",
+            "provenance": {"source": "claude-vision"},
+        }
+    )
+    result = validate_bytes(export_sheet(s, None).xml)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+
+
+def test_scan_sheet_untagged_instrument_exports_its_letters():
+    s = _mini_scan_sheet()
+    lt = next(i for i in s["items"] if i["tag"] == "LT-200")
+    lt["tag"], lt["name"] = None, "LG"
+    out = export_sheet(s, None).xml
+    assert validate_bytes(out).ok
+    again = project(out, drawing_number="X")
+    assert "LG" in {i["tag"] for i in again["items"] if i["kind"] == "instrument"}
+
+
+def test_scan_sheet_with_safety_valve_exports_valid_dexpi():
+    """SafetyValveOrFitting has no PipingComponentNumber; its number is a PositionNumber."""
+    s = _mini_scan_sheet()
+    valve = next(i for i in s["items"] if i["kind"] == "piping_component" and i.get("tag"))
+    valve["class"] = "SafetyValveOrFitting"
+    out = export_sheet(s, None).xml
+    result = validate_bytes(out)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+    again = project(out, drawing_number="X")
+    assert valve["tag"] in {i["tag"] for i in again["items"]}
+
+
+def test_scan_sheet_pipe_from_open_end_to_off_page_connector_exports_valid_dexpi():
+    """A pipe cut by the sheet edge that leaves through a flag has only its downstream end."""
+    s = _mini_scan_sheet()
+    conn = {"uid": "01JF3KA0000000007Q2M9XK4BF", "direction": "out", "name": "", "other_sheet": "PID-900"}
+    s["connectors"].append(conn)
+    s["boundaries"].append({"uid": "01JF3KA0000000007Q2M9XK4BE", "name": "sheet edge", "direction": "source"})
+    s["lines"].append(
+        {
+            "uid": NEW_UID,
+            "from": {"boundary": "01JF3KA0000000007Q2M9XK4BE"},
+            "to": {"connector": conn["uid"]},
+            "path": [],
+            "flow_direction": "shown",
+            "provenance": {"source": "claude-vision"},
+        }
+    )
+    result = validate_bytes(export_sheet(s, None).xml)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+
+
+def test_inserted_safety_valve_exports_valid_dexpi(ref, sheet):
+    s = edited(sheet)
+    next(i for i in s["items"] if i["uid"] == NEW_UID)["class"] = "SafetyValveOrFitting"
+    out = export_sheet(s, ref).xml
+    result = validate_bytes(out)
+    assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+    assert "V-120" in {i["tag"] for i in project(out, drawing_number="C01")["items"]}

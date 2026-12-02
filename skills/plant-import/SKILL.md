@@ -23,7 +23,7 @@ Schemantics reads drawings with the open-source **pid-to-kg** skill (MIT), then 
 
 1. **Get pid-to-kg** if it is not already there: `git clone https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph ~/.cache/schemantics/pid-to-kg` and `git -C ~/.cache/schemantics/pid-to-kg checkout 97e27f66ec3a`. Install its requirements as its SKILL.md says.
 2. **Follow pid-to-kg's workflow** (its `skills/pid-to-kg/SKILL.md`): probe → render → orient → hints → extract → build → QA loop, with its ground rules (only P&ID pages, one plant per work folder, record only what is drawn).
-3. **While extracting each sheet**, apply the extra rule in [references/route_tracing.md](references/route_tracing.md): record each line's `route`.
+3. **While extracting each sheet**, apply the extra rule in [references/route_tracing.md](references/route_tracing.md): record each line's route in `<work>/routes/page_NN.json` (not in the page file: pid-to-kg's build rejects it there).
 4. **Convert into the plant:**
 
    ```

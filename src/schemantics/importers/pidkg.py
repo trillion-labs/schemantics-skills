@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 
 from ..dexpi.classes import class_kind_ok
+from ..model.plant import tag_key
 from ..model.ulid import new_uid
 
 LOCATION = {
@@ -48,9 +49,36 @@ def _box(b) -> list[float]:
     return [round(x0, 5), round(y0, 5), round(x1, 5), round(y1, 5)]
 
 
-def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str) -> dict:
+def _one_tag_each(items: list[dict]) -> None:
+    """A drawing may show one tag twice (a field transmitter and its shared display in the control system are both
+    drawn as PT-012), but a tag names one item on a drawing (rule R9). The first keeps the tag; each repeat keeps
+    what is printed as its name, so nothing drawn is lost and no tag is invented."""
+    seen: set[tuple] = set()
+    for it in items:
+        if not it.get("tag") or it["kind"] not in ("equipment", "instrument"):
+            continue
+        key = (it.get("part_of"), tag_key(it["tag"]))
+        if key in seen:
+            where = f", {it['location']}" if it.get("location") else ""
+            it["name"] = it.get("name") or f"{it['tag']} (drawn again{where})"
+            it["tag"] = None
+        else:
+            seen.add(key)
+
+
+def from_pidkg(
+    graph: dict,
+    extraction: dict,
+    *,
+    drawing_rel: str,
+    routes: dict[str, list] | None = None,
+    default_number: str | None = None,
+) -> dict:
     """One page -> one sheet. Every sheet has its own ids; a pipe that runs to an item drawn on another sheet ends
-    at a boundary named after that item (review I2: one id on two sheets breaks rule 1)."""
+    at a boundary named after that item (review I2: one id on two sheets breaks rule 1).
+
+    routes: line id -> corner points, for routes kept beside the page file (pid-to-kg's page schema has no route).
+    default_number: drawing number for a sheet with no title block (a crop or a bare scan)."""
     page = extraction.get("page", 1)
     if not (extraction.get("equipment") or extraction.get("components") or extraction.get("instruments")):
         raise ImportEmpty(f"Sheet {page} has no readable items")
@@ -97,16 +125,19 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str) -> dict:
             "uid": u(e["id"]),
             "kind": "instrument",
             "class": cls,
-            "tag": e.get("tag") or e.get("function"),
+            "tag": e.get("tag"),
             "location": LOCATION.get((e.get("location") or "field").lower(), "field"),
             "position": {"bbox": _box(e["bbox"])} if e.get("bbox") else {"bbox": [0, 0, 0.004, 0.004]},
             "provenance": prov(e),
         }
+        if not e.get("tag") and e.get("function"):
+            it["name"] = e["function"]  # untagged bubble: its letters (LG, PA...) are a name, not a tag
         items.append(it)
     by_local = {e["id"]: e for s in ("equipment", "components", "instruments") for e in extraction.get(s) or []}
     for e in extraction.get("equipment") or []:
         if e.get("part_of"):
             next(i for i in items if i["uid"] == uid[e["id"]])["part_of"] = u(e["part_of"])
+    _one_tag_each(items)
 
     connectors = [
         {
@@ -175,8 +206,9 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str) -> dict:
         for key in ("line_number", "size", "service"):
             if ln.get(key):
                 out[key] = ln[key]
-        if ln.get("route"):
-            out["route"] = ln["route"]
+        route = ln.get("route") or (routes or {}).get(ln["id"])
+        if route:
+            out["route"] = route
         lines.append(out)
 
     signals = [
@@ -196,7 +228,7 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str) -> dict:
     kind = "pdf" if drawing_rel.lower().endswith(".pdf") else "scan"
     sheet = {
         "uid": new_uid(),
-        "drawing_number": sh.get("drawing_number") or f"SHEET-{page}",
+        "drawing_number": sh.get("drawing_number") or default_number or f"SHEET-{page}",
         "revisions": [
             {
                 "rev": "0",

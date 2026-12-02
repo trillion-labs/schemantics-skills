@@ -86,7 +86,10 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
 
     # equipment
     for eq in components(pm, "TaggedPlantItems"):
-        if not package(eq.get("type")).startswith(("Plant/ProcessEquipment", "Plant/Equipment")):
+        if not (
+            package(eq.get("type")).startswith(("Plant/ProcessEquipment", "Plant/Equipment"))
+            or is_a(local(eq.get("type")), "Plant/ProcessEquipment.ProcessEquipment")
+        ):
             continue
         nozzles = []
         for nz in components(eq, "Nozzles"):
