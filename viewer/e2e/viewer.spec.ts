@@ -38,6 +38,18 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("sheet-svg")).toBeVisible();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 
+  // the mouse reaches the drawing and the 3D view: wheel zooms, drag rotates
+  const stageBox = (await page.locator(".stage").boundingBox())!;
+  const mid = { x: stageBox.x + stageBox.width / 2, y: stageBox.y + stageBox.height / 2 };
+  const zoomBefore = await page.locator("#inner").evaluate((e) => (e as HTMLElement).style.transform);
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => page.locator("#inner").evaluate((e) => (e as HTMLElement).style.transform)).not.toBe(zoomBefore);
+  await page.getByRole("button", { name: "Plant 3D" }).click();
+  const topIsCanvas = () => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [mid.x, mid.y]);
+  await expect.poll(topIsCanvas).toBe("CANVAS");
+  await page.getByRole("button", { name: "Drawing", exact: true }).click();
+
   // side panels hide and show; the drawing takes the space
   const stage = page.locator(".stage");
   const before = (await stage.boundingBox())!.width;
