@@ -1,0 +1,7 @@
+{
+  "name": "schemantics-skills",
+  "owner": {"name": "Trillion Labs"},
+  "plugins": [
+    {"name": "schemantics-skills", "source": "./", "description": "P&ID to DEXPI, drawing viewer with chat, numbered revisions for MOC."}
+  ]
+}

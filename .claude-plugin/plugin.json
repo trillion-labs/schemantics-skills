@@ -1,0 +1,7 @@
+{
+  "name": "schemantics-skills",
+  "version": "0.1.0",
+  "description": "Turn P&IDs into a versioned plant model: DEXPI 2.0.1 import/export, a drawing viewer with chat, and numbered revisions for MOC.",
+  "license": "Apache-2.0",
+  "keywords": ["p&id", "dexpi", "moc", "process-engineering", "process-safety"]
+}

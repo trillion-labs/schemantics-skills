@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher used by the plugin: runs the schemantics CLI from this plugin's own uv project.
+exec uv run --quiet --project "$(dirname "$0")/.." schemantics "$@"

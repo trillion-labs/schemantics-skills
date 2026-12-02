@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.pytest_cache/
+.ruff_cache/
+/data
+playwright-report/
+test-results/
