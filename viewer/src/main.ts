@@ -65,7 +65,8 @@ $("tabPlant").textContent = S.plant3d;
 $("tabLists").textContent = S.lists;
 $("illus").textContent = S.illustrative;
 $("hint3d").textContent = S.hint3d;
-let tab: "drawing" | "topology" | "plant" | "lists" = "drawing";
+const DEFAULT_TAB = "topology"; // the view a plant opens in
+let tab: "drawing" | "topology" | "plant" | "lists" = DEFAULT_TAB;
 let listKey: keyof Lists = "lines";
 let changedOnly = false;
 const view3d = createView3D($("view3d"), (uid, add) => {
@@ -541,7 +542,7 @@ $("importForm").addEventListener("submit", async (e) => {
       current = r.data.sheet_uid;
       viewing = null;
       revView = null;
-      setTab("drawing");
+      setTab(DEFAULT_TAB);
       render();
     }
   } finally {

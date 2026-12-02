@@ -35,6 +35,10 @@ async function ask(page: Page, text: string) {
 
 test("change, undo, redo, save as revision, export", async ({ page }) => {
   await page.goto(url);
+  // a plant opens in Topology
+  await expect(page.getByTestId("view3d")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Topology" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Drawing", exact: true }).click();
   await expect(page.getByTestId("sheet-svg")).toBeVisible();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 
