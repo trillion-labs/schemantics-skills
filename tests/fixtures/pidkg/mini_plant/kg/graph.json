@@ -1,0 +1,1847 @@
+{
+ "schema_version": "1.0",
+ "generator": "pid-to-kg 0.1.0",
+ "generated_at": "2026-12-02T05:24:59+00:00",
+ "plant": {
+  "id": "mini_plant",
+  "name": "Mini plant",
+  "source_file": "mini.pdf",
+  "sheets": [
+   "SHEET:PID-100",
+   "SHEET:PID-200"
+  ]
+ },
+ "nodes": [
+  {
+   "id": "SHEET:PID-100",
+   "type": "Sheet",
+   "label": "PID-100",
+   "name": "Feed tank and transfer pump",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 1.0,
+   "attributes": {
+    "page": 1,
+    "drawing_number": "PID-100",
+    "title": "Feed tank and transfer pump",
+    "revision": "A",
+    "drawing_type": "pid",
+    "issue_status": null,
+    "notes": [],
+    "tiles_reviewed": [
+     "r1c1",
+     "r1c2",
+     "r2c1",
+     "r2c2"
+    ],
+    "unreadable": []
+   },
+   "provenance": []
+  },
+  {
+   "id": "TK-100",
+   "type": "Equipment",
+   "label": "TK-100",
+   "tag": "TK-100",
+   "kind": "tank",
+   "name": "Feed tank",
+   "dexpi_class": "Tank",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {},
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.1,
+      0.3,
+      0.25,
+      0.6
+     ],
+     "source": "vision",
+     "local_id": "TK-100"
+    }
+   ]
+  },
+  {
+   "id": "P-101",
+   "type": "Equipment",
+   "label": "P-101",
+   "tag": "P-101",
+   "kind": "centrifugal_pump",
+   "name": "Transfer pump",
+   "dexpi_class": "CentrifugalPump",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "driver": "VFD"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.4,
+      0.55,
+      0.47,
+      0.65
+     ],
+     "source": "vision",
+     "local_id": "P-101"
+    }
+   ]
+  },
+  {
+   "id": "P01.V1",
+   "type": "Component",
+   "label": "gate valve",
+   "kind": "gate_valve",
+   "dexpi_class": "GateValve",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {},
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.3,
+      0.58,
+      0.32,
+      0.61
+     ],
+     "source": "vision",
+     "local_id": "V1"
+    }
+   ]
+  },
+  {
+   "id": "P01.V2",
+   "type": "Component",
+   "label": "check valve",
+   "kind": "check_valve",
+   "dexpi_class": "CheckValve",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {},
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.5,
+      0.58,
+      0.52,
+      0.61
+     ],
+     "source": "vision",
+     "local_id": "V2"
+    }
+   ]
+  },
+  {
+   "id": "FV-101",
+   "type": "Component",
+   "label": "FV-101",
+   "tag": "FV-101",
+   "kind": "control_valve",
+   "dexpi_class": "OperatedValve",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "actuator": "pneumatic",
+    "fail_position": "FC",
+    "isa_letters": "FV",
+    "variable": "flow",
+    "role": "final_element",
+    "loop_key": "F-101"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.7,
+      0.58,
+      0.73,
+      0.62
+     ],
+     "source": "vision",
+     "local_id": "FV-101"
+    }
+   ]
+  },
+  {
+   "id": "P01.V3",
+   "type": "Component",
+   "label": "globe valve",
+   "kind": "globe_valve",
+   "dexpi_class": "GlobeValve",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {},
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.6,
+      0.4,
+      0.62,
+      0.43
+     ],
+     "source": "vision",
+     "local_id": "V3"
+    }
+   ]
+  },
+  {
+   "id": "LT-200",
+   "type": "Instrument",
+   "label": "LT-200",
+   "tag": "LT-200",
+   "kind": "transmitter",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "LT",
+    "variable": "level",
+    "functions": [
+     "transmit"
+    ],
+    "role": "transmitter",
+    "loop_key": "L-200"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.12,
+      0.2,
+      0.15,
+      0.24
+     ],
+     "source": "vision",
+     "local_id": "LT-200"
+    }
+   ]
+  },
+  {
+   "id": "LIC-200",
+   "type": "Instrument",
+   "label": "LIC-200",
+   "tag": "LIC-200",
+   "kind": "controller",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "dcs",
+    "isa_letters": "LIC",
+    "variable": "level",
+    "functions": [
+     "indicate",
+     "control"
+    ],
+    "role": "controller",
+    "loop_key": "L-200"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.12,
+      0.1,
+      0.15,
+      0.14
+     ],
+     "source": "vision",
+     "local_id": "LIC-200"
+    }
+   ]
+  },
+  {
+   "id": "LSLL-201",
+   "type": "Instrument",
+   "label": "LSLL-201",
+   "tag": "LSLL-201",
+   "kind": "switch",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "LSLL",
+    "variable": "level",
+    "functions": [
+     "switch",
+     "light/low",
+     "light/low"
+    ],
+    "role": "switch",
+    "loop_key": "L-201"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.2,
+      0.62,
+      0.23,
+      0.66
+     ],
+     "source": "vision",
+     "local_id": "LSLL-201"
+    }
+   ]
+  },
+  {
+   "id": "PI-102",
+   "type": "Instrument",
+   "label": "PI-102",
+   "tag": "PI-102",
+   "kind": "indicator",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "PI",
+    "variable": "pressure",
+    "functions": [
+     "indicate"
+    ],
+    "role": "indicator",
+    "loop_key": "P-102"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.53,
+      0.5,
+      0.55,
+      0.53
+     ],
+     "source": "vision",
+     "local_id": "PI-102"
+    }
+   ]
+  },
+  {
+   "id": "FT-101",
+   "type": "Instrument",
+   "label": "FT-101",
+   "tag": "FT-101",
+   "kind": "transmitter",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "FT",
+    "variable": "flow",
+    "functions": [
+     "transmit"
+    ],
+    "role": "transmitter",
+    "loop_key": "F-101",
+    "inline": true
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.62,
+      0.56,
+      0.65,
+      0.62
+     ],
+     "source": "vision",
+     "local_id": "FT-101"
+    }
+   ]
+  },
+  {
+   "id": "FIC-101",
+   "type": "Instrument",
+   "label": "FIC-101",
+   "tag": "FIC-101",
+   "kind": "controller",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "dcs",
+    "isa_letters": "FIC",
+    "variable": "flow",
+    "functions": [
+     "indicate",
+     "control"
+    ],
+    "role": "controller",
+    "loop_key": "F-101"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.62,
+      0.4,
+      0.65,
+      0.44
+     ],
+     "source": "vision",
+     "local_id": "FIC-101"
+    }
+   ]
+  },
+  {
+   "id": "FY-101",
+   "type": "Instrument",
+   "label": "FY-101",
+   "tag": "FY-101",
+   "kind": "relay",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "FY",
+    "variable": "flow",
+    "functions": [
+     "relay/compute/convert"
+    ],
+    "role": "relay",
+    "loop_key": "F-101"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.7,
+      0.45,
+      0.73,
+      0.49
+     ],
+     "source": "vision",
+     "local_id": "FY-101"
+    }
+   ]
+  },
+  {
+   "id": "SIC-101",
+   "type": "Instrument",
+   "label": "SIC-101",
+   "tag": "SIC-101",
+   "kind": "controller",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "dcs",
+    "isa_letters": "SIC",
+    "variable": "speed/frequency",
+    "functions": [
+     "indicate",
+     "control"
+    ],
+    "role": "controller",
+    "loop_key": "S-101"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.42,
+      0.4,
+      0.45,
+      0.44
+     ],
+     "source": "vision",
+     "local_id": "SIC-101"
+    }
+   ]
+  },
+  {
+   "id": "P01.OPC1",
+   "type": "OffPageConnector",
+   "label": "TO PRODUCT TANK",
+   "name": "TO PRODUCT TANK",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "direction": "out",
+    "other_drawing": "PID-200",
+    "other_item": "TK-200",
+    "line_number": "3\"-PW-002",
+    "linked_to": "P02.OPC1"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.92,
+      0.58,
+      0.98,
+      0.62
+     ],
+     "source": "vision",
+     "local_id": "OPC1"
+    }
+   ]
+  },
+  {
+   "id": "BOUNDARY:RAW WATER SUPPLY",
+   "type": "Boundary",
+   "label": "RAW WATER SUPPLY",
+   "name": "RAW WATER SUPPLY",
+   "sheets": [
+    "SHEET:PID-100",
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "direction": "source"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "bbox": [
+      0.01,
+      0.4,
+      0.06,
+      0.44
+     ],
+     "source": "vision",
+     "local_id": "B1"
+    },
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "B2"
+    }
+   ]
+  },
+  {
+   "id": "SHEET:PID-200",
+   "type": "Sheet",
+   "label": "PID-200",
+   "name": "Product tank",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 1.0,
+   "attributes": {
+    "page": 2,
+    "drawing_number": "PID-200",
+    "title": "Product tank",
+    "revision": null,
+    "drawing_type": "pid",
+    "issue_status": null,
+    "notes": [],
+    "tiles_reviewed": [
+     "r1c1"
+    ],
+    "unreadable": []
+   },
+   "provenance": []
+  },
+  {
+   "id": "TK-200",
+   "type": "Equipment",
+   "label": "TK-200",
+   "tag": "TK-200",
+   "kind": "tank",
+   "name": "Product tank",
+   "dexpi_class": "Tank",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {},
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "bbox": [
+      0.4,
+      0.3,
+      0.6,
+      0.7
+     ],
+     "source": "vision",
+     "local_id": "TK-200"
+    }
+   ]
+  },
+  {
+   "id": "TI-210",
+   "type": "Instrument",
+   "label": "TI-210",
+   "tag": "TI-210",
+   "kind": "indicator",
+   "dexpi_class": "ProcessInstrumentationFunction",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "field",
+    "isa_letters": "TI",
+    "variable": "temperature",
+    "functions": [
+     "indicate"
+    ],
+    "role": "indicator",
+    "loop_key": "T-210"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "TI-210"
+    }
+   ]
+  },
+  {
+   "id": "P02.OPC1",
+   "type": "OffPageConnector",
+   "label": "FROM TRANSFER PUMP P-101",
+   "name": "FROM TRANSFER PUMP P-101",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "direction": "in",
+    "other_drawing": "PID-100",
+    "line_number": "3\"-PW-002",
+    "linked_from": "P01.OPC1"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "OPC1"
+    }
+   ]
+  },
+  {
+   "id": "BOUNDARY:TO DISTRIBUTION",
+   "type": "Boundary",
+   "label": "TO DISTRIBUTION",
+   "name": "TO DISTRIBUTION",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "direction": "sink"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "B1"
+    }
+   ]
+  },
+  {
+   "id": "P01.L1.1",
+   "type": "PipeSegment",
+   "label": "4\"-PW-001 [1/2]",
+   "tag": "4\"-PW-001",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L1",
+    "line_number": "4\"-PW-001",
+    "segment": 1,
+    "segments": 2
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L1"
+    }
+   ]
+  },
+  {
+   "id": "P01.L1.2",
+   "type": "PipeSegment",
+   "label": "4\"-PW-001 [2/2]",
+   "tag": "4\"-PW-001",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L1",
+    "line_number": "4\"-PW-001",
+    "segment": 2,
+    "segments": 2
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L1"
+    }
+   ]
+  },
+  {
+   "id": "P01.L2.1",
+   "type": "PipeSegment",
+   "label": "3\"-PW-002 [1/4]",
+   "tag": "3\"-PW-002",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L2",
+    "line_number": "3\"-PW-002",
+    "segment": 1,
+    "segments": 4
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L2"
+    }
+   ]
+  },
+  {
+   "id": "P01.L2.2",
+   "type": "PipeSegment",
+   "label": "3\"-PW-002 [2/4]",
+   "tag": "3\"-PW-002",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L2",
+    "line_number": "3\"-PW-002",
+    "segment": 2,
+    "segments": 4
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L2"
+    }
+   ]
+  },
+  {
+   "id": "P01.L2.3",
+   "type": "PipeSegment",
+   "label": "3\"-PW-002 [3/4]",
+   "tag": "3\"-PW-002",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L2",
+    "line_number": "3\"-PW-002",
+    "segment": 3,
+    "segments": 4
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L2"
+    }
+   ]
+  },
+  {
+   "id": "P01.L2.4",
+   "type": "PipeSegment",
+   "label": "3\"-PW-002 [4/4]",
+   "tag": "3\"-PW-002",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L2",
+    "line_number": "3\"-PW-002",
+    "segment": 4,
+    "segments": 4
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L2"
+    }
+   ]
+  },
+  {
+   "id": "P01.L3.1",
+   "type": "PipeSegment",
+   "label": "1\"-PW-003 [1/2]",
+   "tag": "1\"-PW-003",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L3",
+    "line_number": "1\"-PW-003",
+    "segment": 1,
+    "segments": 2
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L3"
+    }
+   ]
+  },
+  {
+   "id": "P01.L3.2",
+   "type": "PipeSegment",
+   "label": "1\"-PW-003 [2/2]",
+   "tag": "1\"-PW-003",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L3",
+    "line_number": "1\"-PW-003",
+    "segment": 2,
+    "segments": 2
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-100",
+     "page": 1,
+     "source": "vision",
+     "local_id": "L3"
+    }
+   ]
+  },
+  {
+   "id": "P02.L1.1",
+   "type": "PipeSegment",
+   "label": "3\"-PW-002",
+   "tag": "3\"-PW-002",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L1",
+    "line_number": "3\"-PW-002",
+    "segment": 1,
+    "segments": 1
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "L1"
+    }
+   ]
+  },
+  {
+   "id": "P02.L2.1",
+   "type": "PipeSegment",
+   "label": "4\"-PW-010",
+   "tag": "4\"-PW-010",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L2",
+    "line_number": "4\"-PW-010",
+    "segment": 1,
+    "segments": 1
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "L2"
+    }
+   ]
+  },
+  {
+   "id": "P02.L0.1",
+   "type": "PipeSegment",
+   "label": "4\"-PW-001",
+   "tag": "4\"-PW-001",
+   "dexpi_class": "PipingNetworkSegment",
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.85,
+   "attributes": {
+    "line_id": "L0",
+    "line_number": "4\"-PW-001",
+    "segment": 1,
+    "segments": 1
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "source": "vision",
+     "local_id": "L0"
+    }
+   ]
+  },
+  {
+   "id": "LOOP:F-101",
+   "type": "ControlLoop",
+   "label": "F-101",
+   "kind": "control",
+   "dexpi_class": "InstrumentationLoopFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "variable": "flow",
+    "loop_type": "control",
+    "sensors": [
+     "FT-101"
+    ],
+    "controllers": [
+     "FIC-101"
+    ],
+    "final_elements": [
+     "FV-101"
+    ],
+    "relays": [
+     "FY-101"
+    ],
+    "measured_at": [
+     "in-line on 3\"-PW-002 (check valve -> FV-101)"
+    ],
+    "manipulated_at": [
+     "FV-101 on 3\"-PW-002"
+    ],
+    "description": "Control loop F-101 (flow). Sensed by FT-101 (in-line on 3\"-PW-002 (check valve -> FV-101)). Controlled by FIC-101 (dcs). Acts on FV-101 on 3\"-PW-002. Cascade slave of L-200.",
+    "cascade_master": "LOOP:L-200"
+   },
+   "provenance": []
+  },
+  {
+   "id": "LOOP:L-200",
+   "type": "ControlLoop",
+   "label": "L-200",
+   "kind": "control",
+   "dexpi_class": "InstrumentationLoopFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "variable": "level",
+    "loop_type": "control",
+    "sensors": [
+     "LT-200"
+    ],
+    "controllers": [
+     "LIC-200"
+    ],
+    "measured_at": [
+     "TK-100"
+    ],
+    "description": "Control loop L-200 (level). Sensed by LT-200 (TK-100). Controlled by LIC-200 (dcs). Cascade master: sets the setpoint of F-101.",
+    "cascade_slaves": [
+     "LOOP:F-101"
+    ]
+   },
+   "provenance": []
+  },
+  {
+   "id": "LOOP:L-201",
+   "type": "ControlLoop",
+   "label": "L-201",
+   "kind": "interlock",
+   "dexpi_class": "InstrumentationLoopFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "variable": "level",
+    "loop_type": "interlock",
+    "sensors": [
+     "LSLL-201"
+    ],
+    "final_elements": [
+     "P-101"
+    ],
+    "measured_at": [
+     "TK-100"
+    ],
+    "description": "Interlock loop L-201 (level). Sensed by LSLL-201 (TK-100). Acts on P-101."
+   },
+   "provenance": []
+  },
+  {
+   "id": "LOOP:S-101",
+   "type": "ControlLoop",
+   "label": "S-101",
+   "kind": "control",
+   "dexpi_class": "InstrumentationLoopFunction",
+   "sheets": [
+    "SHEET:PID-100"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "variable": "speed/frequency",
+    "loop_type": "control",
+    "controllers": [
+     "SIC-101"
+    ],
+    "final_elements": [
+     "P-101"
+    ],
+    "description": "Control loop S-101 (speed/frequency). Controlled by SIC-101 (dcs). Acts on P-101."
+   },
+   "provenance": []
+  },
+  {
+   "id": "PLANT:mini_plant",
+   "type": "Plant",
+   "label": "Mini plant",
+   "name": "Mini plant",
+   "sheets": [],
+   "confidence": 1.0,
+   "attributes": {
+    "source_file": "mini.pdf"
+   },
+   "provenance": []
+  }
+ ],
+ "edges": [
+  {
+   "id": "E00001",
+   "source": "P01.L1.1",
+   "target": "P01.V1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00002",
+   "source": "P01.V1",
+   "target": "P01.L1.2",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00003",
+   "source": "P01.L2.1",
+   "target": "P01.V2",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00004",
+   "source": "P01.V2",
+   "target": "P01.L2.2",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00005",
+   "source": "P01.L2.2",
+   "target": "FT-101",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00006",
+   "source": "FT-101",
+   "target": "P01.L2.3",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00007",
+   "source": "P01.L2.3",
+   "target": "FV-101",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00008",
+   "source": "FV-101",
+   "target": "P01.L2.4",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00009",
+   "source": "P01.L3.1",
+   "target": "P01.V3",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "1\"-PW-003"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00010",
+   "source": "P01.V3",
+   "target": "P01.L3.2",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "1\"-PW-003"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00011",
+   "source": "TK-100",
+   "target": "P01.L1.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00012",
+   "source": "P01.L1.2",
+   "target": "P-101",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00013",
+   "source": "P-101",
+   "target": "P01.L2.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00014",
+   "source": "P01.L2.4",
+   "target": "P01.OPC1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00015",
+   "source": "P01.L2.2",
+   "target": "P01.L3.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "1\"-PW-003"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00016",
+   "source": "P01.L3.2",
+   "target": "TK-100",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "1\"-PW-003"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00017",
+   "source": "LT-200",
+   "target": "TK-100",
+   "type": "MEASURES",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {},
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00018",
+   "source": "LSLL-201",
+   "target": "TK-100",
+   "type": "MEASURES",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {},
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00019",
+   "source": "PI-102",
+   "target": "P01.L2.2",
+   "type": "MEASURES",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {},
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00020",
+   "source": "FT-101",
+   "target": "P01.L2.2",
+   "type": "MEASURES",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {
+    "inline": true
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00021",
+   "source": "LT-200",
+   "target": "LIC-200",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "measurement"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00022",
+   "source": "LIC-200",
+   "target": "FIC-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "software",
+    "purpose": "control"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00023",
+   "source": "FT-101",
+   "target": "FIC-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "measurement"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00024",
+   "source": "FIC-101",
+   "target": "FY-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "control"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00025",
+   "source": "FY-101",
+   "target": "FV-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "pneumatic",
+    "purpose": "control"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00026",
+   "source": "SIC-101",
+   "target": "P-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "control"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00027",
+   "source": "LSLL-201",
+   "target": "P-101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "trip"
+   },
+   "sheet": "SHEET:PID-100"
+  },
+  {
+   "id": "E00028",
+   "source": "P02.OPC1",
+   "target": "P02.L1.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00029",
+   "source": "P02.L1.1",
+   "target": "TK-200",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "3\"-PW-002"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00030",
+   "source": "TK-200",
+   "target": "P02.L2.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "inferred",
+    "line_number": "4\"-PW-010"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00031",
+   "source": "P02.L2.1",
+   "target": "BOUNDARY:TO DISTRIBUTION",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "inferred",
+    "line_number": "4\"-PW-010"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00032",
+   "source": "BOUNDARY:RAW WATER SUPPLY",
+   "target": "P02.L0.1",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00033",
+   "source": "P02.L0.1",
+   "target": "TK-100",
+   "type": "FLOWS_TO",
+   "confidence": 0.85,
+   "derived": false,
+   "attributes": {
+    "flow_direction": "shown",
+    "line_number": "4\"-PW-001"
+   },
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00034",
+   "source": "TI-210",
+   "target": "TK-200",
+   "type": "MEASURES",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {},
+   "sheet": "SHEET:PID-200"
+  },
+  {
+   "id": "E00035",
+   "source": "P01.OPC1",
+   "target": "P02.OPC1",
+   "type": "FLOWS_TO",
+   "confidence": 0.9,
+   "derived": false,
+   "attributes": {
+    "off_page": true,
+    "match_score": 10.0
+   }
+  },
+  {
+   "id": "E00036",
+   "source": "FIC-101",
+   "target": "FV-101",
+   "type": "ACTUATES",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via": [
+     "FY-101"
+    ]
+   }
+  },
+  {
+   "id": "E00037",
+   "source": "LSLL-201",
+   "target": "P-101",
+   "type": "ACTUATES",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {}
+  },
+  {
+   "id": "E00038",
+   "source": "SIC-101",
+   "target": "P-101",
+   "type": "ACTUATES",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {}
+  },
+  {
+   "id": "E00039",
+   "source": "FV-101",
+   "target": "LOOP:F-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "final_element"
+   }
+  },
+  {
+   "id": "E00040",
+   "source": "FT-101",
+   "target": "LOOP:F-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "transmitter"
+   }
+  },
+  {
+   "id": "E00041",
+   "source": "FIC-101",
+   "target": "LOOP:F-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "controller"
+   }
+  },
+  {
+   "id": "E00042",
+   "source": "FY-101",
+   "target": "LOOP:F-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "relay"
+   }
+  },
+  {
+   "id": "E00043",
+   "source": "LT-200",
+   "target": "LOOP:L-200",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "transmitter"
+   }
+  },
+  {
+   "id": "E00044",
+   "source": "LIC-200",
+   "target": "LOOP:L-200",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "controller"
+   }
+  },
+  {
+   "id": "E00045",
+   "source": "LSLL-201",
+   "target": "LOOP:L-201",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "switch"
+   }
+  },
+  {
+   "id": "E00046",
+   "source": "P-101",
+   "target": "LOOP:L-201",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "final_element"
+   }
+  },
+  {
+   "id": "E00047",
+   "source": "LSLL-201",
+   "target": "P-101",
+   "type": "TRIPS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "loop": "LOOP:L-201"
+   }
+  },
+  {
+   "id": "E00048",
+   "source": "SIC-101",
+   "target": "LOOP:S-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "controller"
+   }
+  },
+  {
+   "id": "E00049",
+   "source": "P-101",
+   "target": "LOOP:S-101",
+   "type": "MEMBER_OF",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "role": "final_element"
+   }
+  },
+  {
+   "id": "E00050",
+   "source": "LOOP:L-200",
+   "target": "LOOP:F-101",
+   "type": "CASCADES_TO",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {}
+  },
+  {
+   "id": "E00051",
+   "source": "TK-100",
+   "target": "P-101",
+   "type": "FEEDS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via_lines": [
+     "4\"-PW-001"
+    ],
+    "via_items": [
+     "gate valve"
+    ]
+   }
+  },
+  {
+   "id": "E00052",
+   "source": "P-101",
+   "target": "TK-100",
+   "type": "FEEDS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via_lines": [
+     "3\"-PW-002",
+     "1\"-PW-003"
+    ],
+    "via_items": [
+     "check valve",
+     "globe valve"
+    ]
+   }
+  },
+  {
+   "id": "E00053",
+   "source": "P-101",
+   "target": "TK-200",
+   "type": "FEEDS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via_lines": [
+     "3\"-PW-002"
+    ],
+    "via_items": [
+     "check valve",
+     "FT-101",
+     "FV-101"
+    ],
+    "off_page": true
+   }
+  },
+  {
+   "id": "E00054",
+   "source": "BOUNDARY:RAW WATER SUPPLY",
+   "target": "TK-100",
+   "type": "FEEDS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via_lines": [
+     "4\"-PW-001"
+    ]
+   }
+  },
+  {
+   "id": "E00055",
+   "source": "TK-200",
+   "target": "BOUNDARY:TO DISTRIBUTION",
+   "type": "FEEDS",
+   "confidence": 1.0,
+   "derived": true,
+   "attributes": {
+    "via_lines": [
+     "4\"-PW-010"
+    ]
+   }
+  },
+  {
+   "id": "E00056",
+   "source": "SHEET:PID-100",
+   "target": "PLANT:mini_plant",
+   "type": "PART_OF",
+   "confidence": 1.0,
+   "derived": false,
+   "attributes": {}
+  },
+  {
+   "id": "E00057",
+   "source": "SHEET:PID-200",
+   "target": "PLANT:mini_plant",
+   "type": "PART_OF",
+   "confidence": 1.0,
+   "derived": false,
+   "attributes": {}
+  }
+ ],
+ "stats": {
+  "nodes": 38,
+  "edges": 57,
+  "nodes_by_type": {
+   "Boundary": 2,
+   "Component": 4,
+   "ControlLoop": 4,
+   "Equipment": 3,
+   "Instrument": 9,
+   "OffPageConnector": 2,
+   "PipeSegment": 11,
+   "Plant": 1,
+   "Sheet": 2
+  },
+  "edges_by_type": {
+   "ACTUATES": 3,
+   "CASCADES_TO": 1,
+   "FEEDS": 5,
+   "FLOWS_TO": 23,
+   "MEASURES": 5,
+   "MEMBER_OF": 10,
+   "PART_OF": 2,
+   "SIGNAL_TO": 7,
+   "TRIPS": 1
+  },
+  "loops_by_type": {
+   "control": 3,
+   "interlock": 1
+  },
+  "issues_by_severity": {
+   "info": 2
+  }
+ },
+ "issues": [
+  {
+   "severity": "info",
+   "code": "loop_no_sensor",
+   "message": "control loop S-101 has a controller but no sensor",
+   "node": "LOOP:S-101"
+  },
+  {
+   "severity": "info",
+   "code": "inferred_flow_direction",
+   "message": "2 flow edges have inferred (not drawn) direction"
+  }
+ ]
+}

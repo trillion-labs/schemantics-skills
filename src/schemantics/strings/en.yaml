@@ -15,3 +15,4 @@ export_invalid: "The DEXPI export did not pass the DEXPI checks, so nothing was 
 wrong_dexpi_version: "This file is DEXPI {found}; only 2.0.1 is supported for now."
 changed: "Changed: {summary}"
 change_refused: "Not changed: {reason}"
+import_empty: "Nothing was imported: {reason}"
