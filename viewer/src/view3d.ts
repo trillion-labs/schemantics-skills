@@ -7,13 +7,16 @@ import { buildScene, SHEET_W, type Node } from "./scene";
 const COLORS = {
   ink: 0x15171c, equipment: 0xc9c3b6, vessel: 0xd8d2c4, valve: 0x4f6d8a, part: 0x8f8b80,
   field: 0x5b84b8, room: 0x8b78c8, pipe: 0x6f7480, changed: 0xd23f31, selected: 0x2358d4, removed: 0x9aa0a8,
+  flow: 0x2f7fd8, partial: 0x8db6e6, dry: 0xb9b6ae, flowDot: 0xdff0ff, closed: 0xb43c32,
 };
 const SHEET_CSS = "<style>.ink,.pipe{fill:none;stroke:#15171c;stroke-width:.9}text{fill:#15171c;font-family:monospace}" +
   "g[data-new] .ink{stroke:#d23f31;stroke-width:2}</style>";
 
+export type PlayView = { lineFlow: Map<string, string>; closed: Set<string> };
+
 export type View3D = {
   show(mode: "topology" | "plant", sheet: any, opts: { svg: string; image?: string; aspect: number; changed: Set<string>;
-    removed: any[]; selection: string[] }): void;
+    removed: any[]; selection: string[]; play?: PlayView | null }): void;
   hide(): void;
   focus(uid: string): boolean;
 };
@@ -60,8 +63,14 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
     showTarget();
   }
 
+  let flowMarkers: { mesh: THREE.Mesh; curve: THREE.CurvePath<THREE.Vector3>; offset: number; length: number }[] = [];
   const loop = () => {
     if (!running) return;
+    const t = performance.now() / 1000;
+    for (const m of flowMarkers) { // flow markers travel along their pipe at a steady speed
+      const u = ((t * 6) / m.length + m.offset) % 1;
+      m.mesh.position.copy(m.curve.getPointAt(u));
+    }
     controls.update();
     renderer.render(scene, camera);
     labels.render(scene, camera);
@@ -118,8 +127,9 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
     obj.add(l);
   }
 
-  function build(mode: "topology" | "plant", nodes: Node[], selection: Set<string>): THREE.Group {
+  function build(mode: "topology" | "plant", nodes: Node[], selection: Set<string>, play: PlayView | null): THREE.Group {
     const g = new THREE.Group();
+    flowMarkers = [];
     for (const n of nodes) {
       let obj: THREE.Object3D;
       const c = (base: number) => mat(colourOf(n, base, selection));
@@ -129,8 +139,20 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
           const path = new THREE.CurvePath<THREE.Vector3>();
           const pts = n.points!.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
           for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+          const flow = play?.lineFlow.get(n.uid);
+          const pipeColour = !play ? COLORS.pipe : flow === "full" ? COLORS.flow : flow === "partial" ? COLORS.partial : COLORS.dry;
           obj = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, pts.length * 8), n.radius!, 8, false),
-            c(COLORS.pipe));
+            c(pipeColour));
+          if (play && flow && flow !== "none") {
+            const length = path.getLength();
+            const count = Math.max(1, Math.round(length / 12));
+            for (let k = 0; k < count; k++) {
+              const dot = new THREE.Mesh(new THREE.SphereGeometry(n.radius! * 1.9, 10, 8),
+                new THREE.MeshBasicMaterial({ color: COLORS.flowDot }));
+              flowMarkers.push({ mesh: dot, curve: path, offset: k / count, length });
+              g.add(dot);
+            }
+          }
           break;
         }
         case "dashed": {
@@ -146,7 +168,7 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
           label(obj, n.label, 2.4, st, true);
           break;
         case "octahedron":
-          obj = new THREE.Mesh(new THREE.OctahedronGeometry(1), c(COLORS.part));
+          obj = new THREE.Mesh(new THREE.OctahedronGeometry(1), c(play?.closed.has(n.uid) ? COLORS.closed : COLORS.part));
           break;
         case "sphere":
           obj = new THREE.Mesh(new THREE.SphereGeometry(mode === "plant" ? 0.6 : 1, 18, 12),
@@ -193,7 +215,7 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
           break;
         case "valve": {
           const grp = new THREE.Group();
-          const m = c(COLORS.valve);
+          const m = c(play?.closed.has(n.uid) ? COLORS.closed : COLORS.valve);
           for (const s of [-1, 1]) {
             const k = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1, 16), m);
             k.rotation.z = (s * Math.PI) / 2;
@@ -268,7 +290,7 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
         next.add(sun);
       }
       next.add(floor(o.svg, o.image, o.aspect, mode === "plant" ? 0.18 : 0.55));
-      next.add(build(mode, nodes, selection));
+      next.add(build(mode, nodes, selection, o.play || null));
       // clear old labels before swapping scenes
       scene.traverse((obj) => { if (obj instanceof CSS2DObject) obj.element.remove(); });
       scene = next;

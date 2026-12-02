@@ -154,6 +154,20 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
   await expect(page.getByText("First revision")).toBeVisible();
+  // Play mode on Rev 1: close V-120, see the effect, compare with Rev 0
+  await page.locator("[data-rev='1']").first().click();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 1");
+  await page.getByTestId("play").click();
+  await expect(page.getByTestId("play-summary")).toBeVisible();
+  await expect(page.getByTestId("play-valves")).toContainText("V-120");
+  await page.getByRole("button", { name: "Close V-120" }).click();
+  await expect(page.getByRole("button", { name: "Open V-120" })).toBeVisible();
+  await expect(page.locator("#inner svg.playing g.shut")).toHaveCount(1);
+  await expect(page.getByTestId("play-summary")).toContainText("Flow stops part-way on");
+  await page.getByRole("button", { name: "Run the same on Rev 0" }).click();
+  await expect(page.getByTestId("play-compare")).toContainText("47123");
+  await page.getByRole("button", { name: "Stop playing" }).click();
+  await expect(page.getByTestId("play-summary")).toHaveCount(0);
   await page.getByRole("button", { name: "Back to current drawing" }).click();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1");
 

@@ -8,6 +8,8 @@ import { createView3D } from "./view3d";
 import { asDrawers, gridColumns, loadPanels, savePanels } from "./layout";
 import { buildLists, type Lists } from "./lists";
 import { importDexpi, importKind, saveToInbox } from "./importer";
+import { compareRuns, runPlay, type PlayResult, type Scenario } from "./play";
+import { renderPlayPanel, type CompareState } from "./playPanel";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -68,8 +70,13 @@ $("hint3d").textContent = S.hint3d;
 const DEFAULT_TAB = "topology"; // the view a plant opens in
 let tab: "drawing" | "topology" | "plant" | "lists" = DEFAULT_TAB;
 let listKey: keyof Lists = "lines";
+let playing = false;
+let scenario: Scenario = { valves: {}, trips: [] };
+let playRun: PlayResult | null = null;
+let compare: CompareState = { against: null, rows: null };
 let changedOnly = false;
 const view3d = createView3D($("view3d"), (uid, add) => {
+  if (playing && uid && playRun?.valves.has(uid)) return toggleValve(uid);
   selection = uid ? (add ? [...new Set([...selection, uid])] : [uid]) : [];
   renderChips();
   show3d();
@@ -104,9 +111,13 @@ function show3d() {
     changed: changedUids(revView ? revView.diff : data.diff),
     removed: revView?.removed || [],
     selection,
+    play: playing && playRun
+      ? { lineFlow: playRun.lineFlow, closed: new Set([...playRun.valves].filter(([, v]) => !v.open).map(([u]) => u)) }
+      : null,
   });
 }
 $("fit").textContent = S.fit;
+$("playBtn").textContent = S.play;
 $("legend").innerHTML = `<span class="key cloudkey"></span>${esc(S.legendChanged)}<span class="key removedkey"></span>${esc(S.legendRemoved)}`;
 $("fit").onclick = () => pz.fit();
 const askBox = $<HTMLTextAreaElement>("ask");
@@ -189,12 +200,18 @@ function drawSheet(keepView: boolean) {
     svg.append(tri, t);
   }
   for (const uid of selection) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add("sel");
+  if (playing && playRun) {
+    svg.classList.add("playing");
+    for (const [uid, f] of playRun.lineFlow) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add(`flow-${f}`);
+    for (const [uid, v] of playRun.valves) if (!v.open) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add("shut");
+  }
   if (!keepView) requestAnimationFrame(() => pz.fit());
 }
 
 wrap.addEventListener("click", (e) => {
   if (pz.dragging) return;
   const uid = selectionFromClick(e.target as Element);
+  if (playing && uid && playRun?.valves.has(uid)) return toggleValve(uid);
   selection = uid ? (e.shiftKey ? [...new Set([...selection, uid])] : [uid]) : [];
   inner.querySelectorAll("g.sel").forEach((g) => g.classList.remove("sel"));
   for (const u of selection) inner.querySelector(`g[data-uid="${CSS.escape(u)}"]`)?.classList.add("sel");
@@ -237,7 +254,12 @@ function render(keepView = false) {
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
   $("revSeg").innerHTML = [`<button data-rev-seg="" aria-pressed="${viewing === null}">${esc(S.now)}</button>`,
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
-  if (revView) {
+  if (playing) {
+    const against = previousRevision(); // worked out each time: the view may have changed since Play started
+    if (against !== compare.against) compare = { against, rows: null };
+    playRun = runPlay(revView ? revView.sheet : sheet, scenario);
+    renderPlayPanel($("right"), revView ? revView.sheet : sheet, playRun, scenario.trips || [], compare);
+  } else if (revView) {
     const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
     renderRevisionPanel($("right"), data, current, revView, changeLines(data, revView.diff, names));
   } else {
@@ -471,6 +493,72 @@ askBox.addEventListener("keydown", (e) => {
 askBox.addEventListener("input", () => {
   askBox.style.height = "auto";
   askBox.style.height = askBox.scrollHeight + "px";
+});
+
+// ---------- play mode ----------
+$("playBtn").addEventListener("click", () => setPlaying(!playing));
+
+function setPlaying(on: boolean) {
+  playing = on;
+  playRun = null;
+  compare = { against: previousRevision(), rows: null };
+  $("playBtn").textContent = playing ? S.stop : S.play;
+  $("playBtn").setAttribute("aria-pressed", String(playing));
+  if (playing && !panels.right) {
+    panels.right = true; // the scenario lives in the right panel
+    layoutPanels();
+  }
+  render(true);
+}
+
+/** The revision this view is compared against: the last saved one for Now, the one before for an earlier revision. */
+function previousRevision(): string | null {
+  const revs = (data?.sheets[current]?.sheet?.revisions || []).map((r: any) => String(r.rev));
+  if (!revs.length) return null;
+  if (!revView) return revs[revs.length - 1];
+  const i = revs.indexOf(String(revView.rev));
+  return i > 0 ? revs[i - 1] : null;
+}
+
+function toggleValve(uid: string) {
+  const item = (revView ? revView.sheet : data?.sheets[current])?.items.find((i: any) => i.uid === uid);
+  const key = item?.tag || uid;
+  const now = playRun?.valves.get(uid)?.open ?? true;
+  scenario = { ...scenario, valves: { ...scenario.valves, [key]: !now } };
+  compare = { ...compare, rows: null };
+  render(true);
+}
+
+$("right").addEventListener("click", async (e) => {
+  if (!playing) return;
+  const t = e.target as HTMLElement;
+  const valve = t.closest<HTMLElement>("[data-valve]");
+  if (valve) {
+    scenario = { ...scenario, valves: { ...scenario.valves, [valve.dataset.valve!]: valve.dataset.open !== "true" } };
+    compare = { ...compare, rows: null };
+    return render(true);
+  }
+  const trip = t.closest<HTMLElement>("[data-trip]");
+  if (trip) {
+    const tag = trip.dataset.trip!;
+    const on = scenario.trips || [];
+    scenario = { ...scenario, trips: on.includes(tag) ? on.filter((x) => x !== tag) : [...on, tag] };
+    compare = { ...compare, rows: null };
+    return render(true);
+  }
+  if (t.id === "playReset") {
+    scenario = { valves: {}, trips: [] };
+    compare = { ...compare, rows: null };
+    return render(true);
+  }
+  if (t.id === "playStop") return setPlaying(false);
+  if (t.id === "playCompare" && compare.against !== null && playRun) {
+    const r = await fetch(`/api/revision/${encodeURIComponent(current)}/${encodeURIComponent(compare.against)}`).catch(() => null);
+    if (!r || !r.ok) return toast(`${S.rev(compare.against)}: HTTP ${r ? r.status : 0}`);
+    const older = (await r.json()).sheet;
+    compare = { ...compare, rows: compareRuns(runPlay(older, scenario), playRun) };
+    return render(true);
+  }
 });
 
 // ---------- import ----------
