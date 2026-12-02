@@ -31,8 +31,13 @@ def cmd_import_pidkg(args) -> int:
     drawing_rel = f"drawings/{drawing.name}"
     sheets = {}
     try:
-        for page_file in sorted((work / "extract").glob("page_*.json")):
-            sheet = from_pidkg(graph, json.loads(page_file.read_text()), drawing_rel=drawing_rel)
+        pages = sorted((work / "extract").glob("page_*.json"))
+        for page_file in pages:
+            extraction = json.loads(page_file.read_text())
+            routes_file = work / "routes" / page_file.name
+            routes = json.loads(routes_file.read_text()).get("routes") if routes_file.exists() else None
+            number = drawing.stem if len(pages) == 1 else f"{drawing.stem}-{extraction.get('page', 1)}"
+            sheet = from_pidkg(graph, extraction, drawing_rel=drawing_rel, routes=routes, default_number=number)
             sheets[f"units/{unit_id(args.unit)}/{slug(sheet['sheet']['drawing_number'])}.plant.yaml"] = sheet
     except ImportEmpty as e:
         print(say("import_empty", reason=str(e)))

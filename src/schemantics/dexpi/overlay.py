@@ -15,6 +15,7 @@ from schemantics._vendor.pidkg.validate import validate_bytes
 
 from ..model.diff import diff_plants
 from ..model.plant import Plant
+from .classes import component_number_property
 from .ids import mint_dexpi_id
 from .project import project
 from .xml import components, index_ids, parse, refs, set_string
@@ -120,11 +121,12 @@ class _Overlay:
         item = self.objs[uid]
         if obj is None:
             return
-        prop = {"equipment": "TagName"}.get(item["kind"], "PipingComponentNumber")
         if item["kind"] == "instrument":
             self.report.append(f"not exported yet: instrument retag {tag}")
             return
-        set_string(obj, prop, tag or "")
+        prop = "TagName" if item["kind"] == "equipment" else component_number_property(item["class"])
+        if prop:
+            set_string(obj, prop, tag or "")
 
     def _insert_component(self, line_uid: str, path: list[str], pos: int) -> None:
         seg = self.ids[self.did(line_uid)]
@@ -133,8 +135,9 @@ class _Overlay:
         new_id = mint_dexpi_id(item["class"], uid)
         item.setdefault("dexpi_id", new_id)
         el = etree.Element("Object", id=new_id, type=f"Plant/Piping.{item['class']}")
-        if item.get("tag"):
-            set_string(el, "PipingComponentNumber", item["tag"])
+        number_prop = component_number_property(item["class"])
+        if item.get("tag") and number_prop:
+            set_string(el, number_prop, item["tag"])
         nodes = etree.SubElement(el, "Components", property="Nodes")
         n1 = etree.SubElement(nodes, "Object", id=f"{new_id}_Node1", type="Plant/Piping.PipingNode")
         n2 = etree.SubElement(nodes, "Object", id=f"{new_id}_Node2", type="Plant/Piping.PipingNode")

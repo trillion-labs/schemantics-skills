@@ -7,6 +7,7 @@ import re
 from lxml import etree
 
 from ...model.plant import normalize_tag
+from ..classes import UNCLASSIFIED_SUPER, component_number_property, qualified
 from ..ids import mint_dexpi_id
 from ..xml import set_string
 from .emit import ensure_shape, representation
@@ -26,6 +27,30 @@ def _comp(parent, prop: str):
 
 def _ref(obj, prop: str, target: str) -> None:
     etree.SubElement(obj, "References", objects=f"#{target}", property=prop)
+
+
+# Unclassified* are plant-model placeholders, not DEXPI classes. Their DEXPI bases are abstract, so the file
+# declares each one as a local concrete class (as pid-to-kg's own export does).
+
+
+def _type(cls: str, package: str) -> str:
+    if cls in UNCLASSIFIED_SUPER:
+        return f"/{cls}"
+    return qualified(cls) or f"{package}.{cls}"
+
+
+def _declare_local_classes(root) -> None:
+    used = {o.get("type")[1:] for o in root.iter("Object") if (o.get("type") or "").startswith("/")}
+    at = max(i for i, el in enumerate(root) if el.tag == "Import") + 1
+    for k, name in enumerate(sorted(used & set(UNCLASSIFIED_SUPER))):
+        root.insert(at + k, etree.Element("ConcreteClass", name=name, superTypes=UNCLASSIFIED_SUPER[name]))
+
+
+def _prune_empty(root) -> None:
+    """DEXPI forbids an empty Components element (e.g. a pipe with nothing drawn on it has no segment Items)."""
+    for c in reversed(list(root.iter("Components"))):
+        if len(c) == 0:
+            c.getparent().remove(c)
 
 
 def _ident(s: str) -> str:
@@ -75,7 +100,7 @@ def export_fresh(sheet: dict):
     for uid, it in items.items():
         if it["kind"] != "equipment":
             continue
-        el = etree.SubElement(tagged, "Object", id=did[uid], type=f"Plant/ProcessEquipment.{it['class']}")
+        el = etree.SubElement(tagged, "Object", id=did[uid], type=_type(it["class"], "Plant/ProcessEquipment"))
         if it.get("tag"):
             set_string(el, "TagName", it["tag"])
         equipment_el[uid] = el
@@ -130,9 +155,10 @@ def export_fresh(sheet: dict):
         start = end(line["from"])
         for uid in line["path"]:
             it = items[uid]
-            el = etree.SubElement(seg_items, "Object", id=did[uid], type=f"Plant/Piping.{it['class']}")
-            if it.get("tag"):
-                set_string(el, "PipingComponentNumber", it["tag"])
+            el = etree.SubElement(seg_items, "Object", id=did[uid], type=_type(it["class"], "Plant/Piping"))
+            number_prop = component_number_property(it["class"])
+            if it.get("tag") and number_prop:
+                set_string(el, number_prop, it["tag"])
             nodes = etree.SubElement(el, "Components", property="Nodes")
             n1, n2 = f"{did[uid]}_Node1", f"{did[uid]}_Node2"
             etree.SubElement(nodes, "Object", id=n1, type="Plant/Piping.PipingNode")
@@ -145,9 +171,12 @@ def export_fresh(sheet: dict):
         conns = _comp(seg, "Connections")
         if len(seq) < 2:
             pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe1", type="Plant/Piping.Pipe")
-            if seq:
-                _ref(pipe, "SourceItem", seq[0][0])
-                _ref(pipe, "SourceNode", seq[0][2])
+            if start:  # only the upstream end is drawn
+                _ref(pipe, "SourceItem", start[0])
+                _ref(pipe, "SourceNode", start[2])
+            elif stop:  # only the downstream end is drawn (e.g. from the sheet edge to a flag)
+                _ref(pipe, "TargetItem", stop[0])
+                _ref(pipe, "TargetNode", stop[1])
         for n, (a, b) in enumerate(zip(seq, seq[1:]), start=1):
             pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe{n}", type="Plant/Piping.Pipe")
             _ref(pipe, "SourceItem", a[0])
@@ -167,7 +196,7 @@ def export_fresh(sheet: dict):
         if it["kind"] != "instrument" or uid in node_of:  # in-line elements were written as pipe parts above
             continue
         el = etree.SubElement(pifs, "Object", id=did[uid], type="Plant/Instrumentation.ProcessInstrumentationFunction")
-        m = re.match(r"^([A-Z])([A-Z]*)-?(.*)$", normalize_tag(it.get("tag") or "X"))
+        m = re.match(r"^([A-Z])([A-Z]*)-?(.*)$", normalize_tag(it.get("tag") or it.get("name") or "X"))
         if m:
             set_string(el, "ProcessInstrumentationFunctionCategory", m.group(1))
             if m.group(2):
@@ -197,6 +226,8 @@ def export_fresh(sheet: dict):
     set_string(eng, "OriginatingSystemName", "schemantics-skills")
     set_string(eng, "OriginatingSystemVendorName", "Trillion Labs")
     set_string(eng, "OriginatingSystemVersion", __version__)
+    _prune_empty(root)
+    _declare_local_classes(root)
     xml = etree.tostring(root, encoding="utf-8")
     result = _validate(xml)
     if not result.ok:
