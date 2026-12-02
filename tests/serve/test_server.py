@@ -440,3 +440,4 @@ def test_revision_lists_removed_items_with_their_place(server, plant):
     two = json.loads(req(server, "GET", f"/api/revision/{uid}/2").read())
     (gone,) = two["removed"]
     assert gone["name"] == "V-120" and len(gone["bbox"]) == 4
+    assert gone["kind"] == "piping_component" and gone["class"] == "BallValve"  # so the lists can file it

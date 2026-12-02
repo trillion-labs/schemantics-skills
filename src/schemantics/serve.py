@@ -127,13 +127,17 @@ def plant_data(root: Path) -> dict:
         diff = diff_worktree(root)
     except Exception:
         diff = {"added": {}, "removed": {}, "changed": []}
-    names = {}
+    names, removed = {}, []
     if any(diff["removed"].values()):
         old = load_at_ref(root, "HEAD").by_uid()
         for lst in diff["removed"].values():
             for o in lst:
                 obj = old.get(o["uid"], (None, None, {}))[2]
                 names[o["uid"]] = obj.get("tag") or obj.get("line_number") or obj.get("class") or o["uid"]
+                if obj.get("kind"):
+                    removed.append(
+                        {"uid": o["uid"], "name": names[o["uid"]], "kind": obj["kind"], "class": obj["class"]}
+                    )
     return {
         "name": (plant.index.get("plant") or {}).get("name", ""),
         "index": plant.index,
@@ -142,6 +146,7 @@ def plant_data(root: Path) -> dict:
         "diff": diff,
         "drawings": drawings,
         "names": names,
+        "removed": removed,
         "unsaved": [
             plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets
         ],
@@ -183,7 +188,13 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
             item = old.get(o["uid"])
             if item:
                 removed.append(
-                    {"uid": item["uid"], "name": item.get("tag") or item["class"], "bbox": item["position"]["bbox"]}
+                    {
+                        "uid": item["uid"],
+                        "name": item.get("tag") or item["class"],
+                        "bbox": item["position"]["bbox"],
+                        "kind": item["kind"],
+                        "class": item["class"],
+                    }
                 )
     try:
         xml = export_sheet(sheet, source).xml

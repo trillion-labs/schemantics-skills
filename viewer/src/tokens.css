@@ -138,3 +138,18 @@ html,body{overflow-x:hidden}
 .app.drawers .right{right:0}
 .hint3d{position:absolute;right:12px;top:10px;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:4px 8px;border-radius:6px;pointer-events:none}
 @media (max-width:680px){.hint3d{display:none}}
+#lists{position:absolute;inset:0;overflow:auto;padding:12px;background:var(--paper)}
+.listbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.listbar .seg button{white-space:nowrap}
+.dcount{color:var(--rev);font-weight:500}
+.only{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.tablewrap{overflow:auto;background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-panel)}
+table.list{font-size:12px;min-width:640px}
+table.list th{position:sticky;top:0;background:var(--sheet);white-space:nowrap}
+table.list td,table.list th{padding:6px 8px}
+table.list tbody tr{cursor:pointer}
+table.list tbody tr:hover,table.list tbody tr:focus-visible{background:color-mix(in srgb,var(--blue) 7%,transparent);outline:none}
+table.list tr.delta td{color:var(--rev);background:color-mix(in srgb,var(--rev) 6%,transparent)}
+table.list tr.gone td{text-decoration:line-through}
+table.list td.d,table.list th.d{width:22px;text-align:center;font-weight:600}
+.empty{padding:24px;text-align:center}

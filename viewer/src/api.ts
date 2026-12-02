@@ -8,6 +8,7 @@ export type PlantData = {
   drawings: Record<string, string>;
   unsaved: string[];
   names?: Record<string, string>;
+  removed?: { uid: string; name: string; kind?: string; class?: string }[];
 };
 
 export async function getPlant(): Promise<PlantData> {

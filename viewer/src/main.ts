@@ -6,6 +6,7 @@ import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisi
 import { S } from "./strings";
 import { createView3D } from "./view3d";
 import { asDrawers, gridColumns, loadPanels, savePanels } from "./layout";
+import { buildLists, type Lists } from "./lists";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -60,9 +61,12 @@ window.addEventListener("resize", layoutPanels);
 $("tabDrawing").textContent = S.drawing;
 $("tabTopology").textContent = S.topology;
 $("tabPlant").textContent = S.plant3d;
+$("tabLists").textContent = S.lists;
 $("illus").textContent = S.illustrative;
 $("hint3d").textContent = S.hint3d;
-let tab: "drawing" | "topology" | "plant" = "drawing";
+let tab: "drawing" | "topology" | "plant" | "lists" = "drawing";
+let listKey: keyof Lists = "lines";
+let changedOnly = false;
 const view3d = createView3D($("view3d"), (uid, add) => {
   selection = uid ? (add ? [...new Set([...selection, uid])] : [uid]) : [];
   renderChips();
@@ -71,21 +75,27 @@ const view3d = createView3D($("view3d"), (uid, add) => {
 $("tabs").addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLElement>("[data-tab]");
   if (!b) return;
-  tab = b.dataset.tab as typeof tab;
-  for (const x of $("tabs").querySelectorAll<HTMLElement>("[data-tab]")) x.setAttribute("aria-pressed", String(x === b));
+  setTab(b.dataset.tab as typeof tab);
   render(true);
 });
 
+function setTab(next: typeof tab) {
+  tab = next;
+  for (const x of $("tabs").querySelectorAll<HTMLElement>("[data-tab]")) x.setAttribute("aria-pressed", String(x.dataset.tab === tab));
+}
+
 function show3d() {
-  const is3d = tab !== "drawing";
-  $("wrap").hidden = is3d;
+  const is3d = tab === "topology" || tab === "plant";
+  $("wrap").hidden = tab !== "drawing";
   $("view3d").hidden = !is3d;
+  $("lists").hidden = tab !== "lists";
   $("illus").hidden = tab !== "plant";
   $("hint3d").hidden = !is3d;
-  $("fit").hidden = is3d;
-  if (tab === "drawing" || !data || !data.sheets[current]) return view3d.hide();
+  $("fit").hidden = tab !== "drawing";
+  if (tab === "lists") renderLists();
+  if (!is3d || !data || !data.sheets[current]) return view3d.hide();
   const sheet = revView ? revView.sheet : data.sheets[current];
-  view3d.show(tab, sheet, {
+  view3d.show(tab as "topology" | "plant", sheet, {
     svg: revView ? revView.svg : data.svg[current] || "",
     image: revView ? undefined : data.drawings[current],
     aspect: sheetSize.h / sheetSize.w,
@@ -241,6 +251,61 @@ $("revSeg").addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLElement>("[data-rev-seg]");
   if (b) showRevision(b.dataset.revSeg ? b.dataset.revSeg : null);
 });
+
+const LIST_NAMES: Record<keyof Lists, string> = {
+  lines: S.lineList, instruments: S.instrumentIndex, valves: S.valveList, ce: S.causeEffect,
+};
+
+function renderLists() {
+  if (!data) return;
+  const sheets = revView ? [revView.sheet] : Object.values(data.sheets);
+  const lists = buildLists(sheets, revView ? revView.diff : data.diff, revView ? revView.removed : data.removed || []);
+  const list = lists[listKey];
+  const rows = changedOnly ? list.rows.filter((r) => r.delta) : list.rows;
+  $("lists").innerHTML = `
+    <div class="listbar">
+      <div class="seg" role="tablist">${(Object.keys(lists) as (keyof Lists)[]).map((k) =>
+        `<button role="tab" data-list="${k}" aria-selected="${k === listKey}" aria-pressed="${k === listKey}">${esc(LIST_NAMES[k])} <span class="muted">${lists[k].rows.length}</span>${lists[k].changed ? ` <span class="dcount">Δ${lists[k].changed}</span>` : ""}</button>`).join("")}</div>
+      <label class="only"><input type="checkbox" id="changedOnly" ${changedOnly ? "checked" : ""}> ${esc(S.changedOnly)}</label>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table class="list" data-testid="list-table"><thead><tr><th class="d">Δ</th>${list.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r) => `<tr data-row="${esc(r.uid)}" data-sheet-name="${esc(r.sheet || "")}" class="${r.delta ? "delta" : ""}${r.delta === "−" ? " gone" : ""}" title="${esc(S.rowHint)}" tabindex="0"><td class="d">${esc(r.delta)}</td>${r.cells.map((c, i) => `<td${i === 0 ? ' class="mono"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+      : `<p class="muted empty">${esc(changedOnly ? S.noChangedRows : S.noRows)}</p>`}`;
+}
+
+$("lists").addEventListener("click", (e) => {
+  const t = e.target as HTMLElement;
+  const lb = t.closest<HTMLElement>("[data-list]");
+  if (lb) {
+    listKey = lb.dataset.list as keyof Lists;
+    return renderLists();
+  }
+  if (t.id === "changedOnly") {
+    changedOnly = (t as HTMLInputElement).checked;
+    return renderLists();
+  }
+  const tr = t.closest<HTMLElement>("[data-row]");
+  if (tr) openRow(tr);
+});
+$("lists").addEventListener("keydown", (e) => {
+  const tr = (e.target as HTMLElement).closest<HTMLElement>("[data-row]");
+  if (tr && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    openRow(tr);
+  }
+});
+
+function openRow(tr: HTMLElement) {
+  const sheetName = tr.dataset.sheetName;
+  const target = Object.entries(data?.sheets || {}).find(([, s]: any) => s.sheet.drawing_number === sheetName)?.[0];
+  if (target && target !== current && !revView) {
+    current = target;
+    selection = [];
+  }
+  setTab("drawing");
+  render();
+  requestAnimationFrame(() => requestAnimationFrame(() => locate(tr.dataset.row!)));
+}
 
 /** Locate: bring a changed object into view, select it and flash it (Drawing), or turn the camera to it (3D). */
 function locate(uid: string) {

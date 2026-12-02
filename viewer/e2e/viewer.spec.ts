@@ -93,6 +93,24 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await page.getByRole("button", { name: "Drawing", exact: true }).click();
   await expect(page.getByTestId("sheet-svg")).toBeVisible();
 
+  // the four lists, with the change marked
+  await page.getByRole("button", { name: "Lists", exact: true }).click();
+  await page.getByRole("tab", { name: /Valve list/ }).click();
+  const v120 = page.locator("[data-testid=list-table] tr", { hasText: "V-120" });
+  await expect(v120).toHaveClass(/delta/);
+  await expect(v120.locator("td").first()).toHaveText("+");
+  await page.getByLabel("Changed only").check();
+  await expect(page.locator("[data-testid=list-table] tbody tr")).toHaveCount(1);
+  for (const name of [/Line list/, /Instrument index/, /Cause and effect/]) {
+    await page.getByRole("tab", { name }).click();
+    await expect(page.getByTestId("lists")).toBeVisible();
+  }
+  await page.getByRole("tab", { name: /Valve list/ }).click();
+  await page.locator("[data-testid=list-table] tr", { hasText: "V-120" }).click();
+  await expect(page.getByTestId("sheet-svg")).toBeVisible();
+  await expect(page.locator("#inner g.sel")).toHaveCount(1);
+  await expect(page.locator(".chips")).toContainText("V-120");
+
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Discard unsaved changes" }).click();
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
@@ -122,7 +140,7 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   const showRight = page.getByRole("button", { name: "Show details panel" });
   if (await showRight.count()) await showRight.click();
   await expect(page.locator("#right")).toBeVisible();
-  expect((await page.locator(".stage").boundingBox())!.width).toBeGreaterThan(300);
+  await expect.poll(async () => (await page.locator(".stage").boundingBox())!.width).toBeGreaterThan(300);
   await page.getByRole("button", { name: "Locate V-120" }).click();
   await expect(page.locator("#right")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
