@@ -92,9 +92,7 @@ td{padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
 .toast.on{opacity:1}
 .field{width:100%;background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-ctl);padding:7px 10px}
 .field:focus{outline:2px solid var(--blue);outline-offset:-1px}
-@media (max-width:1100px){.app{grid-template-columns:200px minmax(0,1fr) 270px}}
-@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr) 260px}.left{display:none}}
-@media (max-width:680px){.app{grid-template-columns:minmax(0,1fr)}.right{display:none}.crumb{display:none}}
+@media (max-width:680px){.crumb{display:none}}
 .status{white-space:nowrap;min-width:0}
 .status>span{flex:none}
 .status .mono{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -118,3 +116,10 @@ td{padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
 .bar{flex-wrap:nowrap;overflow:hidden}
 .seg button{white-space:nowrap}
 @media (max-width:1200px){.legend{display:none}}
+.iconbtn{width:30px;height:30px;padding:0;display:inline-grid;place-items:center;background:transparent;border-color:transparent;color:var(--muted)}
+.iconbtn:hover{border-color:var(--rule);color:var(--ink)}
+.iconbtn[aria-expanded="true"]{color:var(--ink)}
+.iconbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3}
+.left[hidden],.right[hidden]{display:none!important}
+.left{grid-column:1}.center{grid-column:2}.right{grid-column:3}
+.app>*{grid-row:1}

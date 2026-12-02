@@ -38,6 +38,21 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("sheet-svg")).toBeVisible();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 
+  // side panels hide and show; the drawing takes the space
+  const stage = page.locator(".stage");
+  const before = (await stage.boundingBox())!.width;
+  await page.getByRole("button", { name: "Hide changes and sheets" }).click();
+  await page.getByRole("button", { name: "Hide details panel" }).click();
+  await expect(page.locator("#left")).toBeHidden();
+  await expect(page.locator("#right")).toBeHidden();
+  await expect.poll(async () => (await stage.boundingBox())!.width).toBeGreaterThan(before + 400);
+  await page.reload();
+  await expect(page.locator("#left")).toBeHidden(); // remembered
+  await page.getByRole("button", { name: "Show changes and sheets" }).click();
+  await page.getByRole("button", { name: "Show details panel" }).click();
+  await expect(page.locator("#left")).toBeVisible();
+  await expect(page.locator("#right")).toBeVisible();
+
   await ask(page, "insert a ball valve V-120 after HV4750.01");
   await expect(page.getByText("Claude is working…")).toBeVisible();
   await expect(page.getByTestId("revision-cloud")).toHaveCount(1, { timeout: 30_000 });

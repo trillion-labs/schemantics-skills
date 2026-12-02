@@ -5,6 +5,7 @@ import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, t
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
+import { gridColumns, loadPanels, savePanels } from "./layout";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -23,6 +24,37 @@ const pz = new PanZoom(wrap, inner, () => sheetSize);
 
 // ---------- static text ----------
 $("openIn").textContent = S.openInSchemantics;
+
+// ---------- side panels ----------
+const panels = loadPanels(innerWidth);
+const PANEL_ICON = {
+  left: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg>`,
+  right: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>`,
+};
+function layoutPanels() {
+  (document.querySelector(".app") as HTMLElement).style.gridTemplateColumns = gridColumns(panels, innerWidth);
+  $("left").hidden = !panels.left;
+  $("right").hidden = !panels.right;
+  for (const side of ["left", "right"] as const) {
+    const b = $(side === "left" ? "toggleLeft" : "toggleRight");
+    const open = panels[side];
+    b.innerHTML = PANEL_ICON[side];
+    b.setAttribute("aria-expanded", String(open));
+    const label = side === "left" ? (open ? S.hideLeft : S.showLeft) : open ? S.hideRight : S.showRight;
+    b.setAttribute("aria-label", label);
+    b.title = label;
+  }
+}
+for (const side of ["left", "right"] as const) {
+  $(side === "left" ? "toggleLeft" : "toggleRight").addEventListener("click", () => {
+    panels[side] = !panels[side];
+    savePanels(panels);
+    layoutPanels();
+    requestAnimationFrame(() => pz.fit()); // the drawing takes the new space
+  });
+}
+layoutPanels();
+window.addEventListener("resize", layoutPanels);
 $("tabDrawing").textContent = S.drawing;
 $("tabTopology").textContent = S.topology;
 $("tabPlant").textContent = S.plant3d;
