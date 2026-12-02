@@ -28,6 +28,7 @@ class Placement:
     w: float  # normalized size after contain-fit
     h: float
     scale: float  # symbol mm -> sheet mm
+    rotation: int = 0
 
 
 @lru_cache(maxsize=1)
@@ -61,14 +62,20 @@ def default_size(cls: str, kind: str, location: str | None = None, sheet_mm=SHEE
 
 
 def place_symbol(
-    cls: str, bbox: list[float], kind: str = "piping_component", location: str | None = None, sheet_mm=SHEET_MM
+    cls: str,
+    bbox: list[float],
+    kind: str = "piping_component",
+    location: str | None = None,
+    sheet_mm=SHEET_MM,
+    rotation: int = 0,
 ) -> Placement:
     sym = symbol_for(cls, kind, location)
     x0, y0, x1, y1 = bbox
     bw, bh = (x1 - x0) * sheet_mm[0], (y1 - y0) * sheet_mm[1]  # box in mm
-    scale = min(bw / sym.size[0], bh / sym.size[1])
-    w, h = sym.size[0] * scale / sheet_mm[0], sym.size[1] * scale / sheet_mm[1]
-    return Placement(sym, (x0 + x1) / 2, (y0 + y1) / 2, w, h, scale)
+    sw, sh = sym.size if rotation % 180 == 0 else (sym.size[1], sym.size[0])
+    scale = min(bw / sw, bh / sh)
+    w, h = sw * scale / sheet_mm[0], sh * scale / sheet_mm[1]
+    return Placement(sym, (x0 + x1) / 2, (y0 + y1) / 2, w, h, scale, rotation)
 
 
 def primitives(sym: Symbol) -> list[dict]:

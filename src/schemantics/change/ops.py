@@ -1,0 +1,232 @@
+"""Safe change operations: the only way Claude changes a plant (spec R5/D8).
+
+Each operation takes the plant lock, refuses if an original DEXPI file was altered, edits the in-memory plant,
+saves through a ChangeSet (validated, all-or-nothing) and returns the change since the last revision.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from ..dexpi.graphics.symbols import default_size
+from ..model.changeset import ChangeSet
+from ..model.diff import diff_worktree
+from ..model.lock import plant_lock
+from ..model.plant import Plant, dump_yaml
+from ..model.sources import check_sources
+from ..model.ulid import new_uid
+
+PROV = {"source": "moc-edit"}
+GAP = 0.006
+ATTR_KEYS = {"tag", "name", "size", "actuator", "fail_position", "normal_position", "location"}
+
+
+class ChangeRefused(Exception):
+    pass
+
+
+def _edit(root: Path, fn: Callable[[Plant], set[str]]) -> dict:
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        touched = fn(plant)
+        with ChangeSet(root) as cs:
+            for rel in touched:
+                cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    return diff_worktree(root)
+
+
+def _locate(plant: Plant, ref: str) -> tuple[str, str, dict]:
+    uid = plant.resolve(ref)
+    return plant.by_uid()[uid]
+
+
+def _center(b):
+    return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+
+
+def _overlaps(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _free_spot(sheet: dict, anchor: list[float], w: float, h: float) -> list[float]:
+    """Right of the anchor, else below, stepping out until no item box overlaps."""
+    boxes = [i["position"]["bbox"] for i in sheet["items"]]
+    for step in range(1, 40):
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            cx = (anchor[2] + GAP + w / 2) if dx > 0 else (anchor[0] - GAP - w / 2) if dx < 0 else _center(anchor)[0]
+            cy = (anchor[3] + GAP + h / 2) if dy > 0 else (anchor[1] - GAP - h / 2) if dy < 0 else _center(anchor)[1]
+            cx += dx * (step - 1) * (w + GAP)
+            cy += dy * (step - 1) * (h + GAP)
+            box = [round(cx - w / 2, 5), round(cy - h / 2, 5), round(cx + w / 2, 5), round(cy + h / 2, 5)]
+            if (
+                0 <= box[0]
+                and box[2] <= 1
+                and 0 <= box[1]
+                and box[3] <= 1
+                and not any(_overlaps(box, b) for b in boxes)
+            ):
+                return box
+    raise ChangeRefused("No free space next to the anchor item on this sheet")
+
+
+def add_item(
+    root: Path,
+    *,
+    cls: str,
+    kind: str,
+    tag: str | None,
+    near: str,
+    location: str | None = None,
+    measures: str | None = None,
+) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, _, anchor = _locate(plant, near)
+        sheet = plant.sheets[rel]
+        w, h = default_size(cls, kind, location)
+        item = {
+            "uid": new_uid(),
+            "kind": kind,
+            "class": cls,
+            "tag": tag,
+            "position": {"bbox": _free_spot(sheet, anchor["position"]["bbox"], w, h)},
+            "provenance": PROV,
+        }
+        if kind == "instrument":
+            item["location"] = location or "field"
+            if measures:
+                item["measures"] = {"item": plant.resolve(measures)}
+        sheet["items"].append(item)
+        return {rel}
+
+    return _edit(root, fn)
+
+
+def _line_for(plant: Plant, ref: str) -> tuple[str, dict]:
+    uid = plant.resolve(ref)
+    path, t, obj = plant.by_uid()[uid]
+    if t == "line":
+        return path, obj
+    for p, tt, o in plant.objects():
+        if tt == "line" and uid in o["path"]:
+            return p, o
+    raise ChangeRefused(f"{ref} is not on a line")
+
+
+def insert_in_line(
+    root: Path, *, line: str, after: str | None, cls: str, tag: str | None, actuator: str | None = None
+) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, ln = _line_for(plant, line)
+        sheet = plant.sheets[rel]
+        idx = 0
+        if after:
+            a = plant.resolve(after)
+            if a not in ln["path"]:
+                raise ChangeRefused(f"{after} is not on that line")
+            idx = ln["path"].index(a) + 1
+        items = {i["uid"]: i for i in sheet["items"]}
+        host = items[ln["path"][idx - 1]] if idx > 0 else (items.get(ln["from"].get("item")) or items[ln["path"][0]])
+        hb = host["position"]["bbox"]
+        vertical = (hb[3] - hb[1]) > (hb[2] - hb[0])
+        w, h = default_size(cls, "piping_component")
+        if vertical:
+            w, h = h, w
+        cx, cy = _center(hb)
+        if vertical:
+            cy = hb[3] + GAP + h / 2
+        else:
+            cx = hb[2] + GAP + w / 2
+        new = {
+            "uid": new_uid(),
+            "kind": "piping_component",
+            "class": cls,
+            "tag": tag,
+            "position": {
+                "bbox": [round(cx - w / 2, 5), round(cy - h / 2, 5), round(cx + w / 2, 5), round(cy + h / 2, 5)]
+            },
+            "provenance": PROV,
+        }
+        if vertical:
+            new["position"]["rotation"] = 90
+        if actuator:
+            new["actuator"] = actuator
+        sheet["items"].append(new)
+        ln["path"].insert(idx, new["uid"])
+        return {rel}
+
+    return _edit(root, fn)
+
+
+def remove(root: Path, *, ref: str) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, t, obj = _locate(plant, ref)
+        sheet = plant.sheets[rel]
+        uid = obj["uid"]
+        if t == "item":
+            for _, tt, o in plant.objects():
+                if tt == "line" and (o["from"].get("item") == uid or o["to"].get("item") == uid):
+                    raise ChangeRefused(f"{ref} has pipes connected; remove those lines first")
+            sheet["items"] = [i for i in sheet["items"] if i["uid"] != uid]
+            for ln in sheet["lines"]:
+                ln["path"] = [p for p in ln["path"] if p != uid]
+            sheet["signals"] = [s for s in sheet["signals"] if uid not in (s["from"], s["to"])]
+            for lp in sheet["loops"]:
+                lp["members"] = [m for m in lp["members"] if m["uid"] != uid]
+            sheet["loops"] = [lp for lp in sheet["loops"] if lp["members"]]
+        elif t == "signal":
+            sheet["signals"] = [s for s in sheet["signals"] if s["uid"] != uid]
+        elif t == "line":
+            if any(
+                o["from"].get("line") == uid or o["to"].get("line") == uid
+                for _, tt, o in plant.objects()
+                if tt == "line"
+            ):
+                raise ChangeRefused(f"Other lines branch off {ref}; remove those first")
+            sheet["lines"] = [ln for ln in sheet["lines"] if ln["uid"] != uid]
+        else:
+            raise ChangeRefused(f"{ref} cannot be removed with this command")
+        return {rel}
+
+    return _edit(root, fn)
+
+
+def add_signal(root: Path, *, frm: str, to: str, type: str, purpose: str) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, _, a = _locate(plant, frm)
+        b = plant.resolve(to)
+        plant.sheets[rel]["signals"].append(
+            {"uid": new_uid(), "from": a["uid"], "to": b, "type": type, "purpose": purpose, "provenance": PROV}
+        )
+        return {rel}
+
+    return _edit(root, fn)
+
+
+def set_attribute(root: Path, *, ref: str, key: str, value: str) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, t, obj = _locate(plant, ref)
+        if key in ATTR_KEYS:
+            obj[key] = value
+        elif key.startswith("attributes."):
+            obj.setdefault("attributes", {})[key.split(".", 1)[1]] = value
+        else:
+            raise ChangeRefused(f"{key} cannot be changed with this command")
+        return {rel}
+
+    return _edit(root, fn)
+
+
+def move(root: Path, *, ref: str, dx: float, dy: float) -> dict:
+    def fn(plant: Plant) -> set[str]:
+        rel, _, obj = _locate(plant, ref)
+        b = obj["position"]["bbox"]
+        nb = [round(b[0] + dx, 5), round(b[1] + dy, 5), round(b[2] + dx, 5), round(b[3] + dy, 5)]
+        if not (0 <= nb[0] and nb[2] <= 1 and 0 <= nb[1] and nb[3] <= 1):
+            raise ChangeRefused(f"Moving {ref} that far would leave the sheet")
+        obj["position"]["bbox"] = nb
+        return {rel}
+
+    return _edit(root, fn)

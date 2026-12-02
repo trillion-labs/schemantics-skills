@@ -1,1 +1,1 @@
-from . import dexpi_cmds, model_cmds, repo_cmds  # noqa: F401
+from . import change_cmds, dexpi_cmds, model_cmds, repo_cmds  # noqa: F401

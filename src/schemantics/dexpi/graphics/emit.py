@@ -89,15 +89,19 @@ def representation(represents: str, shape_id: str, placement: Placement, extent,
     """A RepresentationGroup for one plant object: node positions (left/right of the symbol) and the placed symbol."""
     g = etree.Element("Object", type="Core/Diagram.RepresentationGroup")
     groups = etree.SubElement(g, "Components", property="Groups")
+    import math
+
     cx, cy = to_mm(placement.cx, placement.cy, extent)
     half = placement.symbol.size[0] * placement.scale / 2
+    rad = math.radians(placement.rotation)
     for k, nid in enumerate(node_ids):
         ng = etree.SubElement(groups, "Object", type="Core/Diagram.RepresentationGroup")
         npos = etree.SubElement(ng, "Components", property="NodePositions")
         pos = etree.SubElement(npos, "Object", type="Plant/Diagram.PipingNodePosition")
         etree.SubElement(pos, "References", objects=f"#{nid}", property="Node")
         pd = etree.SubElement(pos, "Data", property="Position")
-        pd.append(point(cx - half if k == 0 else cx + half, cy))
+        sign = -1 if k == 0 else 1
+        pd.append(point(cx + sign * half * math.cos(rad), cy + sign * half * math.sin(rad)))
         etree.SubElement(ng, "References", objects=f"#{nid}", property="Represents")
     static = etree.SubElement(groups, "Object", type="Core/Diagram.Static")
     els = etree.SubElement(static, "Components", property="Elements")
@@ -106,7 +110,7 @@ def representation(represents: str, shape_id: str, placement: Placement, extent,
     etree.SubElement(mirrored, "Boolean").text = "false"
     p = etree.SubElement(su, "Data", property="Position")
     p.append(point(cx, cy))
-    data(su, "Rotation", double(0))
+    data(su, "Rotation", double(placement.rotation))
     data(su, "ScaleX", double(placement.scale))
     data(su, "ScaleY", double(placement.scale))
     etree.SubElement(su, "References", objects=f"#{shape_id}", property="Shape")

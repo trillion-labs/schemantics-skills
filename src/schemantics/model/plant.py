@@ -38,6 +38,11 @@ def normalize_tag(s: str) -> str:
     return re.sub(r"[-_/.\s]+", "-", s.strip()).upper()
 
 
+def tag_key(s: str) -> str:
+    """Matching key: case and separators ignored, so 'hv 4750.01' matches 'HV4750.01'."""
+    return re.sub(r"[-_/.\s]+", "", s).upper()
+
+
 def load_yaml(data: bytes | str) -> dict:
     return yaml.safe_load(data) or {}
 
@@ -87,12 +92,12 @@ class Plant:
         index = self.by_uid()
         if ULID_RE.match(ref) and ref in index:
             return ref
-        want = normalize_tag(ref)
+        want = tag_key(ref)
         hits = [
             uid
             for uid, (_, t, obj) in index.items()
-            if (t == "item" and obj.get("tag") and normalize_tag(obj["tag"]) == want)
-            or (t == "line" and obj.get("line_number") and normalize_tag(obj["line_number"]) == want)
+            if (t == "item" and obj.get("tag") and tag_key(obj["tag"]) == want)
+            or (t == "line" and obj.get("line_number") and tag_key(obj["line_number"]) == want)
         ]
         if not hits:
             raise UnknownRef(ref)

@@ -86,9 +86,16 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
         if only_new or not geo:
             if (item.get("provenance") or {}).get("source") != "moc-edit":
                 continue
-        pl = place_symbol(item["class"], item["position"]["bbox"], item["kind"], item.get("location"), mm)
+        pl = place_symbol(
+            item["class"],
+            item["position"]["bbox"],
+            item["kind"],
+            item.get("location"),
+            mm,
+            item["position"].get("rotation", 0),
+        )
         cx, cy = pl.cx * W, pl.cy * H
-        parts = []
+        parts = [f'<g transform="rotate({-pl.rotation} {_fmt(cx)} {_fmt(cy)})">'] if pl.rotation else []
         for prim in primitives(pl.symbol):
             if "polyline" in prim:
                 pts = " ".join(
@@ -101,6 +108,8 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
                     f'<ellipse class="ink" cx="{_fmt(cx + ex * pl.scale * k)}" cy="{_fmt(cy - ey * pl.scale * k)}" '
                     f'rx="{_fmt(rx * pl.scale * k)}" ry="{_fmt(ry * pl.scale * k)}"/>'
                 )
+        if pl.rotation:
+            parts.append("</g>")
         if item.get("tag"):
             parts.append(
                 f'<text x="{_fmt(cx)}" y="{_fmt((pl.cy - pl.h / 2) * H - 4)}" font-size="9" '

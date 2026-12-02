@@ -89,16 +89,27 @@ class _Overlay:
                 rest = {k: v for k, v in ch["fields"].items() if k != "path"}
                 if rest:
                     self.report.append(f"not exported yet: line {ch['uid']} fields {sorted(rest)}")
-            elif ch["type"] == "item" and set(ch["fields"]) <= {"tag"}:
-                self._retag(ch["uid"], ch["fields"]["tag"][1])
+            elif ch["type"] == "item" and set(ch["fields"]) <= {"tag", "position"}:
+                if "tag" in ch["fields"]:
+                    self._retag(ch["uid"], ch["fields"]["tag"][1])
+                if "position" in ch["fields"]:
+                    self._redraw(ch["uid"])
             else:
                 self.report.append(f"not exported yet: {ch['type']} {ch['uid']} fields {sorted(ch['fields'])}")
         for a in d["added"]["items"]:
             if a["uid"] not in self.handled:
-                self.report.append(f"not exported yet: added item {a['uid']}")
+                item = self.objs[a["uid"]]
+                if item["kind"] in ("equipment", "instrument"):
+                    self._add_standalone(item)
+                else:
+                    self.report.append(f"not exported yet: added item {item.get('tag') or a['uid']} (not on a line)")
         for kind, entries in d["removed"].items():
             for r in entries:
-                self.report.append(f"not exported yet: removed {kind[:-1]} {r['uid']}")
+                base = self.base.get(r["uid"]) or {}
+                if kind == "items" and base.get("kind") == "piping_component":
+                    self._remove_component(r["uid"])
+                else:
+                    self.report.append(f"not exported yet: removed {kind[:-1]} {base.get('tag') or r['uid']}")
         for kind in ("lines", "signals", "loops", "connectors", "boundaries"):
             for a in d["added"][kind]:
                 self.report.append(f"not exported yet: added {kind[:-1]} {a['uid']}")
@@ -144,6 +155,86 @@ class _Overlay:
         self.ids = index_ids(self.root)
         self._draw(item, new_id, (n1.get("id"), n2.get("id")))
 
+    def _groups_for(self, did: str) -> list:
+        return [
+            g
+            for g in self.root.iter("Object")
+            if g.get("type") == "Core/Diagram.RepresentationGroup"
+            and (g.find("References[@property='Represents']") is not None)
+            and g.find("References[@property='Represents']").get("objects") == f"#{did}"
+        ]
+
+    def _redraw(self, uid: str) -> None:
+        """Move an item's existing graphics (symbol, node positions, labels) by its position change."""
+        from .geometry import read_sheet
+
+        did = self.did(uid)
+        groups = self._groups_for(did)
+        if not groups:
+            nodes = tuple(n.get("id") for n in components(self.ids[did], "Nodes")) if did in self.ids else ()
+            self._draw(self.objs[uid], did, nodes)
+            return
+        geo = read_sheet(self.root)
+        (a0, b0, a1, b1), (c0, d0, c1, d1) = self.base[uid]["position"]["bbox"], self.objs[uid]["position"]["bbox"]
+        dx = ((c0 + c1) - (a0 + a1)) / 2 * (geo.max_x - geo.min_x)
+        dy = -((d0 + d1) - (b0 + b1)) / 2 * (geo.max_y - geo.min_y)  # DEXPI y points up
+        for g in groups:
+            for agg in g.iter("AggregatedDataValue"):
+                if agg.get("type") != "Core/Diagram.Point":
+                    continue
+                for prop, delta in (("X", dx), ("Y", dy)):
+                    v = agg.find(f"Data[@property='{prop}']/Double")
+                    if v is not None:
+                        v.text = repr(float(v.text) + delta)
+
+    def _add_standalone(self, item: dict) -> None:
+        new_id = mint_dexpi_id(item["class"], item["uid"])
+        item.setdefault("dexpi_id", new_id)
+        pm = next(o for o in self.root.iter("Object") if o.get("type") == "Plant/PlantModel")
+        if item["kind"] == "equipment":
+            holder = _components(pm, "TaggedPlantItems")
+            el = etree.SubElement(holder, "Object", id=new_id, type=f"Plant/ProcessEquipment.{item['class']}")
+            if item.get("tag"):
+                set_string(el, "TagName", item["tag"])
+        else:
+            import re
+
+            from ..model.plant import normalize_tag
+
+            holder = _components(pm, "ProcessInstrumentationFunctions")
+            el = etree.SubElement(
+                holder, "Object", id=new_id, type="Plant/Instrumentation.ProcessInstrumentationFunction"
+            )
+            m = re.match(r"^([A-Z])([A-Z]*)-?(.*)$", normalize_tag(item.get("tag") or "X"))
+            if m:
+                set_string(el, "ProcessInstrumentationFunctionCategory", m.group(1))
+                if m.group(2):
+                    set_string(el, "ProcessInstrumentationFunctions", m.group(2))
+                if m.group(3):
+                    set_string(el, "ProcessInstrumentationFunctionNumber", m.group(3))
+        self.ids = index_ids(self.root)
+        self._draw(item, new_id)
+
+    def _remove_component(self, uid: str) -> None:
+        did = self.did(uid)
+        obj = self.ids.get(did)
+        if obj is None:
+            return
+        seg = obj.getparent().getparent()
+        pipes = components(seg, "Connections")
+        into = next((p for p in pipes if (refs(p, "TargetItem") or [None])[0] == did), None)
+        out = next((p for p in pipes if (refs(p, "SourceItem") or [None])[0] == did), None)
+        if into is not None and out is not None:
+            for prop in ("TargetItem", "TargetNode"):
+                tgt = refs(out, prop)
+                if tgt:
+                    _set_ref(into, prop, tgt[0])
+            out.getparent().remove(out)
+        obj.getparent().remove(obj)
+        for g in self._groups_for(did):
+            g.getparent().remove(g)
+        self.ids = index_ids(self.root)
+
     def _draw(self, item: dict, represents: str, node_ids: tuple[str, ...] = ()) -> None:
         """Generated symbol for an object that has no graphics in the original file."""
         from .geometry import read_sheet
@@ -153,14 +244,25 @@ class _Overlay:
         geo = read_sheet(self.root)
         extent = (geo.min_x, geo.min_y, geo.max_x, geo.max_y)
         mm = (geo.max_x - geo.min_x, geo.max_y - geo.min_y)
-        placement = place_symbol(item["class"], item["position"]["bbox"], item["kind"], item.get("location"), mm)
+        placement = place_symbol(
+            item["class"],
+            item["position"]["bbox"],
+            item["kind"],
+            item.get("location"),
+            mm,
+            item["position"].get("rotation", 0),
+        )
         catalogue = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.ShapeCatalogue")
-        tpl = next(iter(self.root.iter("Data")), None)
         tpl = next((d for d in self.root.iter("Data") if d.get("property") == "Stroke"), None)
         shape_id = ensure_shape(catalogue, placement, tpl)
         dia = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.Diagram")
         groups = dia.find("Components[@property='Groups']")
         groups.append(representation(represents, shape_id, placement, extent, node_ids))
+
+
+def _components(parent, prop: str):
+    c = parent.find(f"Components[@property='{prop}']")
+    return c if c is not None else etree.SubElement(parent, "Components", property=prop)
 
 
 def _set_ref(obj, prop: str, target: str) -> None:
