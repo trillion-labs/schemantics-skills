@@ -97,6 +97,9 @@ class Component(_Item):
     kind: str = Field(description="Vocabulary in references/ontology.md, e.g. 'gate_valve', 'control_valve'.")
     actuator: Optional[Literal["manual", "pneumatic", "electric", "hydraulic", "solenoid", "self", "none"]] = None
     fail_position: Optional[Literal["FO", "FC", "FL", "FI"]] = None
+    mounted_on: Optional[str] = Field(
+        None, description="Id of the equipment this valve is flanged straight onto, when no pipe is drawn between them."
+    )
     normal_position: Optional[Literal["open", "closed"]] = None
     size: Optional[str] = None
     loop: Optional[str] = Field(None, description="Override the ISA loop this item belongs to.")

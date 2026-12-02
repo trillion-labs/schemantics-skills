@@ -93,6 +93,9 @@ def export_fresh(sheet: dict):
     def draw(item: dict, nodes: tuple[str, ...] = ()) -> None:
         pl = place_symbol(item["class"], item["position"]["bbox"], item["kind"], item.get("location"))
         groups.append(representation(did[item["uid"]], ensure_shape(catalogue, pl), pl, extent, nodes))
+        for extra in item.get("also_at") or []:  # the same item drawn again on this sheet: another symbol, one object
+            pl2 = place_symbol(item["class"], extra["bbox"], item["kind"], item.get("location"))
+            groups.append(representation(did[item["uid"]], ensure_shape(catalogue, pl2), pl2, extent))
 
     # equipment
     tagged = _comp(pm, "TaggedPlantItems")
@@ -152,8 +155,8 @@ def export_fresh(sheet: dict):
                 return cid, f"{cid}_Node1", f"{cid}_Node1"
             return None
 
-        start = end(line["from"])
-        for uid in line["path"]:
+        def component(uid: str) -> tuple[str, str, str]:
+            """Write a valve or fitting into this segment once; returns (id, inlet node, outlet node)."""
             it = items[uid]
             el = etree.SubElement(seg_items, "Object", id=did[uid], type=_type(it["class"], "Plant/Piping"))
             number_prop = component_number_property(it["class"])
@@ -164,13 +167,24 @@ def export_fresh(sheet: dict):
             etree.SubElement(nodes, "Object", id=n1, type="Plant/Piping.PipingNode")
             etree.SubElement(nodes, "Object", id=n2, type="Plant/Piping.PipingNode")
             node_of[uid] = [n1, n2]
-            chain.append((did[uid], n1, n2))
             draw(it, (n1, n2))
+            return did[uid], n1, n2
+
+        start = end(line["from"])
+        for uid in line["path"]:
+            chain.append(component(uid))
         stop = end(line["to"])
+        to_item = line["to"].get("item")
+        if stop is None and to_item in items and items[to_item]["kind"] == "piping_component":
+            stop = component(to_item)  # a valve that ends the line (e.g. flanged straight onto a tank) is written here
         seq = ([start] if start else []) + chain + ([stop] if stop else [])
         conns = _comp(seg, "Connections")
+        # no pipe drawn (a valve flanged straight onto a nozzle): DEXPI's DirectPipingConnection, not an invented pipe
+        connection_type = (
+            "Plant/Piping.DirectPipingConnection" if line.get("connection") == "direct" else "Plant/Piping.Pipe"
+        )
         if len(seq) < 2:
-            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe1", type="Plant/Piping.Pipe")
+            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe1", type=connection_type)
             if start:  # only the upstream end is drawn
                 _ref(pipe, "SourceItem", start[0])
                 _ref(pipe, "SourceNode", start[2])
@@ -178,7 +192,7 @@ def export_fresh(sheet: dict):
                 _ref(pipe, "TargetItem", stop[0])
                 _ref(pipe, "TargetNode", stop[1])
         for n, (a, b) in enumerate(zip(seq, seq[1:]), start=1):
-            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe{n}", type="Plant/Piping.Pipe")
+            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe{n}", type=connection_type)
             _ref(pipe, "SourceItem", a[0])
             _ref(pipe, "SourceNode", a[2])
             _ref(pipe, "TargetItem", b[0])

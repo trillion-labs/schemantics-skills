@@ -220,6 +220,10 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
             "flow_direction": "shown",
             "provenance": prov,
         }
+        if pipes and all(local(p.get("type")) == "DirectPipingConnection" for p in pipes):
+            line["connection"] = "direct"  # no pipe drawn: e.g. a valve flanged onto a nozzle
+            ends = (line["from"], line["to"])
+            line["path"] = [p for p in line["path"] if {"item": p} not in ends]
         num = data_str(system, "LineNumber")
         if num:
             line["line_number"] = num

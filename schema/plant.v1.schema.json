@@ -510,6 +510,25 @@
         },
         "dexpi_id": {
           "$ref": "#/$defs/dexpi_id"
+        },
+        "also_at": {
+          "type": "array",
+          "description": "The same item drawn again on this sheet (a field instrument and its control-system display, a detail view). Positions only: it is still one item.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bbox"
+            ],
+            "properties": {
+              "bbox": {
+                "$ref": "#/$defs/bbox"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
         }
       },
       "allOf": [
@@ -643,6 +662,14 @@
         },
         "dexpi_id": {
           "$ref": "#/$defs/dexpi_id"
+        },
+        "connection": {
+          "enum": [
+            "pipe",
+            "direct"
+          ],
+          "default": "pipe",
+          "description": "direct: no pipe drawn, e.g. a valve flanged straight onto a tank nozzle (DEXPI DirectPipingConnection)."
         }
       }
     },

@@ -192,8 +192,9 @@ def test_same_tag_drawn_twice_on_a_sheet_imports(graph, page1):
     p["instruments"].append(twin)
     sheet = from_pidkg(graph, p, drawing_rel="drawings/mini.pdf")
     assert validate(as_plant(sheet)) == []
-    lts = [i for i in sheet["items"] if i.get("tag") == "LT-200" or i.get("name", "").startswith("LT-200")]
-    assert len(lts) == 2 and [i.get("tag") for i in lts].count("LT-200") == 1
+    lts = [i for i in sheet["items"] if i.get("tag") == "LT-200"]
+    assert len(lts) == 1  # one instrument, drawn twice
+    assert lts[0]["also_at"] == [{"bbox": lts[0]["also_at"][0]["bbox"], "note": "dcs"}]
 
 
 def test_untagged_instruments_are_not_tagged_with_their_letters(graph, page1):
@@ -220,3 +221,14 @@ def test_abstract_dexpi_class_falls_back_to_unclassified(graph, page1):
         if i["kind"] == "piping_component" and i["class"] in ("UnclassifiedPipingComponent", "PipingComponent")
     )
     assert v1["class"] == "UnclassifiedPipingComponent"
+
+
+def test_two_gauges_with_one_tag_stay_two_items(graph, page1):
+    """Duplex pumps: both discharge gauges are printed PI-0502 in the field. They are two instruments, not one."""
+    p = copy.deepcopy(page1)
+    for n, box in ((1, [0.1, 0.1, 0.12, 0.12]), (2, [0.3, 0.1, 0.32, 0.12])):
+        p["instruments"].append({"id": f"PI{n}", "tag": "PI-0502", "function": "PI", "location": "field", "bbox": box})
+    sheet = from_pidkg(graph, p, drawing_rel="drawings/mini.pdf")
+    assert validate(as_plant(sheet)) == []
+    gauges = [i for i in sheet["items"] if i.get("tag") == "PI-0502" or "PI-0502" in (i.get("name") or "")]
+    assert len(gauges) == 2 and not any(g.get("also_at") for g in gauges)

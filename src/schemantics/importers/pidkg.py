@@ -56,21 +56,35 @@ def _box(b) -> list[float]:
     return [round(x0, 5), round(y0, 5), round(x1, 5), round(y1, 5)]
 
 
-def _one_tag_each(items: list[dict]) -> None:
-    """A drawing may show one tag twice (a field transmitter and its shared display in the control system are both
-    drawn as PT-012), but a tag names one item on a drawing (rule R9). The first keeps the tag; each repeat keeps
-    what is printed as its name, so nothing drawn is lost and no tag is invented."""
-    seen: set[tuple] = set()
-    for it in items:
-        if not it.get("tag") or it["kind"] not in ("equipment", "instrument"):
-            continue
-        key = (it.get("part_of"), tag_key(it["tag"]))
-        if key in seen:
+def _merge_drawn_twice(items: list[tuple[str, dict]], uid: dict[str, str]) -> list[dict]:
+    """The same tag printed twice on one sheet.
+
+    Shown in two places (a field transmitter and its shared display in the control system, both PT-012): one
+    item, so the repeat becomes an extra drawn position (`also_at`) and references to it point at the item.
+    Shown in the same place (duplex pumps, both discharge gauges PI-0502): two physical items. A tag names one
+    item on a drawing (rule R9), so the repeat keeps what is printed as its name and no tag is invented."""
+    first: dict[tuple, dict] = {}
+    kept: list[dict] = []
+    for local, it in items:
+        key = (
+            (it.get("part_of"), tag_key(it["tag"]))
+            if it.get("tag") and it["kind"] in ("equipment", "instrument")
+            else None
+        )
+        original = first.get(key) if key else None
+        if original is None:
+            if key:
+                first[key] = it
+            kept.append(it)
+        elif it.get("location") and original.get("location") and it["location"] != original["location"]:
+            original.setdefault("also_at", []).append({"bbox": it["position"]["bbox"], "note": it["location"]})
+            uid[local] = original["uid"]
+        else:
             where = f", {it['location']}" if it.get("location") else ""
             it["name"] = it.get("name") or f"{it['tag']} (drawn again{where})"
             it["tag"] = None
-        else:
-            seen.add(key)
+            kept.append(it)
+    return kept
 
 
 def from_pidkg(
@@ -104,6 +118,7 @@ def from_pidkg(
 
     inline = {p for ln in extraction.get("lines") or [] for p in ln.get("path") or []}
     items: list[dict] = []
+    locals_: list[str] = []  # page id of each item, for merging items drawn twice
     for kind, section, fallback in (
         ("equipment", "equipment", "UnclassifiedEquipment"),
         ("piping_component", "components", "UnclassifiedPipingComponent"),
@@ -127,6 +142,7 @@ def from_pidkg(
                     if e.get(key):
                         it[key] = e[key]
             items.append(it)
+            locals_.append(e["id"])
     for e in extraction.get("instruments") or []:
         cls = "InlineMeasuringElement" if e["id"] in inline else "ProcessInstrumentationFunction"
         it = {
@@ -141,11 +157,12 @@ def from_pidkg(
         if not e.get("tag") and e.get("function"):
             it["name"] = e["function"]  # untagged bubble: its letters (LG, PA...) are a name, not a tag
         items.append(it)
+        locals_.append(e["id"])
     by_local = {e["id"]: e for s in ("equipment", "components", "instruments") for e in extraction.get(s) or []}
     for e in extraction.get("equipment") or []:
         if e.get("part_of"):
             next(i for i in items if i["uid"] == uid[e["id"]])["part_of"] = u(e["part_of"])
-    _one_tag_each(items)
+    items = _merge_drawn_twice(list(zip(locals_, items)), uid)
 
     connectors = [
         {
@@ -218,6 +235,19 @@ def from_pidkg(
         if route:
             out["route"] = route
         lines.append(out)
+    for e in extraction.get("components") or []:
+        if e.get("mounted_on") and e["mounted_on"] in by_local:  # flanged straight onto equipment: no pipe drawn
+            lines.append(
+                {
+                    "uid": new_uid(),
+                    "from": {"item": u(e["mounted_on"])},
+                    "to": {"item": u(e["id"])},
+                    "path": [],
+                    "flow_direction": "inferred",
+                    "connection": "direct",
+                    "provenance": prov(e),
+                }
+            )
 
     signals = [
         {
@@ -229,7 +259,9 @@ def from_pidkg(
             "provenance": prov(s),
         }
         for s in extraction.get("signals") or []
-        if s["from"] in by_local and s["to"] in by_local
+        if s["from"] in by_local
+        and s["to"] in by_local
+        and u(s["from"]) != u(s["to"])  # not between two drawings of one item
     ]
 
     sh = extraction.get("sheet") or {}
