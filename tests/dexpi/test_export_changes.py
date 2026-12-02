@@ -96,3 +96,91 @@ def test_scan_sheet_local_panel_instrument_exports_valid():
     out = export_sheet(s, None).xml
     assert validate_bytes(out).ok
     assert b"LocationClassification.ControlPanel" in out
+
+
+def reproject(root, xml_bytes):
+    from schemantics.dexpi.project import project
+
+    sheet = Plant.load(root).sheets[REL]
+    return project(xml_bytes, drawing_number="123/A93", existing=sheet)
+
+
+def signal_pairs(sheet):
+    from schemantics.model.plant import tag_key
+
+    tag = {i["uid"]: tag_key(i.get("tag") or "") for i in sheet["items"]}
+    return {(tag.get(s["from"]), tag.get(s["to"])) for s in sheet["signals"]}
+
+
+def pair(a, b):
+    from schemantics.model.plant import tag_key
+
+    return (tag_key(a), tag_key(b))
+
+
+def export_bytes(root):
+    sheet = Plant.load(root).sheets[REL]
+    r = export_sheet(sheet, (root / sheet["sheet"]["source"]["file"]).read_bytes())
+    check = validate_bytes(r.xml)
+    assert check.ok, [*check.xsd_errors, *check.model_errors][:3]
+    return r.xml, r.report
+
+
+def test_signal_to_an_actuated_valve(plant):
+    ops.add_signal(plant, frm="PI4712.01", to="PV4712.02", type="electrical", purpose="control")
+    out, report = export_bytes(plant)
+    assert pair("PI4712.01", "PV4712.02") in signal_pairs(reproject(plant, out))
+    assert report == []
+
+
+def test_trip_to_a_plain_valve_creates_its_actuating_system(plant):
+    ops.add_signal(plant, frm="TICSA4750.03", to="C10", type="electrical", purpose="trip")
+    out, report = export_bytes(plant)
+    assert pair("TICSA4750.03", "C10") in signal_pairs(reproject(plant, out))
+    assert any("trip" in r and "DEXPI 2.0.1" in r for r in report)  # purpose has no DEXPI property
+    xml = etree.fromstring(out)
+    lines = [
+        g
+        for g in xml.iter("Object")
+        if g.get("type") == "Core/Diagram.RepresentationGroup"
+        and (g.find("References[@property='Represents']").get("objects") or "").startswith("#SignalConveyingFunction_")
+    ]
+    assert lines and lines[0].find(".//Object[@type='Core/Diagram.ConnectorLine']") is not None
+
+
+def test_signal_between_two_instruments(plant):
+    ops.add_signal(plant, frm="PI4712.01", to="TICSA4750.03", type="software", purpose="alarm")
+    out, _ = export_bytes(plant)
+    assert pair("PI4712.01", "TICSA4750.03") in signal_pairs(reproject(plant, out))
+
+
+def test_removed_signal_leaves_the_file(plant):
+    p = Plant.load(plant)
+    sheet = p.sheets[REL]
+    before = signal_pairs(sheet)
+    gone = next(s for s in sheet["signals"] if s["purpose"] == "control")
+    ops.remove(plant, ref=gone["uid"])
+    out, _ = export_bytes(plant)
+    tags = {i["uid"]: i.get("tag") or "" for i in sheet["items"]}
+    assert signal_pairs(reproject(plant, out)) == before - {pair(tags[gone["from"]], tags[gone["to"]])}
+    assert gone["dexpi_id"].encode() not in out
+
+
+def test_scanned_sheet_exports_its_signals():
+    import json
+
+    from schemantics.dexpi.project import project
+    from schemantics.importers.pidkg import from_pidkg
+
+    fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
+    sheet = from_pidkg(
+        json.loads((fix / "kg/graph.json").read_text()),
+        json.loads((fix / "extract/page_01.json").read_text()),
+        drawing_rel="drawings/mini.pdf",
+    )
+    result = export_sheet(sheet, None)
+    check = validate_bytes(result.xml)
+    assert check.ok, [*check.xsd_errors, *check.model_errors][:3]
+    back = project(result.xml, drawing_number="PID-100")
+    assert len(back["signals"]) >= 1
+    assert not any("signal line(s)" in r for r in result.report)

@@ -210,10 +210,20 @@ def export_fresh(sheet: dict):
             data=f"Plant/Enumerations.LocationClassification.{LOCATION.get(it.get('location'), 'Field')}",
         )
         draw(it)
-    if sheet.get("signals"):
-        report.append(
-            f"not exported yet: {len(sheet['signals'])} signal line(s) on a sheet without an original DEXPI file"
+    from ..signals import add_signal
+
+    for sig in sheet.get("signals") or []:
+        src, tgt = items.get(sig["from"]), items.get(sig["to"])
+        name = f"signal {(src or {}).get('tag') or sig['from']} → {(tgt or {}).get('tag') or sig['to']}"
+        why = (
+            add_signal(root, sig, src, tgt, did[src["uid"]], did[tgt["uid"]], extent)
+            if src and tgt
+            else "an end is not on this drawing"
         )
+        if why:
+            report.append(f"{name}: not written ({why})")
+        elif sig.get("purpose") not in ("control", "measurement"):
+            report.append(f"{name}: purpose '{sig['purpose']}' not kept (DEXPI 2.0.1 has no property for it)")
     if sheet.get("loops"):
         report.append(f"not exported yet: {len(sheet['loops'])} loop(s) on a sheet without an original DEXPI file")
 

@@ -20,6 +20,7 @@ from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
 from .project import project
+from .signals import add_signal, remove_signal
 from .xml import components, index_ids, parse, refs, set_multilanguage, set_reference, set_string
 
 
@@ -73,7 +74,7 @@ class _Overlay:
             for t in ("items", "lines", "signals", "loops", "connectors", "boundaries")
             for o in sheet.get(t) or []
         }
-        self.base = {o["uid"]: o for t in ("items", "lines") for o in baseline.get(t) or []}
+        self.base = {o["uid"]: o for t in ("items", "lines", "signals") for o in baseline.get(t) or []}
         self.report: list[str] = []
         self.handled: set[str] = set()
 
@@ -105,6 +106,8 @@ class _Overlay:
                 left = self._item_data(ch["uid"], fields)
                 if left:
                     self._not_written(ch["uid"], left)
+            elif ch["type"] == "signal":
+                self._signal_fields_not_kept(self.objs[ch["uid"]], set(ch["fields"]))
             else:
                 self._not_written(ch["uid"], ch["fields"])
         for a in d["added"]["items"]:
@@ -119,9 +122,13 @@ class _Overlay:
                 base = self.base.get(r["uid"]) or {}
                 if kind == "items" and base.get("kind") == "piping_component":
                     self._remove_component(r["uid"])
+                elif kind == "signals" and base.get("dexpi_id") and remove_signal(self.root, base["dexpi_id"]):
+                    pass
                 else:
                     self.report.append(f"not exported yet: removed {kind[:-1]} {base.get('tag') or r['uid']}")
-        for kind in ("lines", "signals", "loops", "connectors", "boundaries"):
+        for a in d["added"]["signals"]:
+            self._add_signal(self.objs[a["uid"]])
+        for kind in ("lines", "loops", "connectors", "boundaries"):
             for a in d["added"][kind]:
                 self.report.append(f"not exported yet: added {kind[:-1]} {a['uid']}")
 
@@ -186,6 +193,37 @@ class _Overlay:
             else:
                 left.append(key)
         return left
+
+    def _add_signal(self, sig: dict) -> None:
+        from .geometry import read_sheet
+
+        src, tgt = self.objs.get(sig["from"]), self.objs.get(sig["to"])
+        name = f"signal {(src or {}).get('tag') or sig['from']} → {(tgt or {}).get('tag') or sig['to']}"
+        if not src or not tgt:
+            self.report.append(f"{name}: not written (an end is not on this drawing)")
+            return
+        geo = read_sheet(self.root)
+        why = add_signal(
+            self.root,
+            sig,
+            src,
+            tgt,
+            self.did(src["uid"]),
+            self.did(tgt["uid"]),
+            (geo.min_x, geo.min_y, geo.max_x, geo.max_y),
+        )
+        if why:
+            self.report.append(f"{name}: not written ({why})")
+        else:
+            self._signal_fields_not_kept(sig, {"purpose"})
+
+    def _signal_fields_not_kept(self, sig: dict, fields: set[str]) -> None:
+        src, tgt = self.objs.get(sig["from"]) or {}, self.objs.get(sig["to"]) or {}
+        name = f"signal {src.get('tag') or sig['from']} → {tgt.get('tag') or sig['to']}"
+        if "purpose" in fields and sig.get("purpose") not in ("control", "measurement"):
+            self.report.append(f"{name}: purpose '{sig['purpose']}' not kept (DEXPI 2.0.1 has no property for it)")
+        for f in sorted(fields - {"purpose"}):
+            self.report.append(f"{name}: {f} not kept (DEXPI 2.0.1 has no property for it)")
 
     def _insert_component(self, line_uid: str, path: list[str], pos: int) -> None:
         seg = self.ids[self.did(line_uid)]

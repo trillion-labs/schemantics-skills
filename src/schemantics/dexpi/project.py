@@ -288,6 +288,21 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
                         "provenance": prov,
                     }
                 )
+            elif (
+                ids.get(tgt[0]) is not None
+                and ids[tgt[0]].get("type") == "Plant/Instrumentation.ProcessInstrumentationFunction"
+            ):
+                signals.append(  # instrument to instrument
+                    {
+                        "uid": uid(scf.get("id")),
+                        "dexpi_id": scf.get("id"),
+                        "from": uid(src[0]),
+                        "to": uid(tgt[0]),
+                        "type": "unknown",
+                        "purpose": "control",
+                        "provenance": prov,
+                    }
+                )
             else:
                 valve = next((v for v, (af, _) in actuated.items() if af == tgt[0]), None)
                 if valve:
