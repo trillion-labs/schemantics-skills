@@ -24,10 +24,39 @@ def _cfg(p):
     p.add_argument("--root", default=".")
 
 
-@register("import-pidkg", _cfg)
+def _check_pages(pages: list[Path]) -> str | None:
+    """Validate each page file against our page model; the first problem, in words, or None."""
+    from pydantic import ValidationError
+
+    from ..reader.models import PageExtraction
+
+    for f in pages:
+        try:
+            PageExtraction.model_validate(json.loads(f.read_text()))
+        except json.JSONDecodeError as e:
+            return f"{f.name}: not valid JSON ({e.msg}, line {e.lineno})"
+        except ValidationError as e:
+            err = e.errors()[0]
+            where = ".".join(str(x) for x in err["loc"])
+            return f"{f.name}: {where}: {err['msg']}"
+    return None
+
+
+@register("import-pages", _cfg)
+def cmd_import_pages(args) -> int:
+    """Import the page files written while reading a drawing (schemantics read …), no graph needed."""
+    pages = sorted((Path(args.work_dir) / "extract").glob("page_*.json"))
+    problem = _check_pages(pages)
+    if problem:
+        print(say("page_file_invalid", problem=problem))
+        return 1
+    return cmd_import_pidkg(args)
+
+
 def cmd_import_pidkg(args) -> int:
     root, work, drawing = Path(args.root), Path(args.work_dir), Path(args.drawing)
-    graph = json.loads((work / "kg/graph.json").read_text())
+    graph_file = work / "kg/graph.json"
+    graph = json.loads(graph_file.read_text()) if graph_file.exists() else None
     drawing_rel = f"drawings/{drawing.name}"
     sheets = {}
     try:
@@ -72,3 +101,6 @@ def cmd_import_pidkg(args) -> int:
         name = sheet["sheet"]["drawing_number"]
         print(say("imported", sheet=name, n=len(sheet["items"])) + " " + say("revised", rev="0", sheet=name))
     return 0
+
+
+register("import-pidkg", _cfg)(cmd_import_pidkg)  # older name, same import

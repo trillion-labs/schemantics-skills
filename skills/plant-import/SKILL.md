@@ -19,20 +19,23 @@ The original file is kept unchanged next to the drawing; later exports reuse its
 
 ## PDF or scan
 
-Schemantics reads drawings with the open-source **pid-to-kg** skill (MIT), then converts its result.
+Claude reads the drawing; the plugin prepares it and checks what was read. Keep the work folder next to the plant, e.g. `work/<drawing>`.
 
-1. **Get pid-to-kg** if it is not already there: `git clone https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph ~/.cache/schemantics/pid-to-kg` and `git -C ~/.cache/schemantics/pid-to-kg checkout 97e27f66ec3a`. Install its requirements as its SKILL.md says.
-2. **Follow pid-to-kg's workflow** (its `skills/pid-to-kg/SKILL.md`): probe → render → orient → hints → extract → build → QA loop, with its ground rules (only P&ID pages, one plant per work folder, record only what is drawn).
-3. **While extracting each sheet**, apply the extra rule in [references/route_tracing.md](references/route_tracing.md): record each line's route in `<work>/routes/page_NN.json` (not in the page file: pid-to-kg's build rejects it there).
-4. **Convert into the plant:**
+**Ground rules:** only the P&ID pages; one plant per work folder; record only what is drawn (never invent tags, connections, loops or trips); anything unclear goes in with a lower `confidence` or into `unreadable`.
+
+1. **Probe:** `schemantics read probe <file.pdf> --work <work> --plant-name "<plant>" [--pages 3-5]`. It sorts pages into vector or scanned, and writes `<work>/manifest.json`. Tell the user in one line what it found.
+2. **Render:** `schemantics read render <work>`. It writes for each page an overview, an overview with the tile grid, and the tiles. Open `pages/page_NN/overview_grid.png` and check the text is upright; if not, re-render that page with `--pages N --rotation 90` (clockwise).
+3. **Hints:** `schemantics read hints <work>`. It collects printed text with positions (from the PDF's text, or OCR if installed via the `ocr` extra). They are hints only.
+4. **Read each sheet:** write `<work>/extract/page_NN.json` following [references/extraction_procedure.md](references/extraction_procedure.md): overview, then every non-blank tile, then zoomed crops (`schemantics read crop <work> --page N --bbox x0 y0 x1 y1`). Use [references/kinds.md](references/kinds.md) for `kind`, [references/isa_5_1.md](references/isa_5_1.md) for instruments and [references/symbol_guide.md](references/symbol_guide.md) for symbols. Give each line its `route` ([references/route_tracing.md](references/route_tracing.md)); record printed valve positions and drawn trip lines.
+5. **Import into the plant:**
 
    ```
-   schemantics import-pidkg <work> --unit <unit-id> --drawing <original.pdf> --root <plant>
+   schemantics import-pages <work> --unit <unit> --drawing <original.pdf> --root <plant>
    ```
 
-   Each sheet becomes its own drawing at Rev 0. A pipe that continues to an item on another sheet ends at a boundary named after that item. Control loops and trips that pid-to-kg inferred but that are not drawn are left out on purpose.
+   It checks every page file first and names the first problem (page, field, why) without writing anything; fix it and run again. Each sheet becomes its own drawing at Rev 0. A pipe that continues to an item on another sheet ends at a boundary named after that item.
 
-5. **Check:** `schemantics validate --root <plant>`. If a sheet had nothing readable, the command says so and writes nothing; tell the user which sheet.
+6. **Check:** `schemantics check --root <plant> --drawing <drawing no.>`. Everything read from a scan is listed as not confirmed until an engineer confirms it; go through the warnings with the user.
 
 ## Afterwards
 

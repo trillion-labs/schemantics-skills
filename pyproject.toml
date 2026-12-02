@@ -5,10 +5,22 @@ description = "Version control and visualisation for MOC on P&IDs (DEXPI 2.0.1)"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = ["lxml>=5", "PyYAML>=6", "jsonschema>=4.23"]
+dependencies = [
+    "lxml>=5",
+    "PyYAML>=6",
+    "jsonschema>=4.23",
+    "pypdfium2>=4.30",
+    "pillow>=10.0",
+    "pydantic>=2.6",
+]
 
 [project.scripts]
 schemantics = "schemantics.cli:main"
+
+[project.optional-dependencies]
+ocr = [
+    "rapidocr-onnxruntime>=1.3 ; python_full_version < '3.13'",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.7"]
@@ -30,3 +42,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+
+[tool.ruff.lint.per-file-ignores]
+"src/schemantics/commands/__init__.py" = ["F401"]  # imported to register the subcommands

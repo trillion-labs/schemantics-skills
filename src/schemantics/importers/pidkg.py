@@ -31,9 +31,16 @@ class ImportEmpty(ValueError):
     pass
 
 
-def _classes(graph: dict, page: int) -> dict[str, str]:
+def _classes(graph: dict | None, page: int, extraction: dict | None = None) -> dict[str, str]:
+    """DEXPI class per local id: from our class map (reader/ontology), or from a pid-to-kg graph when one is given."""
+    from ..reader.ontology import COMPONENT_DEXPI, EQUIPMENT_DEXPI
+
     out = {}
-    for n in graph.get("nodes") or []:
+    for section, table in (("equipment", EQUIPMENT_DEXPI), ("components", COMPONENT_DEXPI)):
+        for e in (extraction or {}).get(section) or []:
+            if e.get("kind") in table:
+                out[e["id"]] = table[e["kind"]]
+    for n in (graph or {}).get("nodes") or []:
         for p in n.get("provenance") or []:
             if p.get("page") == page and p.get("local_id") and n.get("dexpi_class"):
                 out[p["local_id"]] = n["dexpi_class"]
@@ -67,7 +74,7 @@ def _one_tag_each(items: list[dict]) -> None:
 
 
 def from_pidkg(
-    graph: dict,
+    graph: dict | None,
     extraction: dict,
     *,
     drawing_rel: str,
@@ -82,7 +89,8 @@ def from_pidkg(
     page = extraction.get("page", 1)
     if not (extraction.get("equipment") or extraction.get("components") or extraction.get("instruments")):
         raise ImportEmpty(f"Sheet {page} has no readable items")
-    classes = _classes(graph, page)
+    classes = _classes(graph, page, extraction)
+    routes = {**(routes or {}), **{ln["id"]: ln["route"] for ln in extraction.get("lines") or [] if ln.get("route")}}
     uid: dict[str, str] = {}
 
     def u(local: str) -> str:

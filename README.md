@@ -54,7 +54,7 @@ Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Rev
 
 | Skill | What it does |
 |---|---|
-| `plant-import` | Brings a P&ID into the plant: DEXPI 2.0.1, or PDF/scan via the open-source pid-to-kg reader |
+| `plant-import` | Brings a P&ID into the plant: DEXPI 2.0.1, or a PDF or scan that Claude reads (reader adapted from pid-to-kg, MIT) |
 | `plant-moc` | Makes, reviews, discards and saves changes; exports DEXPI |
 | `plant-view` | Opens the local viewer with the chat box |
 

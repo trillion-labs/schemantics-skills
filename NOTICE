@@ -5,3 +5,8 @@ This product includes software from PID-to-Knowledge-Graph by Scott Duncan (MIT)
 DEXPI reference P&ID and DEXPI models © DEXPI Initiative, CC BY 4.0.
 
 Geist and Geist Mono fonts (viewer/src/fonts/, bundled into viewer/dist/index.html) are by Vercel, licensed under the SIL Open Font License 1.1 (viewer/src/fonts/OFL.txt).
+
+The drawing reader in src/schemantics/reader/ and the reading guides in skills/plant-import/references/
+(extraction_procedure.md, isa_5_1.md, symbol_guide.md, kinds.md) are adapted from pid-to-kg
+(https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph, commit 97e27f66ec3a), MIT License,
+Copyright (c) 2026 The pid-to-kg contributors.
