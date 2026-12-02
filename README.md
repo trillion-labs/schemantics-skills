@@ -1,14 +1,52 @@
 # schemantics-skills
 
-Claude Code plugin for P&IDs: load a DEXPI 2.0.1 file or a scanned sheet, change it by talking to Claude, save numbered revisions, export valid DEXPI, and review it in a drawing viewer.
+A Claude Code plugin for version control and visualisation of MOC (management of change) on P&IDs.
 
-Status: early build (first working version in progress).
+Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling Claude what you want, save numbered revisions, review every change on the drawing, in 3D and in the engineering lists, and export valid DEXPI.
 
-## Install (Claude Code)
+## What you get
+
+- **Import:** DEXPI 2.0.1 XML (graphics kept as drawn), or PDFs and scans read by Claude.
+- **Safe changes:** Claude edits the plant only through checked commands (insert a valve, add an instrument, draw a trip signal, retag, move, remove). Every change is validated before it is saved, and can be discarded.
+- **Revisions:** Rev 0, 1, 2… per drawing, each with a description. Click a revision to see what it changed.
+- **Viewer:** the drawing with revision clouds, Topology and Plant 3D views, and the line list, instrument index, valve list and cause and effect, with every changed row marked. A chat box sends change requests to your own Claude Code.
+- **Export:** DEXPI 2.0.1, checked against the official schema; an unchanged drawing exports byte for byte as it came in.
+
+Everything runs on your computer. No API keys: the chat box uses your own Claude Code sign-in.
+
+## Install
+
+Requires [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/).
 
 ```text
 /plugin marketplace add trillion-labs/schemantics-skills
 /plugin install schemantics-skills@schemantics-skills
 ```
 
-Requires [uv](https://docs.astral.sh/uv/). No API keys: the chat box uses your own Claude Code login.
+## Quick start
+
+Ask Claude in plain words, or run the commands yourself:
+
+```bash
+schemantics init "My plant" --root my-plant
+schemantics import-dexpi drawing.xml --unit area-1 --root my-plant
+schemantics view --root my-plant
+```
+
+Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the cloud on the drawing, and click **Save as revision**.
+
+## Skills
+
+| Skill | What it does |
+|---|---|
+| `plant-import` | Brings a P&ID into the plant: DEXPI 2.0.1, or PDF/scan via the open-source pid-to-kg reader |
+| `plant-moc` | Makes, reviews, discards and saves changes; exports DEXPI |
+| `plant-view` | Opens the local viewer with the chat box |
+
+## Status
+
+Early version. DEXPI 1.3/1.4 import and re-importing a newer issue of an existing drawing are not supported yet.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for third-party material.
