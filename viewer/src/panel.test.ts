@@ -20,3 +20,10 @@ describe("boxOf", () => {
     expect(boxOf([0.1, 0.2, 0.3, 0.4], 1000, 500)).toEqual({ x0: 100, y0: 100, x1: 300, y1: 200 });
   });
 });
+
+describe("change lines carry the object to locate", () => {
+  it("keeps the uid of each changed object", () => {
+    const lines = changeLines(data, { added: { items: [{ uid: "A" }] }, removed: {}, changed: [] });
+    expect(lines[0].uid).toBe("A");
+  });
+});

@@ -22,16 +22,22 @@ export function latestRev(sheet: any): string {
 
 export const nextRev = (rev: string) => (/^\d+$/.test(rev) ? String(+rev + 1) : rev + "+");
 
-export type ChangeLine = { verb: string; name: string; detail?: string };
+export type ChangeLine = { verb: string; name: string; detail?: string; uid: string };
 
 export function changeLines(data: PlantData, diff?: any, names?: Record<string, string>): ChangeLine[] {
   const d = diff || data.diff || { added: {}, removed: {}, changed: [] };
   const nameOf = (uid: string) => names?.[uid] || objName(data, uid);
   const out: ChangeLine[] = [];
-  for (const [k, list] of Object.entries<any[]>(d.added || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.added, name: nameOf(o.uid) });
-  for (const c of d.changed || []) if (c.type !== "sheet") out.push({ verb: S.updated, name: nameOf(c.uid), detail: Object.keys(c.fields).join(", ") });
-  for (const [k, list] of Object.entries<any[]>(d.removed || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.removed, name: nameOf(o.uid) });
+  for (const [k, list] of Object.entries<any[]>(d.added || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.added, name: nameOf(o.uid), uid: o.uid });
+  for (const c of d.changed || []) if (c.type !== "sheet") out.push({ verb: S.updated, name: nameOf(c.uid), detail: Object.keys(c.fields).join(", "), uid: c.uid });
+  for (const [k, list] of Object.entries<any[]>(d.removed || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.removed, name: nameOf(o.uid), uid: o.uid });
   return out;
+}
+
+function changeRow(c: ChangeLine): string {
+  return `<li><b>${esc(c.verb)}</b><span class="what"><span class="mono">${esc(c.name)}</span>${
+    c.detail ? ` <span class="muted">(${esc(c.detail)})</span>` : ""
+  }</span><button class="locate" data-locate="${esc(c.uid)}" aria-label="${esc(S.locate)} ${esc(c.name)}">${esc(S.locate)}</button></li>`;
 }
 
 export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[], viewing: string | null = null): void {
@@ -57,7 +63,7 @@ export function renderRight(el: HTMLElement, data: PlantData, current: string, c
     <h3>${esc(S.whatChanged)}</h3>
     <div class="card">${
       changes.length
-        ? `<ul class="chg" data-testid="changes">${changes.map((c) => `<li><b>${esc(c.verb)}</b><span><span class="mono">${esc(c.name)}</span>${c.detail ? ` <span class="muted">(${esc(c.detail)})</span>` : ""}</span></li>`).join("")}</ul>`
+        ? `<ul class="chg" data-testid="changes">${changes.map(changeRow).join("")}</ul>`
         : `<span class="muted">${esc(S.nothingChanged)}</span>`
     }</div>
     <div class="actions">
@@ -79,7 +85,7 @@ export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: s
     <h3>${esc(rev.previous === null ? S.firstRevision : S.changedIn(rev.rev, rev.previous))}</h3>
     <div class="card">${
       lines.length
-        ? `<ul class="chg" data-testid="changes">${lines.map((c) => `<li><b>${esc(c.verb)}</b><span><span class="mono">${esc(c.name)}</span>${c.detail ? ` <span class="muted">(${esc(c.detail)})</span>` : ""}</span></li>`).join("")}</ul>`
+        ? `<ul class="chg" data-testid="changes">${lines.map(changeRow).join("")}</ul>`
         : `<span class="muted">${esc(rev.previous === null ? S.firstRevisionBody : S.nothingChangedIn)}</span>`
     }</div>
     <div class="actions"><button id="backToCurrent">${esc(S.backToCurrent)}</button></div>`;

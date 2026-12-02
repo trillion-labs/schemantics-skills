@@ -124,3 +124,17 @@ td{padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
 .left[hidden],.right[hidden]{display:none!important}
 .left{grid-column:1}.center{grid-column:2}.right{grid-column:3}
 .app>*{grid-row:1}
+.chg li{align-items:center}
+.chg .what{flex:1;min-width:0}
+.chg .locate{padding:2px 8px;font-size:12px;flex:none}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:.25}}
+#inner .flash{animation:flash .4s ease-in-out 4}
+#inner g.flash .ink,#inner g.flash .pipe{stroke:var(--blue);stroke-width:2.4}
+@media (prefers-reduced-motion:reduce){#inner .flash{animation:none}}
+html,body{overflow-x:hidden}
+.app{position:relative}
+.app.drawers .left,.app.drawers .right{position:absolute;top:0;bottom:0;width:min(320px,88vw);z-index:5;background:var(--paper);box-shadow:0 8px 30px rgba(21,23,28,.18)}
+.app.drawers .left{left:0}
+.app.drawers .right{right:0}
+.hint3d{position:absolute;right:12px;top:10px;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:4px 8px;border-radius:6px;pointer-events:none}
+@media (max-width:680px){.hint3d{display:none}}

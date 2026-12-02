@@ -1,6 +1,6 @@
 // Draws Topology and Plant 3D with three.js from the plain scene description in scene.ts.
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { buildScene, SHEET_W, type Node } from "./scene";
 
@@ -15,6 +15,7 @@ export type View3D = {
   show(mode: "topology" | "plant", sheet: any, opts: { svg: string; image?: string; aspect: number; changed: Set<string>;
     removed: any[]; selection: string[] }): void;
   hide(): void;
+  focus(uid: string): boolean;
 };
 
 export function createView3D(host: HTMLElement, onPick: (uid: string | null, add: boolean) => void): View3D {
@@ -26,8 +27,13 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
   labels.domElement.className = "labels3d";
   host.appendChild(labels.domElement);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 4000);
-  const controls = new OrbitControls(camera, renderer.domElement);
+  // map-style: drag moves around, right-drag or Ctrl/Shift-drag rotates, scroll zooms
+  const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.screenSpacePanning = false; // move across the floor, not up into the sky
+  controls.maxPolarAngle = Math.PI / 2 - 0.05; // never look from below the floor
+  const showTarget = () => (host.dataset.target = controls.target.toArray().map((v) => v.toFixed(1)).join(","));
+  controls.addEventListener("change", showTarget);
   let scene = new THREE.Scene();
   let running = false;
   let key = "";
@@ -51,6 +57,7 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
     camera.position.set(0, dist * Math.sin(tilt), dist * Math.cos(tilt));
     controls.target.set(0, 0, 0);
     controls.update();
+    showTarget();
   }
 
   const loop = () => {
@@ -282,6 +289,19 @@ export function createView3D(host: HTMLElement, onPick: (uid: string | null, add
     hide() {
       running = false;
       key = "";
+    },
+    focus(uid) {
+      let target: THREE.Object3D | null = null;
+      scene.traverse((o) => { if (!target && o.userData.uid === uid && o.parent?.userData.uid !== uid) target = o; });
+      if (!target) return false;
+      const box = new THREE.Box3().setFromObject(target);
+      const c = box.getCenter(new THREE.Vector3());
+      const size = Math.max(box.getSize(new THREE.Vector3()).length(), 4);
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      controls.target.copy(c);
+      camera.position.copy(c.clone().add(dir.multiplyScalar(size * 3.5)));
+      controls.update();
+      return true;
     },
   };
 }

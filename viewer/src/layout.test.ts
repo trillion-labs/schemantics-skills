@@ -14,3 +14,13 @@ describe("side panels", () => {
     expect(gridColumns({ left: true, right: true }, 1000)).toBe("200px minmax(0,1fr) 270px");
   });
 });
+
+import { asDrawers } from "./layout";
+
+describe("narrow screens", () => {
+  it("open panels slide over the drawing instead of squeezing it", () => {
+    expect(asDrawers(297)).toBe(true);
+    expect(asDrawers(1024)).toBe(false);
+    expect(gridColumns({ left: true, right: true }, 297)).toBe("0 minmax(0,1fr) 0");
+  });
+});

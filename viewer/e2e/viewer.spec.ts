@@ -38,6 +38,7 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("sheet-svg")).toBeVisible();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 
+
   // the mouse reaches the drawing and the 3D view: wheel zooms, drag rotates
   const stageBox = (await page.locator(".stage").boundingBox())!;
   const mid = { x: stageBox.x + stageBox.width / 2, y: stageBox.y + stageBox.height / 2 };
@@ -48,6 +49,14 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await page.getByRole("button", { name: "Plant 3D" }).click();
   const topIsCanvas = () => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [mid.x, mid.y]);
   await expect.poll(topIsCanvas).toBe("CANVAS");
+  // a plain drag moves around (pans), like a map
+  const target = () => page.getByTestId("view3d").getAttribute("data-target");
+  const before3d = await target();
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.down();
+  await page.mouse.move(mid.x + 120, mid.y + 60, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(target).not.toBe(before3d);
   await page.getByRole("button", { name: "Drawing", exact: true }).click();
 
   // side panels hide and show; the drawing takes the space
@@ -101,6 +110,24 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 1");
   await expect(page.getByTestId("revision-cloud")).toHaveCount(1);
   await expect(page.getByTestId("changes")).toContainText("V-120");
+  // Locate: zoom to the changed item and select it
+  const zoomed = await page.locator("#inner").evaluate((e) => (e as HTMLElement).style.transform);
+  await page.getByRole("button", { name: "Locate V-120" }).click();
+  await expect.poll(() => page.locator("#inner").evaluate((e) => (e as HTMLElement).style.transform)).not.toBe(zoomed);
+  await expect(page.locator("#inner g.sel")).toHaveCount(1);
+  await expect(page.locator(".chips")).toContainText("V-120");
+
+  // narrow screen: open panels float over the drawing; Locate closes them to show the item
+  await page.setViewportSize({ width: 360, height: 800 });
+  const showRight = page.getByRole("button", { name: "Show details panel" });
+  if (await showRight.count()) await showRight.click();
+  await expect(page.locator("#right")).toBeVisible();
+  expect((await page.locator(".stage").boundingBox())!.width).toBeGreaterThan(300);
+  await page.getByRole("button", { name: "Locate V-120" }).click();
+  await expect(page.locator("#right")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Show details panel" }).click();
   await page.locator("[data-rev='0']").click();
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);

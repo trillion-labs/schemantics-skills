@@ -75,6 +75,14 @@ export function changedUids(diff: Diff | null | undefined): Set<string> {
   return out;
 }
 
+/** Pan/zoom that centres `b` (drawing units) in a view of vw × vh px, the box taking about a quarter of it. */
+export function zoomToBox(b: Box, vw: number, vh: number, maxK = 8): { x: number; y: number; k: number } {
+  const w = Math.max(b.x1 - b.x0, 1e-6), h = Math.max(b.y1 - b.y0, 1e-6);
+  const k = Math.min(maxK, (vw / 4) / w, (vh / 4) / h);
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  return { x: vw / 2 - cx * k, y: vh / 2 - cy * k, k };
+}
+
 /** Pan and zoom an inner element inside a wrapper with the mouse wheel and drag. */
 export class PanZoom {
   x = 0; y = 0; k = 1;
@@ -105,6 +113,11 @@ export class PanZoom {
     if (!s.w || !r.width) return;
     this.k = Math.min((r.width - 32) / s.w, (r.height - 32) / s.h);
     this.x = (r.width - s.w * this.k) / 2; this.y = (r.height - s.h * this.k) / 2;
+    this.apply();
+  }
+  zoomTo(b: Box) {
+    const r = this.wrap.getBoundingClientRect();
+    Object.assign(this, zoomToBox(b, r.width, r.height));
     this.apply();
   }
   apply() { this.inner.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.k})`; }

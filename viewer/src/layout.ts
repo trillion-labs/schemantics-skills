@@ -5,7 +5,13 @@ export function panelDefaults(width: number): Panels {
   return { left: width >= 900, right: width >= 680 };
 }
 
+/** Below this width open panels float over the drawing (drawers) instead of taking columns. */
+export function asDrawers(width: number): boolean {
+  return width < 680;
+}
+
 export function gridColumns(p: Panels, width: number): string {
+  if (asDrawers(width)) return "0 minmax(0,1fr) 0";
   const [l, r] = width < 1100 ? ["200px", "270px"] : ["236px", "320px"];
   return `${p.left ? l : "0"} minmax(0,1fr) ${p.right ? r : "0"}`;
 }

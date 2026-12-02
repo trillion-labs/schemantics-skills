@@ -5,7 +5,7 @@ import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, t
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
-import { gridColumns, loadPanels, savePanels } from "./layout";
+import { asDrawers, gridColumns, loadPanels, savePanels } from "./layout";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -32,7 +32,9 @@ const PANEL_ICON = {
   right: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>`,
 };
 function layoutPanels() {
-  (document.querySelector(".app") as HTMLElement).style.gridTemplateColumns = gridColumns(panels, innerWidth);
+  const app = document.querySelector(".app") as HTMLElement;
+  app.style.gridTemplateColumns = gridColumns(panels, innerWidth);
+  app.classList.toggle("drawers", asDrawers(innerWidth));
   $("left").hidden = !panels.left;
   $("right").hidden = !panels.right;
   for (const side of ["left", "right"] as const) {
@@ -59,6 +61,7 @@ $("tabDrawing").textContent = S.drawing;
 $("tabTopology").textContent = S.topology;
 $("tabPlant").textContent = S.plant3d;
 $("illus").textContent = S.illustrative;
+$("hint3d").textContent = S.hint3d;
 let tab: "drawing" | "topology" | "plant" = "drawing";
 const view3d = createView3D($("view3d"), (uid, add) => {
   selection = uid ? (add ? [...new Set([...selection, uid])] : [uid]) : [];
@@ -78,6 +81,7 @@ function show3d() {
   $("wrap").hidden = is3d;
   $("view3d").hidden = !is3d;
   $("illus").hidden = tab !== "plant";
+  $("hint3d").hidden = !is3d;
   $("fit").hidden = is3d;
   if (tab === "drawing" || !data || !data.sheets[current]) return view3d.hide();
   const sheet = revView ? revView.sheet : data.sheets[current];
@@ -143,6 +147,7 @@ function drawSheet(keepView: boolean) {
     const b = boxOf(r.bbox, W, H);
     const ghost = document.createElementNS(SVGNS, "g");
     ghost.setAttribute("class", "removed");
+    ghost.setAttribute("data-ghost", r.uid);
     ghost.setAttribute("data-testid", "removed-item");
     const rect = document.createElementNS(SVGNS, "rect");
     rect.setAttribute("x", String(b.x0)); rect.setAttribute("y", String(b.y0));
@@ -237,6 +242,44 @@ $("revSeg").addEventListener("click", (e) => {
   if (b) showRevision(b.dataset.revSeg ? b.dataset.revSeg : null);
 });
 
+/** Locate: bring a changed object into view, select it and flash it (Drawing), or turn the camera to it (3D). */
+function locate(uid: string) {
+  if (asDrawers(innerWidth) && panels.right) {
+    panels.right = false; // a floating panel would cover what we just found
+    layoutPanels();
+  }
+  const removed = (revView?.removed || []).some((r: any) => r.uid === uid);
+  if (!removed) {
+    selection = [uid];
+    renderChips();
+  }
+  if (tab !== "drawing") {
+    show3d();
+    if (view3d.focus(uid)) return;
+  }
+  const svg = inner.querySelector("svg");
+  const g = svg?.querySelector<SVGGraphicsElement>(`[data-uid="${CSS.escape(uid)}"], [data-ghost="${CSS.escape(uid)}"]`);
+  let box: Box | null = null;
+  try {
+    const bb = g?.getBBox();
+    if (bb && bb.width + bb.height > 0) box = { x0: bb.x, y0: bb.y, x1: bb.x + bb.width, y1: bb.y + bb.height };
+  } catch { /* not rendered */ }
+  if (!box) {
+    const item = ((revView?.sheet || data?.sheets[current])?.items || []).find((i: any) => i.uid === uid);
+    if (item) box = boxOf(item.position.bbox, sheetSize.w, sheetSize.h);
+  }
+  if (!box) return toast(S.cannotLocate);
+  pz.zoomTo(box);
+  inner.querySelectorAll(".sel").forEach((e) => e.classList.remove("sel"));
+  if (!removed) g?.classList.add("sel");
+  if (g) {
+    g.classList.remove("flash");
+    void (g as unknown as HTMLElement).getBoundingClientRect();
+    g.classList.add("flash");
+    setTimeout(() => g.classList.remove("flash"), 1600);
+  }
+}
+
 async function showRevision(rev: string | null) {
   viewing = rev;
   revView = null;
@@ -271,6 +314,8 @@ $("left").addEventListener("click", (e) => {
 $("right").addEventListener("click", async (e) => {
   const target = e.target as HTMLElement;
   if (target.id === "backToCurrent") return void showRevision(null);
+  const loc = target.closest<HTMLElement>("[data-locate]");
+  if (loc) return void locate(loc.dataset.locate!);
   if (target.id === "export") {
     e.preventDefault();
     const r = await exportDexpi(target.getAttribute("href") || "");

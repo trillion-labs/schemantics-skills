@@ -48,3 +48,19 @@ describe("changedUids", () => {
     expect([...s].sort()).toEqual(["A", "B"]);
   });
 });
+
+import { zoomToBox } from "./drawing";
+
+describe("zoomToBox", () => {
+  it("centres the box and zooms so it fills about a quarter of the view", () => {
+    const v = zoomToBox({ x0: 100, y0: 50, x1: 120, y1: 60 }, 800, 600);
+    const cx = 110 * v.k + v.x, cy = 55 * v.k + v.y;
+    expect(cx).toBeCloseTo(400);
+    expect(cy).toBeCloseTo(300);
+    expect(20 * v.k).toBeLessThanOrEqual(800 / 2);
+    expect(v.k).toBeGreaterThan(1);
+  });
+  it("never zooms past the maximum for tiny items", () => {
+    expect(zoomToBox({ x0: 10, y0: 10, x1: 10.1, y1: 10.1 }, 800, 600).k).toBe(8);
+  });
+});
