@@ -1,3 +1,1 @@
-"""Importing this package registers every CLI subcommand."""
-
-from . import model_cmds  # noqa: F401
+from . import model_cmds, repo_cmds  # noqa: F401
