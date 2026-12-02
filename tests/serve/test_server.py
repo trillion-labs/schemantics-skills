@@ -49,7 +49,7 @@ def req(srv, method, path, body=None, cookie=True, host=None, origin=None, heade
     c = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=30)
     h = {"Host": host or f"127.0.0.1:{srv.port}"}
     if cookie:
-        h["Cookie"] = f"schemantics_token={srv.token}"
+        h["Cookie"] = f"{srv.cookie_name}={srv.token}"
     if origin:
         h["Origin"] = origin
     if body is not None:
@@ -76,7 +76,7 @@ def test_no_cookie_403(server):
 
 def test_wrong_token_403(server):
     assert req(server, "GET", "/?t=nope", cookie=False).status == 403
-    r = req(server, "GET", "/api/plant", cookie=False, headers={"Cookie": "schemantics_token=nope"})
+    r = req(server, "GET", "/api/plant", cookie=False, headers={"Cookie": f"{server.cookie_name}=nope"})
     assert r.status == 403
 
 
@@ -93,7 +93,7 @@ def test_cookie_set_on_root(server):
     r = req(server, "GET", f"/?t={server.token}", cookie=False)
     assert r.status == 200
     cookie = r.getheader("Set-Cookie")
-    assert f"schemantics_token={server.token}" in cookie
+    assert f"{server.cookie_name}={server.token}" in cookie
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
     assert b"__PLANT_DATA__" not in r.read()
 
@@ -174,7 +174,7 @@ def test_events_fire_on_change(server, plant):
     c.request(
         "GET",
         "/api/events",
-        headers={"Host": f"127.0.0.1:{server.port}", "Cookie": f"schemantics_token={server.token}"},
+        headers={"Host": f"127.0.0.1:{server.port}", "Cookie": f"{server.cookie_name}={server.token}"},
     )
     r = c.getresponse()
     assert r.getheader("Content-Type").startswith("text/event-stream")
@@ -286,3 +286,119 @@ def test_agent_runs_fenced():
     assert "acceptEdits" not in DEFAULT_AGENT and "bypassPermissions" not in DEFAULT_AGENT
     # no settings files: a shared plant folder's .claude/settings.json must not widen the allow list
     assert DEFAULT_AGENT[DEFAULT_AGENT.index("--setting-sources") + 1] == ""
+
+
+def test_two_viewers_keep_their_own_cookies(plant, tmp_path):
+    """Review I3: browsers share cookies across ports, so each viewer needs its own cookie name."""
+    a, b = serve(plant, agent_cmd=["true"]), serve(plant, agent_cmd=["true"])
+    try:
+        assert a.cookie_name != b.cookie_name and str(a.port) in a.cookie_name
+        both = f"{a.cookie_name}={a.token}; {b.cookie_name}={b.token}"
+        for srv in (a, b):
+            assert req(srv, "GET", "/api/plant", cookie=False, headers={"Cookie": both}).status == 200
+    finally:
+        a.close()
+        b.close()
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_closing_the_tab_stops_claude(plant, tmp_path):
+    """Review I4: a closed tab must stop the agent before the plant is free for the next change."""
+    pid_file = tmp_path / "pid"
+    cmd = fake_agent(
+        tmp_path,
+        f"import json,os,sys,time; open({str(pid_file)!r},'w').write(str(os.getpid()))\n"
+        "for i in range(300):\n"
+        "    print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':f'step {i}'}]}}), flush=True)\n"
+        "    time.sleep(0.1)",
+    )
+    srv = serve(plant, agent_cmd=cmd)
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=10)
+        c.request(
+            "POST",
+            "/api/ask",
+            body=json.dumps({"text": "a"}),
+            headers={
+                "Host": f"127.0.0.1:{srv.port}",
+                "Cookie": f"{srv.cookie_name}={srv.token}",
+                "Content-Type": "application/json",
+            },
+        )
+        r = c.getresponse()
+        r.fp.readline()
+        r.close()  # like closing the tab: drop the stream and the socket
+        c.close()
+        deadline = time.time() + 8
+        while time.time() < deadline and (not pid_file.exists() or _alive(int(pid_file.read_text()))):
+            time.sleep(0.2)
+        assert not _alive(int(pid_file.read_text()))
+        assert not srv.busy.locked()
+    finally:
+        srv.close()
+
+
+def test_agent_time_limit(plant, tmp_path):
+    srv = serve(plant, agent_cmd=fake_agent(tmp_path, "import time; time.sleep(30)"), agent_timeout=1)
+    try:
+        events = sse(req(srv, "POST", "/api/ask", body={"text": "a"}))
+    finally:
+        srv.close()
+    assert events[-1][0] == "error" and "too long" in events[-1][1]["message"]
+
+
+def test_agent_that_writes_lots_of_errors_does_not_hang(plant, tmp_path):
+    cmd = fake_agent(
+        tmp_path,
+        "import json,sys; sys.stderr.write('x' * 300000); sys.stderr.flush(); "
+        "print(json.dumps({'type':'result','result':'ok'}))",
+    )
+    srv = serve(plant, agent_cmd=cmd, agent_timeout=20)
+    try:
+        events = sse(req(srv, "POST", "/api/ask", body={"text": "a"}))
+    finally:
+        srv.close()
+    assert events[-1] == ("done", {"text": "ok"})
+
+
+def test_export_warns_about_changes_left_out(server, plant):
+    """Review I7: the viewer download must say when DEXPI could not carry a change."""
+    from schemantics.change import ops
+
+    ops.add_signal(plant, frm="P4711", to="HV4750.01", type="electrical", purpose="trip")
+    uid = next(iter(Plant.load(plant).sheets.values()))["sheet"]["uid"]
+    r = req(server, "GET", f"/api/export/{uid}")
+    r.read()
+    assert r.status == 200 and r.getheader("X-Schemantics-Notes")
+
+
+def test_revise_errors_come_back_as_messages(server, plant):
+    """Review I8/I9: Save as revision with an altered original DEXPI file answers with a message."""
+    from schemantics.change import ops
+
+    ops.set_attribute(plant, ref="P4711", key="name", value="Feed")
+    src = plant / "units/area-47/123-a93.dexpi-source.xml"
+    src.write_bytes(src.read_bytes() + b" ")
+    r = req(server, "POST", "/api/revise", body={"description": "x"})
+    assert r.status == 409 and "original DEXPI file" in json.loads(r.read())["message"]
+
+
+def test_page_is_protected_against_injected_markup(server, plant):
+    """Review minor 1: text from a plant file cannot open a script in the viewer."""
+    import yaml as _yaml
+
+    sheet_file = plant / "units/area-47/123-a93.plant.yaml"
+    s = _yaml.safe_load(sheet_file.read_text())
+    s["sheet"]["title"] = "<!--<script>alert(1)</script>"
+    sheet_file.write_text(_yaml.safe_dump(s))
+    r = req(server, "GET", f"/?t={server.token}", cookie=False)
+    page = r.read().decode()
+    assert "<!--<script>" not in page
+    assert "script-src" in (r.getheader("Content-Security-Policy") or "")

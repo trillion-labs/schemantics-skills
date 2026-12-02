@@ -39,7 +39,21 @@ def main(argv: list[str] | None = None) -> int:
     if handler is None:
         parser.print_help()
         return 0
-    return handler(args)
+    try:
+        return handler(args)
+    except Exception as e:  # review I8: one plain sentence for the engineer, details on stderr for Claude
+        return _explain(e)
+
+
+def _explain(e: Exception) -> int:
+    import sys
+
+    from .errors import plain_message
+
+    msg = plain_message(e)
+    print(msg)
+    print(f"details: {type(e).__name__}: {e}", file=sys.stderr)
+    return 1
 
 
 def _load_commands() -> None:

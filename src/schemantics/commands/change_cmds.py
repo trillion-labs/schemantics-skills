@@ -96,7 +96,14 @@ def cmd_change(args) -> int:
         print(say("no_item", ref=e.ref))
         return 1
     except AmbiguousRef as e:
-        print(say("ambiguous", ref=e.ref))
+        print(
+            say(
+                "ambiguous",
+                ref=e.ref,
+                drawings=", ".join(e.drawings) or "this drawing",
+                example=f"{(e.drawings or ['<drawing>'])[0]}:{e.ref}",
+            )
+        )
         return 1
     except PlantBusy:
         print(say("busy"))

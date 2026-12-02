@@ -17,8 +17,29 @@ export async function getPlant(): Promise<PlantData> {
 }
 
 async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: any }> {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  } catch {
+    return { ok: false, status: 0, data: { message: "The plant viewer is not running. Start it again with plant-view." } };
+  }
+}
+
+/** Download a drawing as DEXPI; returns what DEXPI could not carry (empty when everything is in the file). */
+export async function exportDexpi(url: string): Promise<{ ok: boolean; notes: string; message?: string }> {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return { ok: false, notes: "", message: (await r.json().catch(() => ({}))).message || `HTTP ${r.status}` };
+    const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "drawing.dexpi.xml";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return { ok: true, notes: decodeURIComponent(r.headers.get("X-Schemantics-Notes") || "") };
+  } catch {
+    return { ok: false, notes: "", message: "The plant viewer is not running. Start it again with plant-view." };
+  }
 }
 
 export const undo = () => post("/api/undo", {});

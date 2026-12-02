@@ -11,7 +11,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import queue
 import secrets
+import signal
 import subprocess
 import threading
 import time
@@ -20,12 +22,12 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from .dexpi.graphics.svg import render_svg
 from .dexpi.overlay import ExportInvalid, export_sheet
+from .errors import plain_message
 from .model.diff import diff_worktree, load_at_ref
-from .model.lock import PlantBusy
 from .model.plant import Plant
 from .model.repo import NothingToUndo, revise, undo, unsaved_sheets
 from .strings import say
@@ -59,7 +61,12 @@ DEFAULT_AGENT = [
 VIEWER = PLUGIN_ROOT / "viewer" / "dist" / "index.html"
 FALLBACK_PAGE = "<!doctype html><meta charset=utf-8><title>Schemantics</title><pre id=d></pre><script>const D=/*__PLANT_DATA__*/null;document.getElementById('d').textContent=JSON.stringify(D&&D.index,null,2)</script>"
 CHUNK = 256 * 1024
-COOKIE = "schemantics_token"
+AGENT_TIMEOUT = 15 * 60  # seconds
+CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
 
 
 @dataclass
@@ -71,8 +78,14 @@ class Server:
     thread: threading.Thread
     agent_cmd: list[str]
     poll: float
+    agent_timeout: float = AGENT_TIMEOUT
     busy: threading.Lock = field(default_factory=threading.Lock)
     stopping: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def cookie_name(self) -> str:
+        """Per port: browsers share cookies across ports on one host, so two viewers would log each other out."""
+        return f"schemantics_token_{self.port}"
 
     @property
     def url(self) -> str:
@@ -192,7 +205,8 @@ def _handler(srv_ref: list[Server]):
 
         def _cookie_ok(self) -> bool:
             c = SimpleCookie(self.headers.get("Cookie") or "")
-            return COOKIE in c and secrets.compare_digest(c[COOKIE].value, self.srv.token)
+            name = self.srv.cookie_name
+            return name in c and secrets.compare_digest(c[name].value, self.srv.token)
 
         def _deny(self) -> None:
             if self.command == "POST":
@@ -242,7 +256,7 @@ def _handler(srv_ref: list[Server]):
             if url.path == "/":
                 t = (parse_qs(url.query).get("t") or [""])[0]
                 if t and secrets.compare_digest(t, self.srv.token):
-                    cookie = f"{COOKIE}={self.srv.token}; HttpOnly; SameSite=Strict; Path=/"
+                    cookie = f"{self.srv.cookie_name}={self.srv.token}; HttpOnly; SameSite=Strict; Path=/"
                     return self._index({"Set-Cookie": cookie})
                 return self._index() if self._cookie_ok() else self._deny()
             if not self._cookie_ok():
@@ -275,9 +289,14 @@ def _handler(srv_ref: list[Server]):
 
         def _index(self, headers: dict | None = None) -> None:
             page = VIEWER.read_text() if VIEWER.exists() else FALLBACK_PAGE
-            data = json.dumps(plant_data(self.srv.root)).replace("</", "<\\/")
+            data = json.dumps(plant_data(self.srv.root)).replace("<", "\\u003c")  # no markup can leave the data
             html = page.replace("/*__PLANT_DATA__*/null", data, 1)
-            self._send(HTTPStatus.OK, html.encode(), "text/html; charset=utf-8", headers)
+            self._send(
+                HTTPStatus.OK,
+                html.encode(),
+                "text/html; charset=utf-8",
+                {**(headers or {}), "Content-Security-Policy": CSP},
+            )
 
         def _events(self) -> None:
             self._sse_start()
@@ -333,6 +352,8 @@ def _handler(srv_ref: list[Server]):
             self.send_header("Transfer-Encoding", "chunked")
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "private, max-age=0, must-revalidate")
+            self.send_header("Content-Security-Policy", "sandbox")  # a drawing (e.g. SVG) never runs script
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             with path.open("rb") as fh:
                 while chunk := fh.read(CHUNK):
@@ -345,7 +366,8 @@ def _handler(srv_ref: list[Server]):
                 return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
             sheet = found[1]
             try:
-                xml = export_sheet(sheet, _source_bytes(self.srv.root, sheet)).xml
+                result = export_sheet(sheet, _source_bytes(self.srv.root, sheet))
+                xml = result.xml
             except ExportInvalid as e:
                 return self._json({"message": say("export_invalid", reason=str(e))}, HTTPStatus.UNPROCESSABLE_ENTITY)
             name = "".join(c if c.isalnum() or c in "-_" else "-" for c in sheet["sheet"]["drawing_number"])
@@ -353,7 +375,11 @@ def _handler(srv_ref: list[Server]):
                 HTTPStatus.OK,
                 xml,
                 "application/xml",
-                {"Content-Disposition": f'attachment; filename="{name}.dexpi.xml"'},
+                {
+                    "Content-Disposition": f'attachment; filename="{name}.dexpi.xml"',
+                    # review I7: tell the viewer what DEXPI could not carry
+                    "X-Schemantics-Notes": quote("\n".join(result.report)) if result.report else "",
+                },
             )
 
         def _undo(self) -> None:
@@ -361,21 +387,21 @@ def _handler(srv_ref: list[Server]):
                 files = undo(self.srv.root)
             except NothingToUndo:
                 return self._json({"message": say("nothing_to_undo")}, HTTPStatus.CONFLICT)
-            except PlantBusy:
-                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            except Exception as e:
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"message": say("undone", n=len(files))})
 
         def _revise(self, body: dict) -> None:
             root = self.srv.root
             sheets = unsaved_sheets(root)
             if not sheets:
-                return self._json({"message": say("nothing_to_undo")}, HTTPStatus.CONFLICT)
+                return self._json({"message": say("nothing_to_save")}, HTTPStatus.CONFLICT)
             desc = (body.get("description") or "").strip() or "Change"
             names = {rel: s["sheet"]["drawing_number"] for rel, s in Plant.load(root).sheets.items()}
             try:
                 revs = revise(root, sheets, desc)
-            except PlantBusy:
-                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            except Exception as e:  # review I8/I9: always answer with a sentence
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})
 
         def _ask(self, body: dict) -> None:
@@ -397,43 +423,103 @@ def _handler(srv_ref: list[Server]):
                         stdout=subprocess.PIPE,
                         stderr=subprocess.PIPE,
                         text=True,
+                        start_new_session=True,  # its own process group, so stopping it stops its commands too
                     )
                     proc.stdin.write(prompt)
                     proc.stdin.close()
                 except (FileNotFoundError, PermissionError):
                     return self._sse("error", {"message": say("agent_missing")})
-                final = ""
-                for line in proc.stdout:
-                    try:
-                        ev = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if ev.get("type") == "result":
-                        final = str(ev.get("result") or "")
-                    msg = _progress_text(ev)
-                    if msg:
-                        self._sse("progress", {"text": msg})
-                err = proc.stderr.read()
-                if proc.wait() != 0:
-                    tail = err.strip().splitlines()[-1:] or [""]
-                    return self._sse("error", {"message": say("agent_failed", reason=tail[0][:300])})
-                self._sse("done", {"text": final})
+                try:
+                    self._run_agent(proc)
+                finally:
+                    _stop(proc)  # review I4: never leave Claude running once this request is over
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:
                 self.srv.busy.release()
 
+        def _run_agent(self, proc) -> None:
+            lines: queue.Queue = queue.Queue()
+            err_tail: list[str] = []
+
+            def pump_out():
+                for line in proc.stdout:
+                    lines.put(line)
+                lines.put(None)  # end of output
+
+            def pump_err():  # its own thread: a full stderr pipe would otherwise stall Claude (review I4)
+                for line in proc.stderr:
+                    err_tail.append(line)
+                    del err_tail[:-50]
+
+            threading.Thread(target=pump_out, daemon=True).start()
+            threading.Thread(target=pump_err, daemon=True).start()
+            deadline, beat, final = time.monotonic() + self.srv.agent_timeout, time.monotonic(), ""
+            while True:
+                if time.monotonic() > deadline:
+                    return self._sse("error", {"message": say("agent_timeout")})
+                try:
+                    line = lines.get(timeout=0.5)
+                except queue.Empty:
+                    if time.monotonic() - beat > 5:  # notices a closed tab even while Claude is quiet
+                        self.wfile.write(b": working\n\n")
+                        self.wfile.flush()
+                        beat = time.monotonic()
+                    continue
+                if line is None:
+                    break
+                try:
+                    ev = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if ev.get("type") == "result":
+                    final = str(ev.get("result") or "")
+                msg = _progress_text(ev)
+                if msg:
+                    self._sse("progress", {"text": msg})
+                    beat = time.monotonic()
+            if proc.wait() != 0:
+                tail = "".join(err_tail[-20:]).strip().splitlines()[-1:] or [""]
+                return self._sse("error", {"message": say("agent_failed", reason=tail[0][:300])})
+            self._sse("done", {"text": final})
+
     return Handler
 
 
-def serve(root: Path, port: int = 0, agent_cmd: list[str] | None = None, poll: float = 1.0) -> Server:
+def _stop(proc) -> None:
+    if proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=5)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+
+
+def serve(
+    root: Path,
+    port: int = 0,
+    agent_cmd: list[str] | None = None,
+    poll: float = 1.0,
+    agent_timeout: float = AGENT_TIMEOUT,
+) -> Server:
     root = Path(root).resolve()
     ref: list[Server] = []
     httpd = ThreadingHTTPServer(("127.0.0.1", port), _handler(ref))
     httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     srv = Server(
-        root, httpd.server_address[1], secrets.token_urlsafe(24), httpd, thread, list(agent_cmd or DEFAULT_AGENT), poll
+        root,
+        httpd.server_address[1],
+        secrets.token_urlsafe(24),
+        httpd,
+        thread,
+        list(agent_cmd or DEFAULT_AGENT),
+        poll,
+        agent_timeout,
     )
     ref.append(srv)
     thread.start()

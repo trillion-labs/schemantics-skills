@@ -144,3 +144,11 @@ def test_scan_sheet_with_inline_instrument_exports_valid_dexpi():
     out = export_sheet(sheet, None).xml
     result = validate_bytes(out)
     assert result.ok, [*result.xsd_errors, *result.model_errors][:3]
+
+
+def test_svg_escapes_ids(sheet):
+    s = copy.deepcopy(sheet)
+    s["items"][0]["uid"] = 'x"><img src=x onerror=alert(1)>'
+    s["items"][0]["provenance"] = {"source": "moc-edit"}
+    svg = render_svg(None, s)
+    assert "<img" not in svg

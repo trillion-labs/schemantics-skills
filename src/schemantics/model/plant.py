@@ -29,9 +29,10 @@ class UnknownRef(LookupError):
 
 
 class AmbiguousRef(LookupError):
-    def __init__(self, ref: str, uids: list[str]):
-        super().__init__(f"{ref} matches {len(uids)} items: use its id")
-        self.ref, self.uids = ref, uids
+    def __init__(self, ref: str, uids: list[str], drawings: list[str] | None = None):
+        self.ref, self.uids, self.drawings = ref, uids, sorted(set(drawings or []))
+        where = f" (on {', '.join(self.drawings)})" if self.drawings else ""
+        super().__init__(f"{ref} matches {len(uids)} items{where}")
 
 
 def normalize_tag(s: str) -> str:
@@ -88,21 +89,32 @@ class Plant:
         return {obj["uid"]: (path, t, obj) for path, t, obj in self.objects() if "uid" in obj}
 
     def resolve(self, ref: str) -> str:
+        """A uid, a tag or line number written loosely, or `<drawing>:<tag>` when a tag is on several drawings."""
         ref = ref.strip()
         index = self.by_uid()
         if ULID_RE.match(ref) and ref in index:
             return ref
+        drawing_of = {rel: s["sheet"]["drawing_number"] for rel, s in self.sheets.items()}
+        only = None
+        if ":" in ref:
+            left, right = (x.strip() for x in ref.split(":", 1))
+            match = [rel for rel, d in drawing_of.items() if tag_key(d) == tag_key(left)]
+            if match:
+                only, ref = set(match), right
         want = tag_key(ref)
         hits = [
             uid
-            for uid, (_, t, obj) in index.items()
-            if (t == "item" and obj.get("tag") and tag_key(obj["tag"]) == want)
-            or (t == "line" and obj.get("line_number") and tag_key(obj["line_number"]) == want)
+            for uid, (rel, t, obj) in index.items()
+            if (only is None or rel in only)
+            and (
+                (t == "item" and obj.get("tag") and tag_key(obj["tag"]) == want)
+                or (t == "line" and obj.get("line_number") and tag_key(obj["line_number"]) == want)
+            )
         ]
         if not hits:
             raise UnknownRef(ref)
         if len(hits) > 1:
-            raise AmbiguousRef(ref, hits)
+            raise AmbiguousRef(ref, hits, [drawing_of.get(index[h][0], "") for h in hits])
         return hits[0]
 
     def dump_sheet(self, rel: str) -> str:

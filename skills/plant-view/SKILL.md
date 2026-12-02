@@ -16,7 +16,7 @@ It opens the browser at a private local address (only this computer can reach it
 What the user can do there:
 
 - **Drawing:** pan by dragging, zoom with the mouse wheel, click an item to select it (shift-click for several). Changes since the last revision are circled in red with a Δ showing the next revision number.
-- **Chat box:** type a change ("insert a ball valve V-120 after HV4750.01"). It runs Claude Code on this computer with the plant-moc skill; the drawing updates by itself. **Undo** reverts every unsaved change.
+- **Chat box:** type a change ("insert a ball valve V-120 after HV4750.01"). It runs Claude Code on this computer with the plant-moc skill; the drawing updates by itself. **Discard unsaved changes** reverts every change since the last revision, after asking.
 - **Save as revision:** describe the revision and save; the drawing moves to the next revision number.
 - **Export DEXPI:** downloads the drawing as a checked DEXPI 2.0.1 file.
 

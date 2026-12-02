@@ -33,7 +33,7 @@ def cmd_revise(args) -> int:
     root = Path(args.root)
     sheets = args.sheet or unsaved_sheets(root)
     if not sheets:
-        print(say("nothing_to_undo"))
+        print(say("nothing_to_save"))
         return 1
     names = {rel: sheet["sheet"]["drawing_number"] for rel, sheet in Plant.load(root).sheets.items()}
     for rel, rev in revise(root, sheets, args.description).items():

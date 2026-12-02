@@ -44,7 +44,8 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("changes")).toContainText("V-120");
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1 (unsaved)");
 
-  await page.getByRole("button", { name: "Undo" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Discard unsaved changes" }).click();
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 

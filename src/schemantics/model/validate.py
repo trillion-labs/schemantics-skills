@@ -11,7 +11,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from .plant import Plant
+from .plant import Plant, tag_key
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,7 @@ def validate(plant: Plant) -> list[Issue]:
     issues += _rule6(plant)
     issues += _rule7(plant)
     issues += _rule8(plant)
+    issues += _rule9(plant)
     return issues
 
 
@@ -222,4 +223,21 @@ def _rule8(plant: Plant) -> list[Issue]:
         dates = [r["date"] for r in revs]
         if dates != sorted(dates) or len({r["rev"] for r in revs}) != len(revs):
             out.append(Issue("R8", path, sheet["sheet"]["uid"], "revisions must be in date order with unique numbers"))
+    return out
+
+
+def _rule9(plant: Plant) -> list[Issue]:
+    """R9 (review I6): on one drawing, an equipment or instrument tag names one item among its siblings.
+    Piping component numbers are left out: they legitimately repeat (the DEXPI reference has C1 twice)."""
+    out = []
+    for path, sheet in plant.sheets.items():
+        seen: dict[tuple, str] = {}
+        for item in sheet.get("items") or []:
+            if not item.get("tag") or item["kind"] not in ("equipment", "instrument"):
+                continue
+            key = (item.get("part_of"), tag_key(item["tag"]))
+            if key in seen:
+                out.append(Issue("R9", path, item["uid"], f"tag {item['tag']} is used twice on this drawing"))
+            else:
+                seen[key] = item["uid"]
     return out

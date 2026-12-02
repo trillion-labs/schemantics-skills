@@ -1,5 +1,5 @@
 import "./tokens.css";
-import { ask, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
+import { ask, exportDexpi, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
 import { changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRight } from "./panel";
@@ -147,7 +147,15 @@ $("left").addEventListener("click", (e) => {
 });
 
 $("right").addEventListener("click", async (e) => {
-  if ((e.target as Element).id !== "saveRev") return;
+  const target = e.target as HTMLElement;
+  if (target.id === "export") {
+    e.preventDefault();
+    const r = await exportDexpi(target.getAttribute("href") || "");
+    if (!r.ok) toast(r.message || "");
+    else if (r.notes) toast(S.exportNotes(r.notes.split("\n").length));
+    return;
+  }
+  if (target.id !== "saveRev") return;
   const input = $<HTMLInputElement>("revDesc");
   const description = input?.value.trim() || "";
   if (!description) {
@@ -192,6 +200,7 @@ function renderStatus() {
 
 $("status").addEventListener("click", async (e) => {
   if ((e.target as Element).id !== "undo") return;
+  if (!confirm(S.discardConfirm)) return;
   const r = await undo();
   if (!r.ok) toast(r.data.message || `HTTP ${r.status}`);
   lastChange = "";

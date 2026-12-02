@@ -126,7 +126,11 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
         else:
             gen = ' data-generated="true"' if parts and parts[0] == "<!--generated-->" else ""
             gen += ' data-new="true"' if uid in new else ""
-            body.append(f'<g data-uid="{uid}"{gen}>' + "".join(p for p in parts if not p.startswith("<!--")) + "</g>")
+            body.append(
+                f'<g data-uid="{escape(uid, quote=True)}"{gen}>'
+                + "".join(p for p in parts if not p.startswith("<!--"))
+                + "</g>"
+            )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_fmt(W)} {_fmt(H)}" '
         f'data-sheet="{escape(sheet["sheet"]["uid"])}">{"".join(body)}</svg>'

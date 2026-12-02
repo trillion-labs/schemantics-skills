@@ -92,8 +92,7 @@ def to_plantfile(
     used: set[str] = set()
 
     def tag_for(el, parent_did: str | None) -> str | None:
-        cls, did = el.get("type"), el.get("id")
-        cat = _category(cls, "")
+        cat = _category(el.get("type"), "")
         if cat == "equipment":
             return _string(el, "TagName")
         if cat == "nozzle":
