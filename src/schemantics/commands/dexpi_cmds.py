@@ -94,6 +94,7 @@ def cmd_export(args) -> int:
     except ExportInvalid as e:
         print(say("export_invalid", reason=str(e)))
         return 1
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_bytes(result.xml)
     print(say("exported", sheet=sheet["sheet"]["drawing_number"], file=args.output))
     for line in result.report:

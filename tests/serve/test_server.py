@@ -108,9 +108,12 @@ def test_plant_json(server):
 
 def test_ask_runs_agent_with_allow_list(plant, tmp_path):
     log = tmp_path / "argv.json"
-    cmd = fake_agent(tmp_path, f"import json,sys; json.dump([*sys.argv, sys.stdin.read()], open({str(log)!r}, 'w')); "
-                               "print(json.dumps({'type': 'assistant', 'message': {'content': "
-                               "[{'type': 'text', 'text': 'Looking at the drawing'}]}}))")
+    cmd = fake_agent(
+        tmp_path,
+        f"import json,sys; json.dump([*sys.argv, sys.stdin.read()], open({str(log)!r}, 'w')); "
+        "print(json.dumps({'type': 'assistant', 'message': {'content': "
+        "[{'type': 'text', 'text': 'Looking at the drawing'}]}}))",
+    )
     srv = serve(plant, agent_cmd=cmd)
     try:
         events = sse(req(srv, "POST", "/api/ask", body={"text": "add a valve", "selection": []}))
@@ -168,8 +171,11 @@ def test_ask_agent_missing_error_event(plant):
 
 def test_events_fire_on_change(server, plant):
     c = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)
-    c.request("GET", "/api/events", headers={"Host": f"127.0.0.1:{server.port}",
-                                             "Cookie": f"schemantics_token={server.token}"})
+    c.request(
+        "GET",
+        "/api/events",
+        headers={"Host": f"127.0.0.1:{server.port}", "Cookie": f"schemantics_token={server.token}"},
+    )
     r = c.getresponse()
     assert r.getheader("Content-Type").startswith("text/event-stream")
     time.sleep(0.3)
@@ -251,8 +257,15 @@ def test_progress_hides_non_schemantics_commands():
 
     assert _progress_text(tool("schemantics diff --json")) == "schemantics diff --json"
     assert _progress_text(tool("grep -n uid units/a/x.plant.yaml")) is None
-    assert _progress_text({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
-                                                                          "input": {"file_path": "/x"}}]}}) is None
+    assert (
+        _progress_text(
+            {
+                "type": "assistant",
+                "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/x"}}]},
+            }
+        )
+        is None
+    )
 
 
 def test_default_agent_loads_plugin_and_blocks_file_edits():

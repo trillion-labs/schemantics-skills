@@ -11,7 +11,7 @@ You work inside a plant folder (it has a `plant.yaml`). Pass `--root <plant fold
 
 ## Edit
 
-Change the plant **only** with `schemantics change …`. Never edit plant files directly: these commands check the whole plant before saving and refuse anything that would break it. Tags can be written loosely (`xv 117` finds `XV-117`).
+Change the plant **only** with `schemantics change …`. Run each `schemantics` command on its own (no `&&`, `;` or pipes): other commands are not allowed here, and `schemantics` creates any output folder it needs. Never edit plant files directly: these commands check the whole plant before saving and refuse anything that would break it. Tags can be written loosely (`xv 117` finds `XV-117`).
 
 | To… | Run |
 |---|---|

@@ -9,3 +9,15 @@ jobs:
       - run: uv sync
       - run: uv run pre-commit run --all-files
       - run: uv sync --group test && uv run pytest -q
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix viewer ci
+      - run: npm --prefix viewer test
+      - run: npm --prefix viewer run build && git diff --exit-code viewer/dist/
+      - run: npx --prefix viewer playwright install --with-deps chromium
+      - run: npm --prefix viewer run e2e

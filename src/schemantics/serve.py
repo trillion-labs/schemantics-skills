@@ -127,7 +127,9 @@ def plant_data(root: Path) -> dict:
         "diff": diff,
         "drawings": drawings,
         "names": names,
-        "unsaved": [plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets],
+        "unsaved": [
+            plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets
+        ],
     }
 
 
@@ -156,7 +158,9 @@ def _progress_text(event: dict) -> str | None:
             return part["text"].strip().splitlines()[0][:200]
         if part.get("type") == "tool_use":
             cmd = (part.get("input") or {}).get("command") or ""
-            if cmd.strip().startswith("schemantics "):  # other steps are internal (and mostly refused by the allow list)
+            if cmd.strip().startswith(
+                "schemantics "
+            ):  # other steps are internal (and mostly refused by the allow list)
                 return cmd.strip()[:200]
     return None
 
@@ -313,8 +317,15 @@ def _handler(srv_ref: list[Server]):
                 self.send_header("ETag", etag)
                 self.send_header("Content-Length", "0")
                 return self.end_headers()
-            ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf",
-                     ".svg": "image/svg+xml", ".tif": "image/tiff", ".tiff": "image/tiff"}
+            ctype = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".pdf": "application/pdf",
+                ".svg": "image/svg+xml",
+                ".tif": "image/tiff",
+                ".tiff": "image/tiff",
+            }
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype.get(path.suffix.lower(), "application/octet-stream"))
             self.send_header("Transfer-Encoding", "chunked")
@@ -336,8 +347,12 @@ def _handler(srv_ref: list[Server]):
             except ExportInvalid as e:
                 return self._json({"message": say("export_invalid", reason=str(e))}, HTTPStatus.UNPROCESSABLE_ENTITY)
             name = "".join(c if c.isalnum() or c in "-_" else "-" for c in sheet["sheet"]["drawing_number"])
-            self._send(HTTPStatus.OK, xml, "application/xml",
-                       {"Content-Disposition": f'attachment; filename="{name}.dexpi.xml"'})
+            self._send(
+                HTTPStatus.OK,
+                xml,
+                "application/xml",
+                {"Content-Disposition": f'attachment; filename="{name}.dexpi.xml"'},
+            )
 
         def _undo(self) -> None:
             try:
@@ -373,8 +388,13 @@ def _handler(srv_ref: list[Server]):
                 env = {**os.environ, "PATH": f"{PLUGIN_ROOT / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"}
                 try:
                     proc = subprocess.Popen(  # prompt on stdin: --allowedTools takes a list and would eat it
-                        self.srv.agent_cmd, cwd=self.srv.root, env=env, stdin=subprocess.PIPE,
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        self.srv.agent_cmd,
+                        cwd=self.srv.root,
+                        env=env,
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
                     )
                     proc.stdin.write(prompt)
                     proc.stdin.close()
@@ -410,8 +430,9 @@ def serve(root: Path, port: int = 0, agent_cmd: list[str] | None = None, poll: f
     httpd = ThreadingHTTPServer(("127.0.0.1", port), _handler(ref))
     httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    srv = Server(root, httpd.server_address[1], secrets.token_urlsafe(24), httpd, thread,
-                 list(agent_cmd or DEFAULT_AGENT), poll)
+    srv = Server(
+        root, httpd.server_address[1], secrets.token_urlsafe(24), httpd, thread, list(agent_cmd or DEFAULT_AGENT), poll
+    )
     ref.append(srv)
     thread.start()
     return srv

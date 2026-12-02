@@ -49,3 +49,12 @@ def test_unchanged_import_exports_byte_identical(tmp_path, capsys):
     assert main(["export", "123/A93", "-o", str(target), "--root", str(root)]) == 0
     assert target.read_bytes() == REF.read_bytes()
     assert "note:" not in capsys.readouterr().out
+
+
+def test_export_creates_output_folder(tmp_path, capsys):
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    main(["import-dexpi", str(REF), "--unit", "area-47", "--root", str(root)])
+    target = tmp_path / "out" / "deeper" / "x.xml"
+    assert main(["export", "123/A93", "-o", str(target), "--root", str(root)]) == 0
+    assert target.exists()
