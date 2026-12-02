@@ -336,6 +336,12 @@ def _handler(srv_ref: list[Server]):
                 return self._drawing(url.path.rsplit("/", 1)[1])
             if url.path.startswith("/api/export/"):
                 return self._export(url.path.rsplit("/", 1)[1])
+            if url.path == "/api/check":
+                from .commands.check_cmds import run_check
+
+                problems = run_check(self.srv.root)
+                counts = {k: sum(p["severity"] == k for p in problems) for k in ("error", "warning", "info")}
+                return self._json({"counts": counts, "problems": problems})
             if url.path.startswith("/api/revision/"):
                 parts = url.path.split("/")[3:]
                 data = revision_data(self.srv.root, *parts) if len(parts) == 2 else None

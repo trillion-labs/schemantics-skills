@@ -30,6 +30,7 @@ If a command says an item is unknown or ambiguous, ask the user which one they m
 
 - What changed since the last revision: `schemantics diff`.
 - Undo every unsaved change: `schemantics undo`.
+- Check the plant like a compiler before saving: `schemantics check` (errors, warnings and notes; "new" marks what this change introduced). Tell the user about any new errors or warnings in plain words; they decide whether to save anyway.
 - Save as the next revision (Rev 0 → 1 → 2): `schemantics revise "<what this revision is for>"`. Do this only when the user asks to save or issue the change.
 - Check the plant: `schemantics validate`. Export a drawing: `schemantics export <drawing no.> -o exports/<drawing no.>.xml` (DEXPI 2.0.1; always into `exports/`, never over plant files).
 

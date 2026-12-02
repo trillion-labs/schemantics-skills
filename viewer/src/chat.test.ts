@@ -22,7 +22,11 @@ describe("chat state", () => {
 
 describe("strings", () => {
   it("contain no banned words", () => {
-    const all = Object.values(S).map((v) => (typeof v === "function" ? (v as (...a: never[]) => string)(...(["1"] as never[])) : v));
+    const texts = (v: unknown): string[] =>
+      typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)("1", "1"))]
+        : v && typeof v === "object" ? Object.values(v).flatMap(texts) : [String(v)];
+    const all = Object.values(S).flatMap(texts);
+    expect(all.length).toBeGreaterThan(50);
     for (const s of all) expect(s, s).not.toMatch(BANNED);
   });
 });

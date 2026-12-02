@@ -491,3 +491,12 @@ def test_scans_are_saved_to_the_inbox_for_claude(server, plant):
     assert (plant / "inbox" / "P&ID sheet 3.pdf").read_bytes() == b"%PDF-1.4 scan"
     second = json.loads(upload(server, "/api/inbox", b"other", {"X-Filename": "P&ID sheet 3.pdf"}).read())
     assert second["path"] != body["path"]  # never overwrites
+
+
+def test_check_endpoint_marks_new_problems(server, plant):
+    from schemantics.change import ops
+
+    ops.add_item(plant, cls="Tank", kind="equipment", tag=None, near="T4750")
+    data = json.loads(req(server, "GET", "/api/check").read())
+    assert data["counts"]["error"] == 0
+    assert any(p["rule"] == "missing_tag" and p["new"] for p in data["problems"])

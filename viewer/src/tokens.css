@@ -186,3 +186,14 @@ button.link{border:0;background:none;padding:0;color:var(--blue);text-decoration
 .valves li.shut .mono{color:#b43c32}
 .valves button{padding:2px 10px;font-size:12px;min-width:64px}
 .valves li.shut button{background:#b43c32;color:#fff;border-color:#b43c32}
+.checksum.bad{border-color:var(--rev)}
+.checksum.good{border-color:color-mix(in srgb,#2f855a 50%,transparent)}
+.probs{list-style:none;margin:0;padding:0}
+.prob{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid var(--rule);font-size:13px}
+.prob .sev{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.prob.error .sev{background:color-mix(in srgb,var(--rev) 14%,transparent);color:var(--rev)}
+.prob.warning .sev{background:#fbf0d9;color:#8a5a00}
+.prob.info .sev{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--muted)}
+.newbadge{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:var(--blue);padding:0 5px;border-radius:3px}
+#checkBtn[data-errors]:not([data-errors="0"])::after{content:attr(data-errors);margin-left:6px;background:var(--rev);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
+details summary{cursor:pointer;color:var(--muted);font-size:12px;margin:14px 0 6px}

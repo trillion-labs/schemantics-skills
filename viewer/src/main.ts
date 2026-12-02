@@ -11,6 +11,7 @@ import { buildLists, type Lists } from "./lists";
 import { importDexpi, importKind, saveToInbox } from "./importer";
 import { compareRuns, runPlay, type PlayResult, type Scenario } from "./play";
 import { renderPlayPanel, type CompareState } from "./playPanel";
+import { renderCheckPanel, type Problem } from "./checkPanel";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -71,6 +72,9 @@ $("hint3d").textContent = S.hint3d;
 const DEFAULT_TAB = "topology"; // the view a plant opens in
 let tab: "drawing" | "topology" | "plant" | "lists" = DEFAULT_TAB;
 let listKey: keyof Lists = "lines";
+let checking = false;
+let checkNewOnly = false;
+let checkData: { counts: Record<string, number>; problems: Problem[] } | null = null;
 let playing = false;
 let scenario: Scenario = { valves: {}, trips: [] };
 let playRun: PlayResult | null = null;
@@ -119,6 +123,7 @@ function show3d() {
 }
 $("fit").textContent = S.fit;
 $("playBtn").textContent = S.play;
+$("checkBtn").textContent = S.check;
 $("legend").innerHTML = `<span class="key cloudkey"></span>${esc(S.legendChanged)}<span class="key removedkey"></span>${esc(S.legendRemoved)}`;
 $("fit").onclick = () => pz.fit();
 const askBox = $<HTMLTextAreaElement>("ask");
@@ -255,7 +260,9 @@ function render(keepView = false) {
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
   $("revSeg").innerHTML = [`<button data-rev-seg="" aria-pressed="${viewing === null}">${esc(S.now)}</button>`,
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
-  if (playing) {
+  if (checking && checkData) {
+    renderCheckPanel($("right"), checkData.problems, checkData.counts, checkNewOnly);
+  } else if (playing) {
     const against = previousRevision(); // worked out each time: the view may have changed since Play started
     if (against !== compare.against) compare = { against, rows: null };
     playRun = runPlay(revView ? revView.sheet : sheet, scenario);
@@ -500,11 +507,58 @@ askBox.addEventListener("input", () => {
   askBox.style.height = askBox.scrollHeight + "px";
 });
 
+// ---------- check ----------
+$("checkBtn").addEventListener("click", () => setChecking(!checking));
+
+async function runCheck() {
+  const r = await fetch("/api/check").catch(() => null);
+  checkData = r && r.ok ? await r.json() : null;
+  if (!checkData) toast(`${S.checkTitle}: HTTP ${r ? r.status : 0}`);
+  const errors = checkData?.counts.error || 0;
+  $("checkBtn").dataset.errors = String(errors);
+}
+
+async function setChecking(on: boolean) {
+  checking = on;
+  if (on && playing) setPlaying(false);
+  $("checkBtn").setAttribute("aria-pressed", String(on));
+  if (on) {
+    if (!panels.right) {
+      panels.right = true;
+      layoutPanels();
+    }
+    await runCheck();
+  }
+  render(true);
+}
+
+$("right").addEventListener("click", (e) => {
+  if (!checking) return;
+  const t = e.target as HTMLElement;
+  if (t.id === "checkClose") return void setChecking(false);
+  if (t.id === "checkNewOnly") {
+    checkNewOnly = (t as HTMLInputElement).checked;
+    return render(true);
+  }
+  const loc = t.closest<HTMLElement>("[data-locate-sheet]");
+  if (loc) {
+    const target = Object.entries(data?.sheets || {}).find(([, s]: any) => s.sheet.drawing_number === loc.dataset.locateSheet)?.[0];
+    if (target && target !== current) {
+      current = target;
+      render();
+    }
+  }
+}, true);
+
 // ---------- play mode ----------
 $("playBtn").addEventListener("click", () => setPlaying(!playing));
 
 function setPlaying(on: boolean) {
   playing = on;
+  if (on && checking) {
+    checking = false;
+    $("checkBtn").setAttribute("aria-pressed", "false");
+  }
   playRun = null;
   compare = { against: previousRevision(), rows: null };
   $("playBtn").textContent = playing ? S.stop : S.play;
@@ -675,6 +729,7 @@ async function refresh() {
     dispatch({ type: "error", message: String(e) });
     return;
   }
+  if (checking) await runCheck();
   if (viewing !== null) return showRevision(viewing);
   render(true);
 }

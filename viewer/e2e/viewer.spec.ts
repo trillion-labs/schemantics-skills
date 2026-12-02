@@ -84,6 +84,15 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("changes")).toContainText("V-120");
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1 (unsaved)");
 
+  // Check: lint the drawing; the inserted valve's note is new
+  await page.getByTestId("check").click();
+  await expect(page.getByTestId("check-summary")).toContainText("0 errors");
+  await page.locator("details summary").click();
+  const note = page.getByTestId("problem").filter({ hasText: "V-120" });
+  await expect(note.locator(".newbadge")).toBeVisible();
+  await page.getByRole("button", { name: "Close check" }).click();
+  await expect(page.getByTestId("check-summary")).toHaveCount(0);
+
   // the same change in 3D
   await page.getByRole("button", { name: "Plant 3D" }).click();
   const v3 = page.getByTestId("view3d");
