@@ -199,6 +199,7 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
         "svg": render_svg(xml, sheet),
         "diff": diff,
         "removed": removed,
+        "sheet": sheet,  # the 3D views draw the revision's own plant data
     }
 
 
