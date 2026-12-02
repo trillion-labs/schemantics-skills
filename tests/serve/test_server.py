@@ -419,6 +419,7 @@ def test_revision_shows_what_it_changed(server, plant):
     assert one["rev"] == "1" and one["previous"] == "0" and one["description"] == "Add V-120"
     assert [a["uid"] for a in one["diff"]["added"]["items"]] == [v120]
     assert f'data-uid="{v120}"' in one["svg"]
+    assert any(i["uid"] == v120 for i in one["sheet"]["items"])  # 3D views draw the revision's own plant data
 
     zero = json.loads(req(server, "GET", f"/api/revision/{uid}/0").read())
     assert zero["previous"] is None and not any(zero["diff"]["added"].values())

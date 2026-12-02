@@ -12,8 +12,10 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
+    "@types/three": "0.160.0",
     "geist": "^1.9.2",
     "jsdom": "^31.0.1",
+    "three": "0.160.0",
     "typescript": "^7.0.2",
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",

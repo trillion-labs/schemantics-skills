@@ -17,7 +17,7 @@
   <aside class="left" id="left"></aside>
   <main class="center">
     <div class="bar">
-      <div class="seg" role="group" aria-label="View"><button aria-pressed="true" id="tabDrawing"></button></div>
+      <div class="seg" role="group" aria-label="View" id="tabs"><button aria-pressed="true" data-tab="drawing" id="tabDrawing"></button><button aria-pressed="false" data-tab="topology" id="tabTopology"></button><button aria-pressed="false" data-tab="plant" id="tabPlant"></button></div>
       <div class="seg" role="group" aria-label="Revision" id="revSeg"></div>
       <span class="sp"></span>
       <span class="legend" id="legend"></span>
@@ -25,6 +25,8 @@
     </div>
     <div class="stage">
       <div id="wrap"><div id="inner"></div></div>
+      <div id="view3d" data-testid="view3d" hidden></div>
+      <div class="illus" id="illus" hidden></div>
       <div class="state" id="state"></div>
     </div>
     <div class="dock">

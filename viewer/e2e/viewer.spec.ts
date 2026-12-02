@@ -44,6 +44,19 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.getByTestId("changes")).toContainText("V-120");
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1 (unsaved)");
 
+  // the same change in 3D
+  await page.getByRole("button", { name: "Plant 3D" }).click();
+  const v3 = page.getByTestId("view3d");
+  await expect(page.getByTestId("three-canvas")).toBeVisible();
+  await expect(page.getByText("Illustrative shapes at drawing positions")).toBeVisible();
+  await expect(v3).toHaveAttribute("data-changed", "1");
+  expect(Number(await v3.getAttribute("data-objects"))).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Topology" }).click();
+  await expect(v3).toHaveAttribute("data-changed", "1");
+  await expect(page.getByText("Illustrative shapes at drawing positions")).toBeHidden();
+  await page.getByRole("button", { name: "Drawing", exact: true }).click();
+  await expect(page.getByTestId("sheet-svg")).toBeVisible();
+
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Discard unsaved changes" }).click();
   await expect(page.getByTestId("revision-cloud")).toHaveCount(0);

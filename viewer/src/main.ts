@@ -4,6 +4,7 @@ import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat"
 import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
+import { createView3D } from "./view3d";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -23,6 +24,40 @@ const pz = new PanZoom(wrap, inner, () => sheetSize);
 // ---------- static text ----------
 $("openIn").textContent = S.openInSchemantics;
 $("tabDrawing").textContent = S.drawing;
+$("tabTopology").textContent = S.topology;
+$("tabPlant").textContent = S.plant3d;
+$("illus").textContent = S.illustrative;
+let tab: "drawing" | "topology" | "plant" = "drawing";
+const view3d = createView3D($("view3d"), (uid, add) => {
+  selection = uid ? (add ? [...new Set([...selection, uid])] : [uid]) : [];
+  renderChips();
+  show3d();
+});
+$("tabs").addEventListener("click", (e) => {
+  const b = (e.target as Element).closest<HTMLElement>("[data-tab]");
+  if (!b) return;
+  tab = b.dataset.tab as typeof tab;
+  for (const x of $("tabs").querySelectorAll<HTMLElement>("[data-tab]")) x.setAttribute("aria-pressed", String(x === b));
+  render(true);
+});
+
+function show3d() {
+  const is3d = tab !== "drawing";
+  $("wrap").hidden = is3d;
+  $("view3d").hidden = !is3d;
+  $("illus").hidden = tab !== "plant";
+  $("fit").hidden = is3d;
+  if (tab === "drawing" || !data || !data.sheets[current]) return view3d.hide();
+  const sheet = revView ? revView.sheet : data.sheets[current];
+  view3d.show(tab, sheet, {
+    svg: revView ? revView.svg : data.svg[current] || "",
+    image: revView ? undefined : data.drawings[current],
+    aspect: sheetSize.h / sheetSize.w,
+    changed: changedUids(revView ? revView.diff : data.diff),
+    removed: revView?.removed || [],
+    selection,
+  });
+}
 $("fit").textContent = S.fit;
 $("legend").innerHTML = `<span class="key cloudkey"></span>${esc(S.legendChanged)}<span class="key removedkey"></span>${esc(S.legendRemoved)}`;
 $("fit").onclick = () => pz.fit();
@@ -160,6 +195,7 @@ function render(keepView = false) {
     renderRight($("right"), data, current, changes);
   }
   drawSheet(keepView);
+  show3d();
   renderChips();
   renderStatus();
 }
