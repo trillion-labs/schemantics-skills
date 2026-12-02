@@ -40,12 +40,12 @@ Then in Claude Code, from the folder that contains the clone:
 
 ## Quick start
 
-Ask Claude in plain words, or run the commands yourself:
+Ask Claude in plain words, or run the commands yourself. This uses the example drawing in [`examples/`](examples/), the official DEXPI reference P&ID:
 
 ```bash
-schemantics init "My plant" --root my-plant
-schemantics import-dexpi drawing.xml --unit area-1 --root my-plant
-schemantics view --root my-plant
+schemantics init "Demo plant" --root demo-plant
+schemantics import-dexpi examples/dexpi-reference-pid.xml --unit area-47 --root demo-plant
+schemantics view --root demo-plant
 ```
 
 Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the cloud on the drawing, and click **Save as revision**.
