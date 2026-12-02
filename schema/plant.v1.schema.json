@@ -176,6 +176,14 @@
         "extractor": {
           "type": "string",
           "description": "e.g. claude_vision@pid-to-kg:<commit>"
+        },
+        "review": {
+          "enum": [
+            "proposed",
+            "confirmed",
+            "rejected"
+          ],
+          "description": "Review result from Schemantics (plantfile status), brought back by import-plantfile."
         }
       }
     },

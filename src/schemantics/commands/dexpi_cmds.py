@@ -77,7 +77,44 @@ def find_sheet(plant: Plant, ref: str) -> str:
 def _cfg_export(p):
     p.add_argument("sheet", help="drawing number or sheet file")
     p.add_argument("-o", "--output", required=True)
+    p.add_argument(
+        "--format",
+        choices=["dexpi", "plantfile"],
+        default="dexpi",
+        help="dexpi: DEXPI 2.0.1 XML; plantfile: Schemantics plant.yaml (plantfile/0.1)",
+    )
     p.add_argument("--root", default=".")
+
+
+def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
+    revs = sheet["sheet"].get("revisions") or [{"rev": "0", "date": ""}]
+    last = revs[-1]
+    number = int(last["rev"]) if str(last["rev"]).isdigit() else len(revs) - 1
+    info = plant.index.get("plant") or {}
+    return (
+        {"id": info.get("uid", ""), "name": info.get("name", "")},
+        {
+            "number": number,
+            "label": last.get("description") or "",
+            "parent": number - 1 if number > 0 else None,
+            "mode": "replace",
+            "created_at": f"{last['date']}T00:00:00+00:00" if last.get("date") else None,
+        },
+    )
+
+
+def _statuses(sheet: dict) -> dict[str, str]:
+    """Items Claude read from a scan are proposals until an engineer confirms them in Schemantics."""
+    from ..dexpi.graphics.fresh import _ident
+    from ..dexpi.ids import mint_dexpi_id
+
+    out = {}
+    for i in sheet.get("items") or []:
+        prov = i.get("provenance") or {}
+        status = prov.get("review") or ("proposed" if prov.get("source") == "claude-vision" else None)
+        if status:
+            out[_ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], i["uid"]))] = status
+    return out
 
 
 @register("export", _cfg_export)
@@ -95,8 +132,23 @@ def cmd_export(args) -> int:
         print(say("export_invalid", reason=str(e)))
         return 1
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.output).write_bytes(result.xml)
-    print(say("exported", sheet=sheet["sheet"]["drawing_number"], file=args.output))
+    drawing = sheet["sheet"]["drawing_number"]
+    if args.format == "plantfile":
+        from ..plantfile import dump_plantfile, to_plantfile
+
+        plant_info, revision = _plantfile_header(plant, sheet)
+        pf = to_plantfile(
+            result.xml,
+            doc_name=f"{slug(drawing).upper()}.dexpi.xml",
+            plant=plant_info,
+            revision=revision,
+            statuses=_statuses(sheet),
+        )
+        Path(args.output).write_text(dump_plantfile(pf))
+        print(say("exported_plantfile", sheet=drawing, file=args.output))
+    else:
+        Path(args.output).write_bytes(result.xml)
+        print(say("exported", sheet=drawing, file=args.output))
     for line in result.report:
         print("  note:", line)
     return 0

@@ -135,8 +135,11 @@ def test_scan_sheet_with_inline_instrument_exports_valid_dexpi():
     from schemantics.importers.pidkg import from_pidkg
 
     fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
-    sheet = from_pidkg(json.loads((fix / "kg/graph.json").read_text()),
-                       json.loads((fix / "extract/page_01.json").read_text()), drawing_rel="drawings/mini.pdf")
+    sheet = from_pidkg(
+        json.loads((fix / "kg/graph.json").read_text()),
+        json.loads((fix / "extract/page_01.json").read_text()),
+        drawing_rel="drawings/mini.pdf",
+    )
     assert any(i["class"] == "InlineMeasuringElement" for i in sheet["items"])
     out = export_sheet(sheet, None).xml
     result = validate_bytes(out)
