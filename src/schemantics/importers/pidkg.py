@@ -11,9 +11,18 @@ from ..dexpi.classes import class_kind_ok
 from ..model.plant import tag_key
 from ..model.ulid import new_uid
 
-LOCATION = {"field": "field", "dcs": "dcs", "plc": "plc", "sis": "sis", "scada": "dcs", "local_panel": "local-panel",
-            "local-panel": "local-panel", "panel": "local-panel", "control_room": "control-room",
-            "control-room": "control-room"}
+LOCATION = {
+    "field": "field",
+    "dcs": "dcs",
+    "plc": "plc",
+    "sis": "sis",
+    "scada": "dcs",
+    "local_panel": "local-panel",
+    "local-panel": "local-panel",
+    "panel": "local-panel",
+    "control_room": "control-room",
+    "control-room": "control-room",
+}
 SIGNAL_TYPES = {"electrical", "pneumatic", "hydraulic", "software", "capillary", "mechanical"}
 PURPOSES = {"measurement", "control", "trip", "alarm", "status"}
 
@@ -25,8 +34,12 @@ class ImportEmpty(ValueError):
 def _local_only(extraction: dict) -> set[str]:
     """Ids that only make sense on this page: lines, connectors, boundaries, untagged items."""
     out = {x["id"] for sec in ("lines", "off_page_connectors", "boundaries") for x in extraction.get(sec) or []}
-    out |= {e["id"] for sec in ("equipment", "components", "instruments") for e in extraction.get(sec) or []
-            if not e.get("tag")}
+    out |= {
+        e["id"]
+        for sec in ("equipment", "components", "instruments")
+        for e in extraction.get(sec) or []
+        if not e.get("tag")
+    }
     return out
 
 
@@ -73,15 +86,22 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
 
     inline = {p for ln in extraction.get("lines") or [] for p in ln.get("path") or []}
     items: list[dict] = []
-    for kind, section, fallback in (("equipment", "equipment", "UnclassifiedEquipment"),
-                                    ("piping_component", "components", "UnclassifiedPipingComponent")):
+    for kind, section, fallback in (
+        ("equipment", "equipment", "UnclassifiedEquipment"),
+        ("piping_component", "components", "UnclassifiedPipingComponent"),
+    ):
         for e in extraction.get(section) or []:
             cls = classes.get(e["id"], fallback)
             if not class_kind_ok(cls, kind):
                 cls = fallback
-            it = {"uid": u(e["id"]), "kind": kind, "class": cls, "tag": e.get("tag"),
-                  "position": {"bbox": _box(e["bbox"])} if e.get("bbox") else {"bbox": [0, 0, 0.004, 0.004]},
-                  "provenance": prov(e)}
+            it = {
+                "uid": u(e["id"]),
+                "kind": kind,
+                "class": cls,
+                "tag": e.get("tag"),
+                "position": {"bbox": _box(e["bbox"])} if e.get("bbox") else {"bbox": [0, 0, 0.004, 0.004]},
+                "provenance": prov(e),
+            }
             if e.get("name"):
                 it["name"] = e["name"]
             if kind == "piping_component":
@@ -91,25 +111,43 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
             items.append(it)
     for e in extraction.get("instruments") or []:
         cls = "InlineMeasuringElement" if e["id"] in inline else "ProcessInstrumentationFunction"
-        it = {"uid": u(e["id"]), "kind": "instrument", "class": cls, "tag": e.get("tag") or e.get("function"),
-              "location": LOCATION.get((e.get("location") or "field").lower(), "field"),
-              "position": {"bbox": _box(e["bbox"])} if e.get("bbox") else {"bbox": [0, 0, 0.004, 0.004]},
-              "provenance": prov(e)}
+        it = {
+            "uid": u(e["id"]),
+            "kind": "instrument",
+            "class": cls,
+            "tag": e.get("tag") or e.get("function"),
+            "location": LOCATION.get((e.get("location") or "field").lower(), "field"),
+            "position": {"bbox": _box(e["bbox"])} if e.get("bbox") else {"bbox": [0, 0, 0.004, 0.004]},
+            "provenance": prov(e),
+        }
         items.append(it)
     by_local = {e["id"]: e for s in ("equipment", "components", "instruments") for e in extraction.get(s) or []}
     for e in extraction.get("equipment") or []:
         if e.get("part_of"):
             next(i for i in items if i["uid"] == uid[e["id"]])["part_of"] = u(e["part_of"])
 
-    connectors = [{"uid": u(c["id"]), "direction": c["direction"], "name": c.get("name") or "",
-                   "other_sheet": c.get("other_drawing") or "unknown", "other_item": c.get("other_item"),
-                   **({"line_number": c["line_number"]} if c.get("line_number") else {}),
-                   **({"position": {"bbox": _box(c["bbox"])}} if c.get("bbox") else {})}
-                  for c in extraction.get("off_page_connectors") or []]
+    connectors = [
+        {
+            "uid": u(c["id"]),
+            "direction": c["direction"],
+            "name": c.get("name") or "",
+            "other_sheet": c.get("other_drawing") or "unknown",
+            "other_item": c.get("other_item"),
+            **({"line_number": c["line_number"]} if c.get("line_number") else {}),
+            **({"position": {"bbox": _box(c["bbox"])}} if c.get("bbox") else {}),
+        }
+        for c in extraction.get("off_page_connectors") or []
+    ]
     connector_ids = {c["id"] for c in extraction.get("off_page_connectors") or []}
-    boundaries = [{"uid": u(b["id"]), "name": b.get("name") or b["id"], "direction": b["direction"],
-                   **({"position": {"bbox": _box(b["bbox"])}} if b.get("bbox") else {})}
-                  for b in extraction.get("boundaries") or []]
+    boundaries = [
+        {
+            "uid": u(b["id"]),
+            "name": b.get("name") or b["id"],
+            "direction": b["direction"],
+            **({"position": {"bbox": _box(b["bbox"])}} if b.get("bbox") else {}),
+        }
+        for b in extraction.get("boundaries") or []
+    ]
     boundary_ids = {b["id"] for b in extraction.get("boundaries") or []}
 
     def ref(r) -> dict:
@@ -128,14 +166,22 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
         m = e.get("measures")
         if m:
             it = next(i for i in items if i["uid"] == uid[e["id"]])
-            it["measures"] = {"item": u(m["item"])} if "item" in m else {
-                "line": u(m["line"]), **({"after": u(m["after"])} if m.get("after") else {})}
+            it["measures"] = (
+                {"item": u(m["item"])}
+                if "item" in m
+                else {"line": u(m["line"]), **({"after": u(m["after"])} if m.get("after") else {})}
+            )
 
     lines = []
     for ln in extraction.get("lines") or []:
-        out = {"uid": u(ln["id"]), "from": ref(ln["from"]), "to": ref(ln["to"]),
-               "path": [u(p) for p in ln.get("path") or []],
-               "flow_direction": ln.get("flow_direction", "shown"), "provenance": prov(ln)}
+        out = {
+            "uid": u(ln["id"]),
+            "from": ref(ln["from"]),
+            "to": ref(ln["to"]),
+            "path": [u(p) for p in ln.get("path") or []],
+            "flow_direction": ln.get("flow_direction", "shown"),
+            "provenance": prov(ln),
+        }
         for key in ("line_number", "size", "service"):
             if ln.get(key):
                 out[key] = ln[key]
@@ -143,18 +189,43 @@ def from_pidkg(graph: dict, extraction: dict, *, drawing_rel: str, shared: dict[
             out["route"] = ln["route"]
         lines.append(out)
 
-    signals = [{"uid": new_uid(), "from": u(s["from"]), "to": u(s["to"]),
-                "type": s.get("type") if s.get("type") in SIGNAL_TYPES else "unknown",
-                "purpose": s.get("purpose") if s.get("purpose") in PURPOSES else "unknown", "provenance": prov(s)}
-               for s in extraction.get("signals") or [] if s["from"] in by_local and s["to"] in by_local]
+    signals = [
+        {
+            "uid": new_uid(),
+            "from": u(s["from"]),
+            "to": u(s["to"]),
+            "type": s.get("type") if s.get("type") in SIGNAL_TYPES else "unknown",
+            "purpose": s.get("purpose") if s.get("purpose") in PURPOSES else "unknown",
+            "provenance": prov(s),
+        }
+        for s in extraction.get("signals") or []
+        if s["from"] in by_local and s["to"] in by_local
+    ]
 
     sh = extraction.get("sheet") or {}
     kind = "pdf" if drawing_rel.lower().endswith(".pdf") else "scan"
-    sheet = {"uid": new_uid(), "drawing_number": sh.get("drawing_number") or f"SHEET-{page}",
-             "revisions": [{"rev": "0", "date": dt.date.today().isoformat(), "status": "as-built",
-                            "description": "Imported from drawing"}],
-             "source": {"kind": kind, "file": drawing_rel, "page": page}}
+    sheet = {
+        "uid": new_uid(),
+        "drawing_number": sh.get("drawing_number") or f"SHEET-{page}",
+        "revisions": [
+            {
+                "rev": "0",
+                "date": dt.date.today().isoformat(),
+                "status": "as-built",
+                "description": "Imported from drawing",
+            }
+        ],
+        "source": {"kind": kind, "file": drawing_rel, "page": page},
+    }
     if sh.get("title"):
         sheet["title"] = sh["title"]
-    return {"schema_version": 1, "sheet": sheet, "items": items, "lines": lines, "signals": signals, "loops": [],
-            "connectors": connectors, "boundaries": boundaries}
+    return {
+        "schema_version": 1,
+        "sheet": sheet,
+        "items": items,
+        "lines": lines,
+        "signals": signals,
+        "loops": [],
+        "connectors": connectors,
+        "boundaries": boundaries,
+    }

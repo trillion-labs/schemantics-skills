@@ -25,8 +25,11 @@ def page1():
 
 
 def as_plant(sheet):
-    index = {"schema_version": 1, "plant": {"uid": "01JF3K00000000000000009999", "name": "t"},
-             "units": [{"id": "u", "name": "u", "sheets": ["units/u/a.plant.yaml"]}]}
+    index = {
+        "schema_version": 1,
+        "plant": {"uid": "01JF3K00000000000000009999", "name": "t"},
+        "units": [{"id": "u", "name": "u", "sheets": ["units/u/a.plant.yaml"]}],
+    }
     return Plant(index=index, sheets={"units/u/a.plant.yaml": sheet})
 
 
@@ -63,8 +66,18 @@ def test_inline_instrument_becomes_inline_element(graph, page1):
 
 def test_unreadable_sheet_raises(graph):
     with pytest.raises(ImportEmpty):
-        from_pidkg(graph, {"page": 3, "sheet": {"drawing_number": "X"}, "equipment": [], "components": [],
-                           "instruments": [], "lines": []}, drawing_rel="drawings/x.png")
+        from_pidkg(
+            graph,
+            {
+                "page": 3,
+                "sheet": {"drawing_number": "X"},
+                "equipment": [],
+                "components": [],
+                "instruments": [],
+                "lines": [],
+            },
+            drawing_rel="drawings/x.png",
+        )
 
 
 def test_cli_import_pidkg(tmp_path, capsys):
@@ -89,9 +102,12 @@ def test_cli_import_pidkg_empty_writes_nothing(tmp_path, capsys):
     (work / "extract").mkdir(parents=True)
     (work / "kg").mkdir()
     (work / "kg/graph.json").write_text(json.dumps({"nodes": [], "edges": []}))
-    (work / "extract/page_01.json").write_text(json.dumps({"page": 1, "sheet": {"drawing_number": "X"},
-                                                          "equipment": [], "components": [], "instruments": []}))
+    (work / "extract/page_01.json").write_text(
+        json.dumps({"page": 1, "sheet": {"drawing_number": "X"}, "equipment": [], "components": [], "instruments": []})
+    )
     before = (root / "plant.yaml").read_text()
-    assert main(["import-pidkg", str(work), "--unit", "u", "--drawing", str(work / "kg/graph.json"),
-                 "--root", str(root)]) == 1
+    assert (
+        main(["import-pidkg", str(work), "--unit", "u", "--drawing", str(work / "kg/graph.json"), "--root", str(root)])
+        == 1
+    )
     assert (root / "plant.yaml").read_text() == before
