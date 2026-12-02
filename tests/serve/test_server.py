@@ -441,3 +441,53 @@ def test_revision_lists_removed_items_with_their_place(server, plant):
     (gone,) = two["removed"]
     assert gone["name"] == "V-120" and len(gone["bbox"]) == 4
     assert gone["kind"] == "piping_component" and gone["class"] == "BallValve"  # so the lists can file it
+
+
+def upload(srv, path, body: bytes, headers: dict, cookie=True):
+    c = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=60)
+    h = {"Host": f"127.0.0.1:{srv.port}", "Content-Type": "application/octet-stream", **headers}
+    if cookie:
+        h["Cookie"] = f"{srv.cookie_name}={srv.token}"
+    c.request("POST", path, body=body, headers=h)
+    return c.getresponse()
+
+
+def test_import_button_imports_a_dexpi_file(tmp_path):
+    from urllib.parse import quote
+
+    root = tmp_path / "empty"
+    main(["init", "Empty", "--root", str(root)])
+    srv = serve(root, agent_cmd=["true"])
+    try:
+        r = upload(
+            srv,
+            "/api/import",
+            REF.read_bytes(),
+            {"X-Filename": "ref.xml", "X-Unit": quote("냉각 area"), "X-Drawing": quote("P-200 냉각")},
+        )
+        body = json.loads(r.read())
+        assert r.status == 200 and body["drawing"] == "P-200 냉각" and body["items"] > 20
+        (sheet,) = Plant.load(root).sheets.values()
+        assert sheet["sheet"]["revisions"][-1]["rev"] == "0"
+        again = upload(
+            srv,
+            "/api/import",
+            REF.read_bytes(),
+            {"X-Filename": "ref.xml", "X-Unit": "u", "X-Drawing": quote("P-200 냉각")},
+        )
+        assert again.status == 409 and "already in this plant" in json.loads(again.read())["message"]
+        bad = upload(srv, "/api/import", b"not xml at all", {"X-Filename": "x.xml", "X-Unit": "u"})
+        assert bad.status == 422 and "not a DEXPI file" in json.loads(bad.read())["message"]
+        assert len(Plant.load(root).sheets) == 1
+        assert upload(srv, "/api/import", REF.read_bytes(), {"X-Unit": "u"}, cookie=False).status == 403
+    finally:
+        srv.close()
+
+
+def test_scans_are_saved_to_the_inbox_for_claude(server, plant):
+    r = upload(server, "/api/inbox", b"%PDF-1.4 scan", {"X-Filename": "../../evil/P&ID sheet 3.pdf"})
+    body = json.loads(r.read())
+    assert r.status == 200 and body["path"] == "inbox/P&ID sheet 3.pdf"
+    assert (plant / "inbox" / "P&ID sheet 3.pdf").read_bytes() == b"%PDF-1.4 scan"
+    second = json.loads(upload(server, "/api/inbox", b"other", {"X-Filename": "P&ID sheet 3.pdf"}).read())
+    assert second["path"] != body["path"]  # never overwrites

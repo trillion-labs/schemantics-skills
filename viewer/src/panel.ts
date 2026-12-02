@@ -51,6 +51,7 @@ export function renderLeft(el: HTMLElement, data: PlantData, current: string, ch
     </button>
     ${revs.map((r: any) => `<button class="row ${viewing === String(r.rev) ? "on" : ""}" data-rev="${esc(r.rev)}" aria-pressed="${viewing === String(r.rev)}"><div class="t">${esc(S.rev(r.rev))} <span class="muted">· ${esc(r.status)}</span></div><div class="s">${esc(r.description || "")} ${esc(r.date)}</div></button>`).join("")}
     <div class="sec">${esc(S.sheets)}</div>
+    <button class="newbtn" data-import>+ ${esc(S.importDrawing)}</button>
     ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div></button>`).join("")}`;
 }
 

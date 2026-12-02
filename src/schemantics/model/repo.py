@@ -43,7 +43,7 @@ def init_repo(root: Path, name: str) -> None:
     index = {"schema_version": 1, "plant": {"uid": new_uid(), "name": name}, "units": []}
     with ChangeSet(root, check=False) as cs:
         cs.write("plant.yaml", yaml.safe_dump(index, sort_keys=False).encode())
-        cs.write(".gitignore", b".schemantics.lock\n")
+        cs.write(".gitignore", b".schemantics.lock\ninbox/\n")
     _git(root, "add", "plant.yaml", ".gitignore")
     _git(root, "commit", "-qm", f"Plant {name} set up")
 

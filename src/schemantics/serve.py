@@ -22,7 +22,7 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .dexpi.graphics.svg import render_svg
 from .dexpi.overlay import ExportInvalid, export_sheet
@@ -62,6 +62,7 @@ VIEWER = PLUGIN_ROOT / "viewer" / "dist" / "index.html"
 FALLBACK_PAGE = "<!doctype html><meta charset=utf-8><title>Schemantics</title><pre id=d></pre><script>const D=/*__PLANT_DATA__*/null;document.getElementById('d').textContent=JSON.stringify(D&&D.index,null,2)</script>"
 CHUNK = 256 * 1024
 AGENT_TIMEOUT = 15 * 60  # seconds
+MAX_UPLOAD = 200 * 2**20  # bytes
 CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
@@ -347,6 +348,8 @@ def _handler(srv_ref: list[Server]):
             if not (self._origin_ok() and self._cookie_ok()):
                 return self._deny()
             path = urlparse(self.path).path
+            if path in ("/api/import", "/api/inbox"):  # raw file bodies, not JSON
+                return self._upload(path)
             body = self._body()
             if path == "/api/ask":
                 return self._ask(body)
@@ -358,6 +361,56 @@ def _handler(srv_ref: list[Server]):
                 finally:
                     self.srv.busy.release()
             return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+
+        def _upload(self, path: str) -> None:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > MAX_UPLOAD:
+                self.rfile.read(max(n, 0))
+                return self._json(
+                    {"message": say("upload_size", mb=MAX_UPLOAD // 2**20)}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+                )
+            data = self.rfile.read(n)
+            filename = Path(unquote(self.headers.get("X-Filename") or "drawing")).name or "drawing"
+            if path == "/api/inbox":
+                return self._inbox(filename, data)
+            if not self.srv.busy.acquire(blocking=False):
+                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            try:
+                from .commands.dexpi_cmds import DrawingExists, import_dexpi
+                from .dexpi.project import WrongDexpiVersion
+
+                try:
+                    done = import_dexpi(
+                        self.srv.root,
+                        data,
+                        unit=unquote(self.headers.get("X-Unit") or "") or "unit-1",
+                        drawing=unquote(self.headers.get("X-Drawing") or "") or None,
+                        stem=Path(filename).stem,
+                    )
+                except DrawingExists as e:
+                    return self._json({"message": say("drawing_exists", sheet=e.drawing)}, HTTPStatus.CONFLICT)
+                except WrongDexpiVersion as e:
+                    return self._json({"message": str(e)}, HTTPStatus.UNPROCESSABLE_ENTITY)
+                except Exception as e:
+                    status = (
+                        HTTPStatus.UNPROCESSABLE_ENTITY if type(e).__name__ == "XMLSyntaxError" else HTTPStatus.CONFLICT
+                    )
+                    return self._json({"message": plain_message(e)}, status)
+                self._json(done)
+            finally:
+                self.srv.busy.release()
+
+        def _inbox(self, filename: str, data: bytes) -> None:
+            """Save a scan or PDF where Claude can read it; the viewer then asks Claude to import it."""
+            inbox = self.srv.root / "inbox"
+            inbox.mkdir(exist_ok=True)
+            stem, suffix, n = Path(filename).stem, Path(filename).suffix, 1
+            target = inbox / filename
+            while target.exists():
+                n += 1
+                target = inbox / f"{stem} ({n}){suffix}"
+            target.write_bytes(data)
+            self._json({"path": f"inbox/{target.name}"})
 
         def _index(self, headers: dict | None = None) -> None:
             page = VIEWER.read_text() if VIEWER.exists() else FALLBACK_PAGE

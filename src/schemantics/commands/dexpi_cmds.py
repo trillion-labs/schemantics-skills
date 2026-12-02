@@ -48,30 +48,31 @@ def _cfg_import(p):
     p.add_argument("--root", default=".")
 
 
-@register("import-dexpi", _cfg_import)
-def cmd_import(args) -> int:
-    root, src = Path(args.root), Path(args.file)
-    data = src.read_bytes()
-    try:
-        xml = parse(data)
-        meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
-        drawing = args.drawing or (data_str(meta, "DrawingNumber") if meta is not None else None) or src.stem
-        unit = unit_id(args.unit)
-        name = slug(drawing)
-        rel_sheet, rel_src = f"units/{unit}/{name}.plant.yaml", f"units/{unit}/{name}.dexpi-source.xml"
-        sheet = project(data, drawing_number=drawing, source_file=rel_src)
-    except WrongDexpiVersion as e:
-        print(str(e))
-        return 1
+class DrawingExists(Exception):
+    def __init__(self, drawing: str):
+        super().__init__(drawing)
+        self.drawing = drawing
+
+
+def import_dexpi(root: Path, data: bytes, *, unit: str, drawing: str | None = None, stem: str = "drawing") -> dict:
+    """Import one DEXPI 2.0.1 file as Rev 0 of a new drawing. Shared by the CLI and the viewer.
+    Raises WrongDexpiVersion, lxml XMLSyntaxError (not XML) or DrawingExists; writes nothing in those cases."""
+    root = Path(root)
+    xml = parse(data)
+    meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
+    drawing = (drawing or "").strip() or (data_str(meta, "DrawingNumber") if meta is not None else None) or stem
+    uid_unit = unit_id(unit)
+    name = slug(drawing)
+    rel_sheet, rel_src = f"units/{uid_unit}/{name}.plant.yaml", f"units/{uid_unit}/{name}.dexpi-source.xml"
+    sheet = project(data, drawing_number=drawing, source_file=rel_src)
     with plant_lock(root):
         index = yaml.safe_load((root / "plant.yaml").read_text())
         if import_clash(root, index, [rel_sheet], [drawing]):
-            print(say("drawing_exists", sheet=drawing))
-            return 1
+            raise DrawingExists(drawing)
         units = index.setdefault("units", [])
-        entry = next((u for u in units if u["id"] == unit), None)
+        entry = next((u for u in units if u["id"] == uid_unit), None)
         if entry is None:
-            entry = {"id": unit, "name": args.unit, "sheets": []}
+            entry = {"id": uid_unit, "name": unit, "sheets": []}
             units.append(entry)
         if rel_sheet not in entry["sheets"]:
             entry["sheets"].append(rel_sheet)
@@ -81,7 +82,22 @@ def cmd_import(args) -> int:
             cs.write(rel_sheet, dump_yaml(sheet).encode())
             cs.write("plant.yaml", dump_yaml(index).encode())
         record_revision(root, [rel_sheet], f"Import {drawing} (revision 0)")
-    print(say("imported", sheet=drawing, n=len(sheet["items"])) + " " + say("revised", rev="0", sheet=drawing))
+    return {"drawing": drawing, "sheet_uid": sheet["sheet"]["uid"], "items": len(sheet["items"])}
+
+
+@register("import-dexpi", _cfg_import)
+def cmd_import(args) -> int:
+    src = Path(args.file)
+    try:
+        done = import_dexpi(Path(args.root), src.read_bytes(), unit=args.unit, drawing=args.drawing, stem=src.stem)
+    except WrongDexpiVersion as e:
+        print(str(e))
+        return 1
+    except DrawingExists as e:
+        print(say("drawing_exists", sheet=e.drawing))
+        return 1
+    d = done["drawing"]
+    print(say("imported", sheet=d, n=done["items"]) + " " + say("revised", rev="0", sheet=d))
     return 0
 
 

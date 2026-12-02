@@ -7,6 +7,7 @@ import { S } from "./strings";
 import { createView3D } from "./view3d";
 import { asDrawers, gridColumns, loadPanels, savePanels } from "./layout";
 import { buildLists, type Lists } from "./lists";
+import { importDexpi, importKind, saveToInbox } from "./importer";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -215,7 +216,7 @@ function render(keepView = false) {
   const uids = Object.keys(data.sheets);
   $("crumb").textContent = `/ ${data.name}`;
   if (!uids.length) {
-    state.textContent = S.empty;
+    state.innerHTML = `<div class="emptybox"><p>${esc(S.empty)}</p><button class="primary" data-import>${esc(S.importDrawing)}</button></div>`;
     inner.innerHTML = "";
     $("left").innerHTML = "";
     $("right").innerHTML = "";
@@ -469,6 +470,107 @@ askBox.addEventListener("keydown", (e) => {
 askBox.addEventListener("input", () => {
   askBox.style.height = "auto";
   askBox.style.height = askBox.scrollHeight + "px";
+});
+
+// ---------- import ----------
+let pendingFile: File | null = null;
+$("importTitle").textContent = S.importTitle;
+($("unitLabel").firstElementChild as HTMLElement).textContent = S.unit;
+($("drawingLabel").firstElementChild as HTMLElement).textContent = S.drawingNo;
+$<HTMLInputElement>("importDrawing").placeholder = S.fromFile;
+$("importCancel").textContent = S.cancel;
+
+document.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("[data-import]")) $<HTMLInputElement>("fileInput").click();
+});
+$<HTMLInputElement>("fileInput").addEventListener("change", (e) => {
+  const input = e.target as HTMLInputElement;
+  if (input.files?.[0]) openImport(input.files[0]);
+  input.value = "";
+});
+
+function openImport(file: File) {
+  pendingFile = file;
+  const kind = importKind(file.name);
+  const units: string[] = (data?.index?.units || []).map((u: any) => u.name || u.id);
+  $("unitList").innerHTML = units.map((u) => `<option value="${esc(u)}"></option>`).join("");
+  const unit = $<HTMLInputElement>("importUnit");
+  if (!unit.value) unit.value = units[0] || "area-1";
+  $<HTMLInputElement>("importDrawing").value = "";
+  $("importFile").textContent = file.name;
+  $("importNote").textContent = kind === "dexpi" ? S.importDexpiNote : kind === "scan" ? S.importScanNote : S.importUnsupported;
+  $("drawingLabel").hidden = kind !== "dexpi";
+  $("unitLabel").hidden = kind === "unsupported";
+  $("importGo").hidden = kind === "unsupported";
+  $("importGo").textContent = kind === "scan" ? S.askClaude : S.importGo;
+  $("importError").textContent = "";
+  $("importDlg").hidden = false;
+  (kind === "unsupported" ? $("importCancel") : unit).focus();
+}
+
+function closeImport() {
+  $("importDlg").hidden = true;
+  pendingFile = null;
+}
+$("importCancel").onclick = closeImport;
+$("importDlg").addEventListener("keydown", (e) => { if (e.key === "Escape") closeImport(); });
+
+$("importForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!pendingFile) return;
+  const unit = $<HTMLInputElement>("importUnit").value.trim();
+  if (!unit) return void ($("importError").textContent = S.unit);
+  const go = $<HTMLButtonElement>("importGo");
+  go.disabled = true;
+  go.textContent = S.importing;
+  try {
+    if (importKind(pendingFile.name) === "scan") {
+      const r = await saveToInbox(pendingFile);
+      if (!r.ok) return void ($("importError").textContent = r.data.message);
+      closeImport();
+      askBox.value = S.scanRequest(r.data.path, unit);
+      askBox.focus();
+      return;
+    }
+    const r = await importDexpi(pendingFile, unit, $<HTMLInputElement>("importDrawing").value.trim());
+    if (!r.ok) return void ($("importError").textContent = r.data.message);
+    closeImport();
+    toast(S.imported(r.data.drawing));
+    await refresh();
+    if (data?.sheets[r.data.sheet_uid]) {
+      current = r.data.sheet_uid;
+      viewing = null;
+      revView = null;
+      setTab("drawing");
+      render();
+    }
+  } finally {
+    go.disabled = false;
+    go.textContent = importKind(pendingFile?.name || "") === "scan" ? S.askClaude : S.importGo;
+  }
+});
+
+// drop a file anywhere on the viewer
+let dragDepth = 0;
+const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+document.addEventListener("dragenter", (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth++;
+  $("dropZone").textContent = S.dropHere;
+  $("dropZone").hidden = false;
+});
+document.addEventListener("dragleave", (e) => {
+  if (!hasFiles(e)) return;
+  if (--dragDepth <= 0) $("dropZone").hidden = true;
+});
+document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  $("dropZone").hidden = true;
+  const f = e.dataTransfer!.files[0];
+  if (f) openImport(f);
 });
 
 // ---------- data ----------

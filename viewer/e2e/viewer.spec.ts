@@ -160,4 +160,27 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   execFileSync("uv", ["run", "--quiet", "--project", REPO, "python", "-c",
     "import sys; from schemantics._vendor.pidkg.validate import validate_bytes as v; " +
     "r = v(open(sys.argv[1], 'rb').read()); sys.exit(0 if r.ok else 1)", file]);
+
+  // import a second drawing from the viewer
+  const example = join(REPO, "examples", "dexpi-reference-pid.xml");
+  await page.getByRole("button", { name: "+ Import drawing" }).click();
+  await page.setInputFiles("#fileInput", example);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Drawing number").fill("PID-200");
+  await page.getByRole("button", { name: "Import as Rev 0" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.locator("#left [data-sheet]")).toHaveCount(2);
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
+  await expect(page.locator(".crumb")).toContainText("PID-200");
+  // the same drawing again is refused, nothing written
+  await page.setInputFiles("#fileInput", example);
+  await page.getByLabel("Drawing number").fill("PID-200");
+  await page.getByRole("button", { name: "Import as Rev 0" }).click();
+  await expect(page.locator("#importError")).toContainText("already in this plant");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("#left [data-sheet]")).toHaveCount(2);
+  // a PDF goes to Claude: saved to the inbox, request waiting in the chat box
+  await page.setInputFiles("#fileInput", { name: "sheet 3.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await page.getByRole("button", { name: "Ask Claude to import" }).click();
+  await expect(page.getByPlaceholder("Describe a change, or ask about the plant")).toHaveValue(/inbox\/sheet 3\.pdf/);
 });

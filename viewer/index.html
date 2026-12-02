@@ -45,6 +45,20 @@
   <aside class="right" id="right"></aside>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<input type="file" id="fileInput" accept=".xml,.dexpi,.pdf,.png,.jpg,.jpeg,.tif,.tiff" hidden>
+<div class="dropzone" id="dropZone" hidden></div>
+<div class="dialogwrap" id="importDlg" hidden>
+  <form class="dialog" id="importForm" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <h2 id="importTitle"></h2>
+    <p class="mono" id="importFile"></p>
+    <p class="muted" id="importNote"></p>
+    <label id="unitLabel"><span></span><input id="importUnit" list="unitList" autocomplete="off" required></label>
+    <datalist id="unitList"></datalist>
+    <label id="drawingLabel"><span></span><input id="importDrawing" autocomplete="off"></label>
+    <p class="error" id="importError" role="alert"></p>
+    <div class="dlgactions"><button type="button" id="importCancel"></button><button type="submit" class="primary" id="importGo"></button></div>
+  </form>
+</div>
 <script>window.__PLANT__ = /*__PLANT_DATA__*/null;</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
