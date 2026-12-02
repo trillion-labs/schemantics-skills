@@ -1,0 +1,106 @@
+// Drawing helpers: revision clouds, selection, pan/zoom. Pure functions are unit-tested.
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Scalloped closed path (clockwise arcs) around a box grown by `pad` on every side. */
+export function cloudPath(b: Box, pad: number, bump = Math.max(pad, 6)): string {
+  const x0 = b.x0 - pad, y0 = b.y0 - pad, x1 = b.x1 + pad, y1 = b.y1 + pad;
+  const pts: [number, number][] = [];
+  const edge = (ax: number, ay: number, bx: number, by: number) => {
+    const len = Math.hypot(bx - ax, by - ay);
+    const n = Math.max(1, Math.round(len / (bump * 2)));
+    for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
+  };
+  edge(x0, y0, x1, y0); edge(x1, y0, x1, y1); edge(x1, y1, x0, y1); edge(x0, y1, x0, y0);
+  const f = (v: number) => +v.toFixed(2);
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 1; i <= pts.length; i++) {
+    const [px, py] = pts[i - 1], [qx, qy] = pts[i % pts.length];
+    const r = Math.hypot(qx - px, qy - py) / 2;
+    d += ` A${f(r)},${f(r)} 0 0 1 ${f(qx)},${f(qy)}`;
+  }
+  return d + " Z";
+}
+
+/** Group boxes that overlap once padded, so nearby changes share one cloud. */
+export function clusters(boxes: Box[], pad: number): Box[] {
+  const out: Box[] = boxes.map((b) => ({ ...b }));
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i++)
+      for (let j = i + 1; j < out.length && !merged; j++) {
+        const a = out[i], b = out[j];
+        if (a.x0 - pad < b.x1 + pad && b.x0 - pad < a.x1 + pad && a.y0 - pad < b.y1 + pad && b.y0 - pad < a.y1 + pad) {
+          out[i] = { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+          out.splice(j, 1);
+          merged = true;
+        }
+      }
+  }
+  return out;
+}
+
+/** The uid of the drawn object a click landed on, or null for empty paper. */
+export function selectionFromClick(target: Element | null): string | null {
+  const g = target?.closest?.("[data-uid]");
+  return g ? g.getAttribute("data-uid") : null;
+}
+
+type Diff = {
+  added: Record<string, { uid: string }[]>;
+  changed: { uid: string; type: string; fields?: Record<string, [unknown, unknown]> }[];
+  removed: Record<string, { uid: string }[]>;
+};
+
+/** Objects to cloud: everything added or changed since the last revision (sheet-level edits excluded). */
+export function changedUids(diff: Diff | null | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!diff) return out;
+  for (const [k, list] of Object.entries(diff.added || {})) if (k !== "sheets") for (const o of list) out.add(o.uid);
+  for (const c of diff.changed || []) {
+    if (c.type === "sheet") continue;
+    const keys = Object.keys(c.fields || {});
+    if (c.type === "line" && keys.length === 1 && keys[0] === "path") {
+      const [before, after] = (c.fields!.path as [string[], string[]]) || [[], []];
+      const inserted = (after || []).filter((u) => !(before || []).includes(u));
+      if (inserted.length && inserted.every((u) => out.has(u))) continue; // the new item carries the cloud
+    }
+    out.add(c.uid);
+  }
+  return out;
+}
+
+/** Pan and zoom an inner element inside a wrapper with the mouse wheel and drag. */
+export class PanZoom {
+  x = 0; y = 0; k = 1;
+  private drag: { x: number; y: number; moved: boolean } | null = null;
+  constructor(private wrap: HTMLElement, private inner: HTMLElement, private size: () => { w: number; h: number }) {
+    wrap.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const r = wrap.getBoundingClientRect();
+      const f = Math.exp(-e.deltaY * 0.0015);
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      this.x = mx - (mx - this.x) * f; this.y = my - (my - this.y) * f; this.k *= f;
+      this.apply();
+    }, { passive: false });
+    wrap.addEventListener("pointerdown", (e) => { this.drag = { x: e.clientX, y: e.clientY, moved: false }; });
+    window.addEventListener("pointermove", (e) => {
+      if (!this.drag) return;
+      const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+      if (!this.drag.moved && Math.hypot(dx, dy) < 4) return;
+      this.drag.moved = true; wrap.classList.add("drag");
+      this.x += dx; this.y += dy; this.drag.x = e.clientX; this.drag.y = e.clientY;
+      this.apply();
+    });
+    window.addEventListener("pointerup", () => { wrap.classList.remove("drag"); setTimeout(() => (this.drag = null)); });
+  }
+  get dragging() { return !!this.drag?.moved; }
+  fit() {
+    const r = this.wrap.getBoundingClientRect(), s = this.size();
+    if (!s.w || !r.width) return;
+    this.k = Math.min((r.width - 32) / s.w, (r.height - 32) / s.h);
+    this.x = (r.width - s.w * this.k) / 2; this.y = (r.height - s.h * this.k) / 2;
+    this.apply();
+  }
+  apply() { this.inner.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.k})`; }
+}

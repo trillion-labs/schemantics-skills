@@ -1,0 +1,417 @@
+"""Local plant viewer server (spec §4/§5, plan Task 8).
+
+Binds 127.0.0.1 only. A random token is handed out once in the printed URL (`/?t=<token>`); the first visit
+turns it into an HttpOnly, SameSite=Strict cookie. Every request must carry that cookie, the exact Host, and
+(when present) the exact Origin, or it gets 403. The chat box runs the user's own Claude Code with an allow
+list of `Read` and `schemantics` commands only, so every plant change goes through the safe change commands.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from http import HTTPStatus
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .dexpi.graphics.svg import render_svg
+from .dexpi.overlay import ExportInvalid, export_sheet
+from .model.diff import diff_worktree, load_at_ref
+from .model.lock import PlantBusy
+from .model.plant import Plant
+from .model.repo import NothingToUndo, revise, undo, unsaved_sheets
+from .strings import say
+
+
+PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+REPLY_RULE = (
+    "You are helping a process engineer change P&IDs. Change the plant only with `schemantics change` commands. "
+    "Reply in one or two plain sentences in drawing terms: drawing numbers, tags, revisions, saved or unsaved. "
+    "Never mention files, folders or version control."
+)
+DEFAULT_AGENT = [
+    "claude",
+    "-p",
+    "--verbose",
+    "--output-format",
+    "stream-json",
+    "--permission-mode",
+    "acceptEdits",
+    "--plugin-dir",
+    str(PLUGIN_ROOT),
+    "--append-system-prompt",
+    REPLY_RULE,
+    "--disallowedTools",
+    "Edit,Write,NotebookEdit,MultiEdit",
+    "--allowedTools",
+    "Read,Bash(schemantics:*)",
+]
+VIEWER = PLUGIN_ROOT / "viewer" / "dist" / "index.html"
+FALLBACK_PAGE = "<!doctype html><meta charset=utf-8><title>Schemantics</title><pre id=d></pre><script>const D=/*__PLANT_DATA__*/null;document.getElementById('d').textContent=JSON.stringify(D&&D.index,null,2)</script>"
+CHUNK = 256 * 1024
+COOKIE = "schemantics_token"
+
+
+@dataclass
+class Server:
+    root: Path
+    port: int
+    token: str
+    httpd: ThreadingHTTPServer
+    thread: threading.Thread
+    agent_cmd: list[str]
+    poll: float
+    busy: threading.Lock = field(default_factory=threading.Lock)
+    stopping: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/?t={self.token}"
+
+    def close(self) -> None:
+        self.stopping.set()
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+
+
+# ---------- plant data ----------
+
+
+def _source_bytes(root: Path, sheet: dict) -> bytes | None:
+    src = sheet["sheet"]["source"]
+    return (root / src["file"]).read_bytes() if src.get("kind") == "dexpi" and src.get("file") else None
+
+
+def _sheet_svg(root: Path, sheet: dict) -> str:
+    source = _source_bytes(root, sheet)
+    try:
+        xml = export_sheet(sheet, source).xml
+    except Exception:  # an unexportable draft still shows: draw the source plus generated symbols
+        xml = source
+    return render_svg(xml, sheet)
+
+
+def plant_data(root: Path) -> dict:
+    plant = Plant.load(root)
+    sheets = {s["sheet"]["uid"]: {"file": rel, **s} for rel, s in plant.sheets.items()}
+    drawings = {}
+    for uid, s in sheets.items():
+        f = s["sheet"]["source"].get("file")
+        if s["sheet"]["source"].get("kind") != "dexpi" and f:
+            drawings[uid] = f"/drawings/{uid}{Path(f).suffix.lower()}"
+    try:
+        diff = diff_worktree(root)
+    except Exception:
+        diff = {"added": {}, "removed": {}, "changed": []}
+    names = {}
+    if any(diff["removed"].values()):
+        old = load_at_ref(root, "HEAD").by_uid()
+        for lst in diff["removed"].values():
+            for o in lst:
+                obj = old.get(o["uid"], (None, None, {}))[2]
+                names[o["uid"]] = obj.get("tag") or obj.get("line_number") or obj.get("class") or o["uid"]
+    return {
+        "name": (plant.index.get("plant") or {}).get("name", ""),
+        "index": plant.index,
+        "sheets": sheets,
+        "svg": {uid: _sheet_svg(root, s) for uid, s in sheets.items()},
+        "diff": diff,
+        "drawings": drawings,
+        "names": names,
+        "unsaved": [plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets],
+    }
+
+
+def _plant_mtimes(root: Path) -> tuple:
+    files = [root / "plant.yaml", *sorted((root / "units").rglob("*.plant.yaml"))]
+    return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.exists())
+
+
+def _prompt(root: Path, text: str, selection: list[str]) -> str:
+    plant = Plant.load(root)
+    idx = plant.by_uid()
+    names = []
+    for uid in selection or []:
+        obj = idx.get(uid, (None, None, {}))[2]
+        names.append(obj.get("tag") or obj.get("line_number") or uid)
+    name = (plant.index.get("plant") or {}).get("name", root.name)
+    return f"Use the plant-moc skill. Plant repo: {name}. Selected: {', '.join(names) or 'nothing'}.\n\n{text}"
+
+
+def _progress_text(event: dict) -> str | None:
+    """One short line per stream-json event worth showing (assistant text, or the command it runs)."""
+    if event.get("type") != "assistant":
+        return None
+    for part in (event.get("message") or {}).get("content") or []:
+        if part.get("type") == "text" and part.get("text", "").strip():
+            return part["text"].strip().splitlines()[0][:200]
+        if part.get("type") == "tool_use":
+            cmd = (part.get("input") or {}).get("command") or ""
+            if cmd.strip().startswith("schemantics "):  # other steps are internal (and mostly refused by the allow list)
+                return cmd.strip()[:200]
+    return None
+
+
+# ---------- HTTP ----------
+
+
+def _handler(srv_ref: list[Server]):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "schemantics"
+
+        def log_message(self, *a):  # quiet
+            pass
+
+        @property
+        def srv(self) -> Server:
+            return srv_ref[0]
+
+        # ----- guards -----
+        def _origin_ok(self) -> bool:
+            want = f"127.0.0.1:{self.srv.port}"
+            if self.headers.get("Host") != want:
+                return False
+            origin = self.headers.get("Origin")
+            return origin is None or origin == f"http://{want}"
+
+        def _cookie_ok(self) -> bool:
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            return COOKIE in c and secrets.compare_digest(c[COOKIE].value, self.srv.token)
+
+        def _deny(self) -> None:
+            if self.command == "POST":
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self._send(HTTPStatus.FORBIDDEN, b"Forbidden", "text/plain")
+
+        def _send(self, status, body: bytes, ctype: str, headers: dict | None = None) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, obj, status=HTTPStatus.OK) -> None:
+            self._send(status, json.dumps(obj).encode(), "application/json")
+
+        def _body(self) -> dict:
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n:
+                return {}
+            try:
+                return json.loads(self.rfile.read(n) or b"{}")
+            except json.JSONDecodeError:
+                return {}
+
+        def _sse_start(self) -> None:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+
+        def _sse(self, event: str, data: dict) -> None:
+            self.wfile.write(f"event: {event}\ndata: {json.dumps(data)}\n\n".encode())
+            self.wfile.flush()
+
+        # ----- routes -----
+        def do_GET(self):
+            if not self._origin_ok():
+                return self._deny()
+            url = urlparse(self.path)
+            if url.path == "/":
+                t = (parse_qs(url.query).get("t") or [""])[0]
+                if t and secrets.compare_digest(t, self.srv.token):
+                    cookie = f"{COOKIE}={self.srv.token}; HttpOnly; SameSite=Strict; Path=/"
+                    return self._index({"Set-Cookie": cookie})
+                return self._index() if self._cookie_ok() else self._deny()
+            if not self._cookie_ok():
+                return self._deny()
+            if url.path == "/api/plant":
+                return self._json(plant_data(self.srv.root))
+            if url.path == "/api/events":
+                return self._events()
+            if url.path.startswith("/drawings/"):
+                return self._drawing(url.path.rsplit("/", 1)[1])
+            if url.path.startswith("/api/export/"):
+                return self._export(url.path.rsplit("/", 1)[1])
+            return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+
+        def do_POST(self):
+            if not (self._origin_ok() and self._cookie_ok()):
+                return self._deny()
+            path = urlparse(self.path).path
+            body = self._body()
+            if path == "/api/ask":
+                return self._ask(body)
+            if path in ("/api/undo", "/api/revise"):
+                if not self.srv.busy.acquire(blocking=False):
+                    return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+                try:
+                    return self._undo() if path == "/api/undo" else self._revise(body)
+                finally:
+                    self.srv.busy.release()
+            return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+
+        def _index(self, headers: dict | None = None) -> None:
+            page = VIEWER.read_text() if VIEWER.exists() else FALLBACK_PAGE
+            data = json.dumps(plant_data(self.srv.root)).replace("</", "<\\/")
+            html = page.replace("/*__PLANT_DATA__*/null", data, 1)
+            self._send(HTTPStatus.OK, html.encode(), "text/html; charset=utf-8", headers)
+
+        def _events(self) -> None:
+            self._sse_start()
+            last = _plant_mtimes(self.srv.root)
+            try:
+                self.wfile.write(b": connected\n\n")
+                self.wfile.flush()
+                beat = time.monotonic()
+                while not self.srv.stopping.is_set():
+                    time.sleep(self.srv.poll)
+                    now = _plant_mtimes(self.srv.root)
+                    if now != last:
+                        last = now
+                        self._sse("plant-changed", {})
+                    elif time.monotonic() - beat > 15:
+                        self.wfile.write(b": ping\n\n")
+                        self.wfile.flush()
+                        beat = time.monotonic()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def _sheet(self, uid: str) -> tuple[Plant, dict] | None:
+            plant = Plant.load(self.srv.root)
+            for s in plant.sheets.values():
+                if s["sheet"]["uid"] == uid:
+                    return plant, s
+            return None
+
+        def _drawing(self, name: str) -> None:
+            found = self._sheet(name.split(".", 1)[0])
+            f = found and found[1]["sheet"]["source"].get("file")
+            path = (self.srv.root / f).resolve() if f else None
+            if not path or not path.is_file() or self.srv.root.resolve() not in path.parents:
+                return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+            st = path.stat()
+            etag = '"' + hashlib.sha1(f"{st.st_size}-{st.st_mtime_ns}".encode()).hexdigest() + '"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", etag)
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf",
+                     ".svg": "image/svg+xml", ".tif": "image/tiff", ".tiff": "image/tiff"}
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype.get(path.suffix.lower(), "application/octet-stream"))
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, max-age=0, must-revalidate")
+            self.end_headers()
+            with path.open("rb") as fh:
+                while chunk := fh.read(CHUNK):
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+            self.wfile.write(b"0\r\n\r\n")
+
+        def _export(self, uid: str) -> None:
+            found = self._sheet(uid)
+            if not found:
+                return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+            sheet = found[1]
+            try:
+                xml = export_sheet(sheet, _source_bytes(self.srv.root, sheet)).xml
+            except ExportInvalid as e:
+                return self._json({"message": say("export_invalid", reason=str(e))}, HTTPStatus.UNPROCESSABLE_ENTITY)
+            name = "".join(c if c.isalnum() or c in "-_" else "-" for c in sheet["sheet"]["drawing_number"])
+            self._send(HTTPStatus.OK, xml, "application/xml",
+                       {"Content-Disposition": f'attachment; filename="{name}.dexpi.xml"'})
+
+        def _undo(self) -> None:
+            try:
+                files = undo(self.srv.root)
+            except NothingToUndo:
+                return self._json({"message": say("nothing_to_undo")}, HTTPStatus.CONFLICT)
+            except PlantBusy:
+                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            self._json({"message": say("undone", n=len(files))})
+
+        def _revise(self, body: dict) -> None:
+            root = self.srv.root
+            sheets = unsaved_sheets(root)
+            if not sheets:
+                return self._json({"message": say("nothing_to_undo")}, HTTPStatus.CONFLICT)
+            desc = (body.get("description") or "").strip() or "Change"
+            names = {rel: s["sheet"]["drawing_number"] for rel, s in Plant.load(root).sheets.items()}
+            try:
+                revs = revise(root, sheets, desc)
+            except PlantBusy:
+                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})
+
+        def _ask(self, body: dict) -> None:
+            if not self.srv.busy.acquire(blocking=False):
+                return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+            try:
+                self._sse_start()
+                text = str(body.get("text") or "").strip()
+                if not text:
+                    return self._sse("error", {"message": say("ask_empty")})
+                prompt = _prompt(self.srv.root, text, [str(s) for s in body.get("selection") or []])
+                env = {**os.environ, "PATH": f"{PLUGIN_ROOT / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"}
+                try:
+                    proc = subprocess.Popen(  # prompt on stdin: --allowedTools takes a list and would eat it
+                        self.srv.agent_cmd, cwd=self.srv.root, env=env, stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    )
+                    proc.stdin.write(prompt)
+                    proc.stdin.close()
+                except (FileNotFoundError, PermissionError):
+                    return self._sse("error", {"message": say("agent_missing")})
+                final = ""
+                for line in proc.stdout:
+                    try:
+                        ev = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if ev.get("type") == "result":
+                        final = str(ev.get("result") or "")
+                    msg = _progress_text(ev)
+                    if msg:
+                        self._sse("progress", {"text": msg})
+                err = proc.stderr.read()
+                if proc.wait() != 0:
+                    tail = err.strip().splitlines()[-1:] or [""]
+                    return self._sse("error", {"message": say("agent_failed", reason=tail[0][:300])})
+                self._sse("done", {"text": final})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                self.srv.busy.release()
+
+    return Handler
+
+
+def serve(root: Path, port: int = 0, agent_cmd: list[str] | None = None, poll: float = 1.0) -> Server:
+    root = Path(root).resolve()
+    ref: list[Server] = []
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), _handler(ref))
+    httpd.daemon_threads = True
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    srv = Server(root, httpd.server_address[1], secrets.token_urlsafe(24), httpd, thread,
+                 list(agent_cmd or DEFAULT_AGENT), poll)
+    ref.append(srv)
+    thread.start()
+    return srv

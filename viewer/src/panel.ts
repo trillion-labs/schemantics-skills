@@ -1,0 +1,70 @@
+// Sidebar and right panel rendering (plain DOM, escaped text).
+import type { PlantData } from "./api";
+import { S } from "./strings";
+
+export const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export function objName(data: PlantData, uid: string): string {
+  for (const s of Object.values(data.sheets)) {
+    for (const k of ["items", "lines", "signals", "connectors", "boundaries"]) {
+      const o = (s[k] || []).find((x: any) => x.uid === uid);
+      if (o) return o.tag || o.line_number || o.name || o.class || (k === "signals" ? "signal" : uid);
+    }
+  }
+  return data.names?.[uid] || uid;
+}
+
+export function latestRev(sheet: any): string {
+  const revs = sheet?.sheet?.revisions || [];
+  return revs.length ? String(revs[revs.length - 1].rev) : "0";
+}
+
+export const nextRev = (rev: string) => (/^\d+$/.test(rev) ? String(+rev + 1) : rev + "+");
+
+export type ChangeLine = { verb: string; name: string; detail?: string };
+
+export function changeLines(data: PlantData): ChangeLine[] {
+  const d = data.diff || { added: {}, removed: {}, changed: [] };
+  const out: ChangeLine[] = [];
+  for (const [k, list] of Object.entries<any[]>(d.added || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.added, name: objName(data, o.uid) });
+  for (const c of d.changed || []) if (c.type !== "sheet") out.push({ verb: S.updated, name: objName(data, c.uid), detail: Object.keys(c.fields).join(", ") });
+  for (const [k, list] of Object.entries<any[]>(d.removed || {})) if (k !== "sheets") for (const o of list) out.push({ verb: S.removed, name: objName(data, o.uid) });
+  return out;
+}
+
+export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {
+  const sheet = data.sheets[current];
+  const revs = [...(sheet?.sheet?.revisions || [])].reverse();
+  el.innerHTML = `
+    <div class="sec">${esc(S.changes)}</div>
+    <button class="row ${changes.length ? "on" : ""}" data-focus="changes">
+      <div class="t">${esc(S.currentChange)}</div>
+      <div class="s ${changes.length ? "rev" : ""}">${changes.length ? esc(`${changes.length} · ${S.nextRev(nextRev(latestRev(sheet)))}`) : esc(S.noChange)}</div>
+    </button>
+    ${revs.map((r: any) => `<div class="row"><div class="t">${esc(S.rev(r.rev))} <span class="muted">· ${esc(r.status)}</span></div><div class="s">${esc(r.description || "")} ${esc(r.date)}</div></div>`).join("")}
+    <div class="sec">${esc(S.sheets)}</div>
+    ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div></button>`).join("")}`;
+}
+
+export function renderRight(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {
+  const sheet = data.sheets[current];
+  const revs = [...(sheet?.sheet?.revisions || [])].reverse();
+  el.innerHTML = `
+    <h2 class="mono">${esc(sheet?.sheet?.drawing_number)}</h2>
+    <div class="muted">${esc(sheet?.sheet?.title || "")}</div>
+    <h3>${esc(S.whatChanged)}</h3>
+    <div class="card">${
+      changes.length
+        ? `<ul class="chg" data-testid="changes">${changes.map((c) => `<li><b>${esc(c.verb)}</b><span><span class="mono">${esc(c.name)}</span>${c.detail ? ` <span class="muted">(${esc(c.detail)})</span>` : ""}</span></li>`).join("")}</ul>`
+        : `<span class="muted">${esc(S.nothingChanged)}</span>`
+    }</div>
+    <div class="actions">
+      ${changes.length ? `<input id="revDesc" class="field" aria-label="${esc(S.revisionDescription)}" placeholder="${esc(S.revisionDescription)}">` : ""}
+      <button class="primary" id="saveRev" ${changes.length ? "" : "disabled"}>${esc(S.saveAsRevision)}</button>
+      <a id="export" class="pill" style="text-align:center;padding:6px" href="/api/export/${esc(current)}" download>${esc(S.exportDexpi)}</a>
+    </div>
+    <h3>${esc(S.revisions)}</h3>
+    <table><thead><tr><th>Rev</th><th>${esc(S.date)}</th><th>${esc(S.status)}</th><th>${esc(S.description)}</th></tr></thead>
+    <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}</td><td>${esc(r.description || "")}</td></tr>`).join("")}</tbody></table>`;
+}

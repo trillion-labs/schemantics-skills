@@ -1,0 +1,36 @@
+---
+name: plant-moc
+description: Make and record changes to a schemantics plant's P&IDs (management of change). Use when the user asks to add, insert, remove, retag, move or connect equipment, valves, instruments or signals on a drawing, to undo a change, to save a change as a new revision, or to compare what changed.
+---
+
+# Change a plant (MOC)
+
+You work inside a plant folder (it has a `plant.yaml`). Pass `--root <plant folder>` if you are not in it.
+
+**Speak in drawing terms.** Say drawing numbers, tags, revisions ("Rev 1"), "saved", "undo". Never mention files, folders or version-control words to the user.
+
+## Edit
+
+Change the plant **only** with `schemantics change …`. Never edit plant files directly: these commands check the whole plant before saving and refuse anything that would break it. Tags can be written loosely (`xv 117` finds `XV-117`).
+
+| To… | Run |
+|---|---|
+| Put a valve or fitting into a pipe | `schemantics change insert-in-line --line <line no. or a tag on the line> --after <tag> --class <DEXPI class> --tag <new tag> [--actuator pneumatic]` |
+| Add equipment or an instrument | `schemantics change add-item --class <DEXPI class> --kind equipment\|piping_component\|instrument --tag <tag> --near <tag> [--location field\|control-room\|local-panel\|dcs\|plc\|sis] [--measures <tag>]` |
+| Draw a signal (trip, control, alarm…) | `schemantics change add-signal --from <tag> --to <tag> --purpose trip\|control\|alarm\|measurement\|status [--type electrical]` |
+| Retag or set a value | `schemantics change set-attribute <tag> tag\|name\|size\|actuator\|fail_position\|normal_position\|location <value>` (or `attributes.<name>`) |
+| Remove something | `schemantics change remove <tag>` (remove pipes connected to equipment first) |
+| Nudge position | `schemantics change move <tag> --dx 0.02 --dy 0` (fractions of the sheet) |
+
+Common classes: `BallValve`, `GateValve`, `GlobeValve`, `CheckValve`, `ButterflyValve`, `OperatedValve`, `Tank`, `CentrifugalPump`, `ProcessInstrumentationFunction`.
+
+If a command says an item is unknown or ambiguous, ask the user which one they mean; do not guess. If it refuses a change, tell the user the reason in one sentence.
+
+## Review, undo, save
+
+- What changed since the last revision: `schemantics diff`.
+- Undo every unsaved change: `schemantics undo`.
+- Save as the next revision (Rev 0 → 1 → 2): `schemantics revise "<what this revision is for>"`. Do this only when the user asks to save or issue the change.
+- Check the plant: `schemantics validate`. Export a drawing: `schemantics export <drawing no.> -o <file.xml>` (DEXPI 2.0.1).
+
+After a change, reply in one or two sentences: what changed, on which drawing, and that it is unsaved until they save it as a revision.

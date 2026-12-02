@@ -1,0 +1,265 @@
+import http.client
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from schemantics.cli import main
+from schemantics.model.plant import Plant
+from schemantics.serve import serve
+
+REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+
+
+@pytest.fixture(scope="module")
+def plant_template(tmp_path_factory):
+    root = tmp_path_factory.mktemp("tpl") / "plant"
+    assert main(["init", "Demo", "--root", str(root)]) == 0
+    assert main(["import-dexpi", str(REF), "--unit", "area-47", "--root", str(root)]) == 0
+    return root
+
+
+@pytest.fixture
+def plant(tmp_path, plant_template):
+    import shutil
+
+    root = tmp_path / "plant"
+    shutil.copytree(plant_template, root, symlinks=True)
+    return root
+
+
+def fake_agent(tmp_path: Path, body: str) -> list[str]:
+    script = tmp_path / "agent.py"
+    script.write_text(body)
+    return [sys.executable, str(script)]
+
+
+@pytest.fixture
+def server(plant):
+    srv = serve(plant, agent_cmd=["true"], poll=0.1)
+    yield srv
+    srv.close()
+
+
+def req(srv, method, path, body=None, cookie=True, host=None, origin=None, headers=None):
+    c = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=30)
+    h = {"Host": host or f"127.0.0.1:{srv.port}"}
+    if cookie:
+        h["Cookie"] = f"schemantics_token={srv.token}"
+    if origin:
+        h["Origin"] = origin
+    if body is not None:
+        h["Content-Type"] = "application/json"
+        body = json.dumps(body)
+    h.update(headers or {})
+    c.request(method, path, body=body, headers=h)
+    return c.getresponse()
+
+
+def sse(resp) -> list[tuple[str, dict]]:
+    events, name = [], None
+    for raw in resp.read().decode().splitlines():
+        if raw.startswith("event: "):
+            name = raw[7:]
+        elif raw.startswith("data: "):
+            events.append((name, json.loads(raw[6:])))
+    return events
+
+
+def test_no_cookie_403(server):
+    assert req(server, "GET", "/api/plant", cookie=False).status == 403
+
+
+def test_wrong_token_403(server):
+    assert req(server, "GET", "/?t=nope", cookie=False).status == 403
+    r = req(server, "GET", "/api/plant", cookie=False, headers={"Cookie": "schemantics_token=nope"})
+    assert r.status == 403
+
+
+def test_foreign_origin_403(server):
+    assert req(server, "POST", "/api/undo", body={}, origin="http://evil.example").status == 403
+
+
+def test_wrong_host_403(server):
+    assert req(server, "GET", "/api/plant", host=f"localhost:{server.port}").status == 403
+    assert req(server, "GET", "/api/plant", host="evil.example").status == 403
+
+
+def test_cookie_set_on_root(server):
+    r = req(server, "GET", f"/?t={server.token}", cookie=False)
+    assert r.status == 200
+    cookie = r.getheader("Set-Cookie")
+    assert f"schemantics_token={server.token}" in cookie
+    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
+    assert b"__PLANT_DATA__" not in r.read()
+
+
+def test_plant_json(server):
+    r = req(server, "GET", "/api/plant")
+    data = json.loads(r.read())
+    (uid,) = data["svg"]
+    assert data["svg"][uid].startswith("<svg") and data["name"] == "Demo"
+    assert set(data) >= {"index", "sheets", "svg", "diff", "drawings"}
+
+
+def test_ask_runs_agent_with_allow_list(plant, tmp_path):
+    log = tmp_path / "argv.json"
+    cmd = fake_agent(tmp_path, f"import json,sys; json.dump([*sys.argv, sys.stdin.read()], open({str(log)!r}, 'w')); "
+                               "print(json.dumps({'type': 'assistant', 'message': {'content': "
+                               "[{'type': 'text', 'text': 'Looking at the drawing'}]}}))")
+    srv = serve(plant, agent_cmd=cmd)
+    try:
+        events = sse(req(srv, "POST", "/api/ask", body={"text": "add a valve", "selection": []}))
+    finally:
+        srv.close()
+    assert events[-1][0] == "done"
+    assert ("progress", {"text": "Looking at the drawing"}) in events
+    argv = json.loads(log.read_text())
+    prompt = argv[-1]  # the prompt arrives on stdin: --allowedTools takes a list and would swallow a trailing prompt
+    assert argv[:-1] == cmd[1:]  # sys.argv omits the interpreter
+    assert prompt.startswith("Use the plant-moc skill. Plant repo: Demo. Selected: nothing.")
+    assert prompt.endswith("add a valve")
+    from schemantics.serve import DEFAULT_AGENT
+
+    allowed = DEFAULT_AGENT[DEFAULT_AGENT.index("--allowedTools") + 1]
+    assert allowed == "Read,Bash(schemantics:*)" and "Edit" not in allowed and "Write" not in allowed
+
+
+def test_ask_names_selection_by_tag(plant, tmp_path):
+    log = tmp_path / "argv.json"
+    cmd = fake_agent(tmp_path, f"import json,sys; json.dump([*sys.argv, sys.stdin.read()], open({str(log)!r}, 'w'))")
+    uid = Plant.load(plant).resolve("P4711")
+    srv = serve(plant, agent_cmd=cmd)
+    try:
+        sse(req(srv, "POST", "/api/ask", body={"text": "x", "selection": [uid]}))
+    finally:
+        srv.close()
+    assert "Selected: P4711." in json.loads(log.read_text())[-1]
+
+
+def test_ask_busy_409(plant, tmp_path):
+    cmd = fake_agent(tmp_path, "import time; time.sleep(1.5)")
+    srv = serve(plant, agent_cmd=cmd)
+    try:
+        t = threading.Thread(target=lambda: req(srv, "POST", "/api/ask", body={"text": "a"}).read())
+        t.start()
+        time.sleep(0.4)
+        assert req(srv, "POST", "/api/ask", body={"text": "b"}).status == 409
+        assert req(srv, "POST", "/api/undo", body={}).status == 409
+        t.join()
+    finally:
+        srv.close()
+
+
+def test_ask_agent_missing_error_event(plant):
+    before = {p: p.read_bytes() for p in plant.rglob("*.plant.yaml")}
+    srv = serve(plant, agent_cmd=["/nonexistent/claude"])
+    try:
+        events = sse(req(srv, "POST", "/api/ask", body={"text": "a"}))
+    finally:
+        srv.close()
+    assert events[-1][0] == "error" and "Claude Code" in events[-1][1]["message"]
+    assert {p: p.read_bytes() for p in plant.rglob("*.plant.yaml")} == before
+
+
+def test_events_fire_on_change(server, plant):
+    c = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)
+    c.request("GET", "/api/events", headers={"Host": f"127.0.0.1:{server.port}",
+                                             "Cookie": f"schemantics_token={server.token}"})
+    r = c.getresponse()
+    assert r.getheader("Content-Type").startswith("text/event-stream")
+    time.sleep(0.3)
+    sheet = next(plant.rglob("*.plant.yaml"))
+    sheet.write_text(sheet.read_text() + "\n")
+    os.utime(sheet, (time.time() + 5, time.time() + 5))
+    line = b""
+    deadline = time.time() + 5
+    while b"plant-changed" not in line and time.time() < deadline:
+        line = r.fp.readline()
+    assert b"plant-changed" in line
+
+
+def test_large_drawing_streams(plant, tmp_path):
+    big = plant / "drawings" / "big.png"
+    big.parent.mkdir(exist_ok=True)
+    with big.open("wb") as f:
+        f.truncate(60 * 1024 * 1024)
+    sheet_file = next(plant.rglob("*.plant.yaml"))
+    import yaml
+
+    s = yaml.safe_load(sheet_file.read_text())
+    s["sheet"]["uid"] = s["sheet"]["uid"][:-1] + ("A" if s["sheet"]["uid"][-1] != "A" else "B")
+    s["sheet"]["drawing_number"] = "SCAN-1"
+    s["sheet"]["source"] = {"kind": "scan", "file": "drawings/big.png"}
+    s["items"], s["lines"], s["signals"], s["loops"] = s["items"][:1], [], [], []
+    s["connectors"], s["boundaries"] = [], []
+    for i in s["items"]:
+        i.pop("dexpi_id", None)
+        i["uid"] = i["uid"][:-1] + ("Z" if i["uid"][-1] != "Z" else "Y")
+    (sheet_file.parent / "scan-1.plant.yaml").write_text(yaml.safe_dump(s))
+    idx = yaml.safe_load((plant / "plant.yaml").read_text())
+    idx["units"][0]["sheets"].append(str((sheet_file.parent / "scan-1.plant.yaml").relative_to(plant)))
+    (plant / "plant.yaml").write_text(yaml.safe_dump(idx))
+    srv = serve(plant, agent_cmd=["true"])
+    try:
+        body = req(srv, "GET", "/api/plant").read()
+        assert len(body) < 1024 * 1024
+        url = json.loads(body)["drawings"][s["sheet"]["uid"]]
+        r = req(srv, "GET", url)
+        assert r.status == 200 and r.getheader("Transfer-Encoding") == "chunked"
+        etag = r.getheader("ETag")
+        assert etag and len(r.read()) == 60 * 1024 * 1024
+        assert req(srv, "GET", url, headers={"If-None-Match": etag}).status == 304
+    finally:
+        srv.close()
+
+
+def test_undo_endpoint(server, plant):
+    from schemantics.change import ops
+
+    ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
+    r = req(server, "POST", "/api/undo", body={})
+    assert r.status == 200
+    assert Plant.load(plant).resolve("P4711")
+    assert req(server, "POST", "/api/undo", body={}).status == 409
+
+
+def test_revise_endpoint(server, plant):
+    from schemantics.change import ops
+
+    ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
+    r = req(server, "POST", "/api/revise", body={"description": "Add spare pump"})
+    assert r.status == 200 and json.loads(r.read())["revisions"] == {"123/A93": "1"}
+
+
+def test_export_endpoint(server, plant):
+    uid = next(iter(Plant.load(plant).sheets.values()))["sheet"]["uid"]
+    r = req(server, "GET", f"/api/export/{uid}")
+    assert r.status == 200 and "attachment" in r.getheader("Content-Disposition")
+    assert r.read() == (plant / "units/area-47/123-a93.dexpi-source.xml").read_bytes()
+
+
+def test_progress_hides_non_schemantics_commands():
+    from schemantics.serve import _progress_text
+
+    def tool(cmd):
+        return {"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": cmd}}]}}
+
+    assert _progress_text(tool("schemantics diff --json")) == "schemantics diff --json"
+    assert _progress_text(tool("grep -n uid units/a/x.plant.yaml")) is None
+    assert _progress_text({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
+                                                                          "input": {"file_path": "/x"}}]}}) is None
+
+
+def test_default_agent_loads_plugin_and_blocks_file_edits():
+    from schemantics.serve import DEFAULT_AGENT, PLUGIN_ROOT
+
+    assert DEFAULT_AGENT[DEFAULT_AGENT.index("--plugin-dir") + 1] == str(PLUGIN_ROOT)
+    blocked = DEFAULT_AGENT[DEFAULT_AGENT.index("--disallowedTools") + 1].split(",")
+    assert {"Edit", "Write", "NotebookEdit"} <= set(blocked)
+    rule = DEFAULT_AGENT[DEFAULT_AGENT.index("--append-system-prompt") + 1]
+    assert "drawing" in rule

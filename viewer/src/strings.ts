@@ -1,0 +1,38 @@
+// Every engineer-facing string in the viewer. Never use the words in BANNED (see AGENTS.md).
+export const BANNED = /\b(branch(es)?|commit(s|ted)?|merge[sd]?|pull request|PR|YAML)\b/i;
+
+export const S = {
+  product: "schemantics",
+  openInSchemantics: "Open in Schemantics ↗",
+  loading: "Loading plant…",
+  empty: "No sheets yet — import a P&ID with plant-import",
+  changes: "Changes",
+  currentChange: "Current change",
+  noChange: "No unsaved change",
+  revisions: "Revisions",
+  sheets: "Sheets",
+  drawing: "Drawing",
+  fit: "Fit",
+  whatChanged: "What changed",
+  nothingChanged: "Nothing has changed since the last revision.",
+  saveAsRevision: "Save as revision",
+  revisionDescription: "What is this revision for?",
+  exportDexpi: "Export DEXPI",
+  undo: "Undo",
+  lastChange: "Last change",
+  working: "Claude is working…",
+  busy: "Another change is in progress",
+  askPlaceholder: "Describe a change, or ask about the plant",
+  send: "Send to Claude",
+  selected: "Selected",
+  added: "Added",
+  removed: "Removed",
+  updated: "Updated",
+  rev: (n: string) => `Rev ${n}`,
+  nextRev: (n: string) => `Rev ${n} (unsaved)`,
+  savedAs: (revs: Record<string, string>) =>
+    "Saved " + Object.entries(revs).map(([d, r]) => `${d} as Rev ${r}`).join(", "),
+  status: "Status",
+  date: "Date",
+  description: "Description",
+} as const;

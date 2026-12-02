@@ -16,3 +16,7 @@ wrong_dexpi_version: "This file is DEXPI {found}; only 2.0.1 is supported for no
 changed: "Changed: {summary}"
 change_refused: "Not changed: {reason}"
 import_empty: "Nothing was imported: {reason}"
+ask_empty: "Type what you want to change."
+agent_missing: "Claude Code was not found. Install it and sign in, then try again."
+agent_failed: "Claude stopped before finishing: {reason}"
+viewer_open: "Open: {url}"

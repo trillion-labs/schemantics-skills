@@ -1,0 +1,245 @@
+import "./tokens.css";
+import { ask, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
+import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
+import { changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
+import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRight } from "./panel";
+import { S } from "./strings";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const SVGNS = "http://www.w3.org/2000/svg";
+
+let data: PlantData | null = (window as any).__PLANT__ ?? null;
+let current = "";
+let selection: string[] = [];
+let chat: ChatState = initialChat;
+let lastChange = "";
+let sheetSize = { w: 1000, h: 707 };
+
+const inner = $("inner"), wrap = $("wrap");
+const pz = new PanZoom(wrap, inner, () => sheetSize);
+
+// ---------- static text ----------
+$("openIn").textContent = S.openInSchemantics;
+$("tabDrawing").textContent = S.drawing;
+$("fit").textContent = S.fit;
+$("fit").onclick = () => pz.fit();
+const askBox = $<HTMLTextAreaElement>("ask");
+askBox.placeholder = S.askPlaceholder;
+$("send").setAttribute("aria-label", S.send);
+
+function toast(msg: string) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("on");
+  setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+// ---------- drawing ----------
+function drawSheet(keepView: boolean) {
+  if (!data) return;
+  const sheet = data.sheets[current];
+  const svgText = data.svg[current] || "";
+  const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svgText);
+  sheetSize = vb ? { w: +vb[1], h: +vb[2] } : { w: 1000, h: 707 };
+  inner.style.width = sheetSize.w + "px";
+  inner.style.height = sheetSize.h + "px";
+  const img = data.drawings[current] ? `<img alt="${esc(sheet.sheet.drawing_number)}" src="${esc(data.drawings[current])}">` : "";
+  inner.innerHTML = img + svgText;
+  const svg = inner.querySelector("svg");
+  if (!svg) return;
+  svg.setAttribute("data-testid", "sheet-svg");
+  const changed = changedUids(data.diff);
+  const boxes: Box[] = [];
+  const W = sheetSize.w, H = sheetSize.h;
+  const items: Record<string, any> = Object.fromEntries((sheet.items || []).map((i: any) => [i.uid, i]));
+  for (const uid of changed) {
+    const g = svg.querySelector<SVGGraphicsElement>(`g[data-uid="${CSS.escape(uid)}"]`);
+    g?.classList.add("changed");
+    let b: Box | null = null;
+    try {
+      const bb = g?.getBBox();
+      if (bb && bb.width + bb.height > 0) b = { x0: bb.x, y0: bb.y, x1: bb.x + bb.width, y1: bb.y + bb.height };
+    } catch { /* not rendered */ }
+    if (!b && items[uid]) {
+      const [x0, y0, x1, y1] = items[uid].position.bbox;
+      b = { x0: x0 * W, y0: y0 * H, x1: x1 * W, y1: y1 * H };
+    }
+    if (b) boxes.push(b);
+  }
+  const pad = W * 0.01;
+  const rev = nextRev(latestRev(sheet));
+  for (const c of clusters(boxes, pad)) {
+    const cloud = document.createElementNS(SVGNS, "path");
+    cloud.setAttribute("class", "cloud");
+    cloud.setAttribute("data-testid", "revision-cloud");
+    cloud.setAttribute("d", cloudPath(c, pad, Math.max(pad, 5)));
+    svg.appendChild(cloud);
+    const tx = c.x1 + pad + 8, ty = c.y0 - pad - 4;
+    const tri = document.createElementNS(SVGNS, "path");
+    tri.setAttribute("class", "delta");
+    tri.setAttribute("d", `M${tx},${ty - 8} L${tx + 8},${ty + 6} L${tx - 8},${ty + 6} Z`);
+    const t = document.createElementNS(SVGNS, "text");
+    t.setAttribute("class", "deltatxt");
+    t.setAttribute("x", String(tx));
+    t.setAttribute("y", String(ty + 1.5));
+    t.textContent = rev;
+    svg.append(tri, t);
+  }
+  for (const uid of selection) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add("sel");
+  if (!keepView) requestAnimationFrame(() => pz.fit());
+}
+
+wrap.addEventListener("click", (e) => {
+  if (pz.dragging) return;
+  const uid = selectionFromClick(e.target as Element);
+  selection = uid ? (e.shiftKey ? [...new Set([...selection, uid])] : [uid]) : [];
+  inner.querySelectorAll("g.sel").forEach((g) => g.classList.remove("sel"));
+  for (const u of selection) inner.querySelector(`g[data-uid="${CSS.escape(u)}"]`)?.classList.add("sel");
+  renderChips();
+});
+
+function renderChips() {
+  $("chips").innerHTML = selection.length && data
+    ? `<span>${esc(S.selected)}: ${selection.map((u) => esc(objName(data!, u))).join(", ")}</span>`
+    : "";
+}
+
+// ---------- chrome ----------
+function render(keepView = false) {
+  const state = $("state");
+  if (!data) {
+    state.textContent = S.loading;
+    return;
+  }
+  const uids = Object.keys(data.sheets);
+  $("crumb").textContent = `/ ${data.name}`;
+  if (!uids.length) {
+    state.textContent = S.empty;
+    inner.innerHTML = "";
+    $("left").innerHTML = "";
+    $("right").innerHTML = "";
+    $("revPill").textContent = "";
+    return;
+  }
+  state.textContent = "";
+  if (!data.sheets[current]) current = uids[0];
+  const sheet = data.sheets[current];
+  $("crumb").textContent = `/ ${data.name} / ${sheet.sheet.drawing_number}`;
+  const changes = changeLines(data);
+  const pill = $("revPill");
+  const rev = latestRev(sheet);
+  pill.textContent = changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
+  pill.className = "pill " + (changes.length ? "rev" : "live");
+  renderLeft($("left"), data, current, changes);
+  renderRight($("right"), data, current, changes);
+  drawSheet(keepView);
+  renderChips();
+  renderStatus();
+}
+
+$("left").addEventListener("click", (e) => {
+  const b = (e.target as Element).closest<HTMLElement>("[data-sheet]");
+  if (b?.dataset.sheet && b.dataset.sheet !== current) {
+    current = b.dataset.sheet;
+    selection = [];
+    render();
+  }
+});
+
+$("right").addEventListener("click", async (e) => {
+  if ((e.target as Element).id !== "saveRev") return;
+  const input = $<HTMLInputElement>("revDesc");
+  const description = input?.value.trim() || "";
+  if (!description) {
+    input?.focus();
+    toast(S.revisionDescription);
+    return;
+  }
+  const r = await revise(description);
+  if (r.ok) {
+    lastChange = "";
+    chat = initialChat;
+    toast(S.savedAs(r.data.revisions));
+  }
+  else toast(r.data.message || `HTTP ${r.status}`);
+  await refresh();
+});
+
+// ---------- chat ----------
+function dispatch(e: ChatEvent) {
+  chat = chatReduce(chat, e);
+  renderStatus();
+}
+
+function renderStatus() {
+  const el = $("status");
+  el.className = "status" + (chat.status === "error" || chat.status === "busy" ? " error" : "");
+  const sendBtn = $<HTMLButtonElement>("send");
+  sendBtn.disabled = chat.status === "working";
+  askBox.disabled = chat.status === "working";
+  if (chat.status === "working") {
+    const step = chat.progress[chat.progress.length - 1];
+    el.innerHTML = `<span class="work"></span><span>${esc(S.working)}</span>${step ? `<span class="mono muted">${esc(step)}</span>` : ""}`;
+  } else if (chat.status === "error" || chat.status === "busy") {
+    el.innerHTML = `<span>${esc(chat.status === "busy" ? S.busy : chat.message)}</span>`;
+  } else if (data && changeLines(data).length) {
+    const msg = lastChange || chat.message;
+    el.innerHTML = `<span>${esc(S.lastChange)}: ${esc(msg || changeLines(data).map((c) => `${c.verb} ${c.name}`).join("; "))}</span> · <button id="undo">${esc(S.undo)}</button>`;
+  } else {
+    el.innerHTML = chat.message ? `<span class="msg">${esc(chat.message)}</span>` : "";
+  }
+}
+
+$("status").addEventListener("click", async (e) => {
+  if ((e.target as Element).id !== "undo") return;
+  const r = await undo();
+  if (!r.ok) toast(r.data.message || `HTTP ${r.status}`);
+  lastChange = "";
+  chat = initialChat;
+  await refresh();
+});
+
+async function send() {
+  const text = askBox.value.trim();
+  if (!text || chat.status === "working") return;
+  dispatch({ type: "send" });
+  await ask(text, selection, {
+    progress: (t) => dispatch({ type: "progress", text: t }),
+    done: (t) => {
+      askBox.value = "";
+      lastChange = t.split("\n")[0].slice(0, 160);
+      dispatch({ type: "done", text: lastChange });
+    },
+    error: (m) => dispatch({ type: "error", message: m }),
+    conflict: (m) => dispatch({ type: "conflict", message: m }),
+  });
+  await refresh();
+}
+
+$("send").onclick = send;
+askBox.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+askBox.addEventListener("input", () => {
+  askBox.style.height = "auto";
+  askBox.style.height = askBox.scrollHeight + "px";
+});
+
+// ---------- data ----------
+async function refresh() {
+  try {
+    data = await getPlant();
+  } catch (e) {
+    dispatch({ type: "error", message: String(e) });
+    return;
+  }
+  render(true);
+}
+
+render();
+if (!data) refresh();
+onPlantChanged(() => refresh());
+window.addEventListener("resize", () => pz.fit());

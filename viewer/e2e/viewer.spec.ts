@@ -1,0 +1,65 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));  // viewer/e2e -> repo
+const BIN = join(REPO, "bin/schemantics");
+let server: ChildProcess;
+let url = "";
+let root = "";
+
+test.beforeAll(async () => {
+  root = join(mkdtempSync(join(tmpdir(), "schemantics-e2e-")), "plant");
+  execFileSync(BIN, ["init", "E2E plant", "--root", root]);
+  execFileSync(BIN, ["import-dexpi", join(REPO, "tests/fixtures/dexpi/reference_pid.xml"), "--unit", "area-47", "--root", root]);
+  const agent = JSON.stringify(["python3", join(REPO, "tests/e2e/stub_agent.py")]);
+  server = spawn(BIN, ["view", "--root", root, "--no-browser", "--agent", agent], { stdio: ["ignore", "pipe", "inherit"] });
+  url = await new Promise<string>((ok, fail) => {
+    server.stdout!.on("data", (b: Buffer) => {
+      const m = /Open: (\S+)/.exec(b.toString());
+      if (m) ok(m[1]);
+    });
+    server.on("exit", () => fail(new Error("server exited")));
+  });
+});
+
+test.afterAll(() => server?.kill());
+
+async function ask(page: Page, text: string) {
+  await page.getByPlaceholder("Describe a change, or ask about the plant").fill(text);
+  await page.getByRole("button", { name: "Send to Claude" }).click();
+}
+
+test("change, undo, redo, save as revision, export", async ({ page }) => {
+  await page.goto(url);
+  await expect(page.getByTestId("sheet-svg")).toBeVisible();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
+
+  await ask(page, "insert a ball valve V-120 after HV4750.01");
+  await expect(page.getByText("Claude is working…")).toBeVisible();
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("changes")).toContainText("V-120");
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1 (unsaved)");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
+
+  await ask(page, "insert a ball valve V-120 after HV4750.01");
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(1, { timeout: 30_000 });
+  await page.getByPlaceholder("What is this revision for?").fill("Add isolation valve V-120");
+  await page.getByRole("button", { name: "Save as revision" }).click();
+  await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1");
+  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+
+  const download = page.waitForEvent("download");
+  await page.getByText("Export DEXPI").click();
+  const file = join(root, "..", "export.xml");
+  await (await download).saveAs(file);
+  execFileSync("uv", ["run", "--quiet", "--project", REPO, "python", "-c",
+    "import sys; from schemantics._vendor.pidkg.validate import validate_bytes as v; " +
+    "r = v(open(sys.argv[1], 'rb').read()); sys.exit(0 if r.ok else 1)", file]);
+});

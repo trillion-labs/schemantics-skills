@@ -39,3 +39,13 @@ def test_import_wrong_version_writes_nothing(tmp_path, capsys):
     assert main(["import-dexpi", str(bad), "--unit", "u", "--root", str(root)]) == 1
     assert "only 2.0.1 is supported" in capsys.readouterr().out
     assert sorted(p.name for p in root.rglob("*") if ".git" not in p.parts) == before
+
+
+def test_unchanged_import_exports_byte_identical(tmp_path, capsys):
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    main(["import-dexpi", str(REF), "--unit", "area-47", "--root", str(root)])
+    target = tmp_path / "out.xml"
+    assert main(["export", "123/A93", "-o", str(target), "--root", str(root)]) == 0
+    assert target.read_bytes() == REF.read_bytes()
+    assert "note:" not in capsys.readouterr().out

@@ -1,0 +1,65 @@
+// Talks to the local server (cookie auth, same origin).
+export type PlantData = {
+  name: string;
+  index: any;
+  sheets: Record<string, any>;
+  svg: Record<string, string>;
+  diff: any;
+  drawings: Record<string, string>;
+  unsaved: string[];
+  names?: Record<string, string>;
+};
+
+export async function getPlant(): Promise<PlantData> {
+  const r = await fetch("/api/plant", { credentials: "same-origin" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: any }> {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+export const undo = () => post("/api/undo", {});
+export const revise = (description: string) => post("/api/revise", { description });
+
+export type AskHandlers = { progress(text: string): void; done(text: string): void; error(msg: string): void; conflict(msg: string): void };
+
+/** POST /api/ask and read its event stream until done or error. */
+export async function ask(text: string, selection: string[], h: AskHandlers): Promise<void> {
+  let r: Response;
+  try {
+    r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, selection }) });
+  } catch (e) {
+    return h.error(String(e));
+  }
+  if (r.status === 409) return h.conflict((await r.json().catch(() => ({}))).message || "");
+  if (!r.ok || !r.body) return h.error(`HTTP ${r.status}`);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", ended = false;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const ev = /^event: (.*)$/m.exec(block)?.[1];
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (!ev || !data) continue;
+      const d = JSON.parse(data);
+      if (ev === "progress") h.progress(d.text);
+      else if (ev === "done") { ended = true; h.done(d.text || ""); }
+      else if (ev === "error") { ended = true; h.error(d.message); }
+    }
+    if (done) break;
+  }
+  if (!ended) h.error("The connection closed before Claude finished.");
+}
+
+export function onPlantChanged(cb: () => void): void {
+  const es = new EventSource("/api/events");
+  es.addEventListener("plant-changed", cb);
+}

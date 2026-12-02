@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schemantics Viewer</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i>S</i>schemantics</div>
+  <span class="crumb" id="crumb"></span>
+  <span class="sp"></span>
+  <span class="pill" id="revPill" data-testid="rev-pill"></span>
+  <a class="pill" href="https://schemantics.ai/?utm_source=schemantics-skills&amp;utm_medium=viewer" target="_blank" rel="noopener" id="openIn"></a>
+</header>
+<div class="app">
+  <aside class="left" id="left"></aside>
+  <main class="center">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="View"><button aria-pressed="true" id="tabDrawing"></button></div>
+      <span class="sp"></span>
+      <button id="fit"></button>
+    </div>
+    <div class="stage">
+      <div id="wrap"><div id="inner"></div></div>
+      <div class="state" id="state"></div>
+    </div>
+    <div class="dock">
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <div class="prompt">
+        <textarea id="ask" rows="1"></textarea>
+        <button class="send" id="send">↑</button>
+      </div>
+    </div>
+  </main>
+  <aside class="right" id="right"></aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>window.__PLANT__ = /*__PLANT_DATA__*/null;</script>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

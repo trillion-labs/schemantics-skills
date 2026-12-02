@@ -46,6 +46,7 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
 
         return export_fresh(sheet)
     baseline = project(source, drawing_number=sheet["sheet"]["drawing_number"], existing=sheet)
+    baseline["sheet"] = sheet["sheet"]  # title-block data lives in plant.yaml; only drawn objects are overlaid
     d = diff_plants(_single(baseline), _single(sheet))
     if not (any(d["added"].values()) or any(d["removed"].values()) or d["changed"]):
         return ExportResult(source, [])
