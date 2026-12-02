@@ -1,0 +1,204 @@
+"""Export a sheet that has no original DEXPI file (e.g. imported from a scan): build DEXPI 2.0.1 from scratch."""
+
+from __future__ import annotations
+
+import re
+
+from lxml import etree
+
+from ...model.plant import normalize_tag
+from ..ids import mint_dexpi_id
+from ..xml import set_string
+from .emit import ensure_shape, representation
+from .symbols import SHEET_MM, place_symbol
+
+HEADER = """<Model name="schemantics" uri="https://schemantics.ai/plant">
+  <Import prefix="Core" source="https://data.dexpi.org/models/2.0.1/Core.xml"/>
+  <Import prefix="Plant" source="https://data.dexpi.org/models/2.0.1/Plant.xml"/>
+</Model>"""
+LOCATION = {"field": "Field", "control-room": "CentralLocation", "local-panel": "LocalPanel"}
+
+
+def _comp(parent, prop: str):
+    c = parent.find(f"Components[@property='{prop}']")
+    return c if c is not None else etree.SubElement(parent, "Components", property=prop)
+
+
+def _ref(obj, prop: str, target: str) -> None:
+    etree.SubElement(obj, "References", objects=f"#{target}", property=prop)
+
+
+def _ident(s: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9_]", "_", s)
+    return s if re.match(r"[A-Za-z_]", s) else f"_{s}"
+
+
+def export_fresh(sheet: dict):
+    from ..._vendor.pidkg.validate import validate_bytes as _validate
+    from ..overlay import ExportInvalid, ExportResult
+
+    report: list[str] = []
+    root = etree.fromstring(HEADER)
+    eng = etree.SubElement(root, "Object", type="Core/EngineeringModel")
+    pm = etree.SubElement(_comp(eng, "ConceptualModel"), "Object", id="PlantModel1", type="Plant/PlantModel")
+    dia = etree.SubElement(_comp(eng, "Diagram"), "Object", type="Core/Diagram.Diagram")
+    for prop, v in (("MaxX", SHEET_MM[0]), ("MaxY", SHEET_MM[1]), ("MinX", 0.0), ("MinY", 0.0)):
+        d = etree.SubElement(dia, "Data", property=prop)
+        etree.SubElement(d, "Double").text = repr(float(v))
+    set_string(dia, "Name", sheet["sheet"].get("title") or sheet["sheet"]["drawing_number"])
+    _ref(dia, "Represents", "PlantModel1")
+    dia.insert(
+        0,
+        etree.fromstring(
+            '<Data property="BackgroundColor"><AggregatedDataValue type="Core/Diagram.Color">'
+            '<Data property="B"><Integer>255</Integer></Data><Data property="G"><Integer>255</Integer></Data>'
+            '<Data property="R"><Integer>255</Integer></Data></AggregatedDataValue></Data>'
+        ),
+    )
+    groups = _comp(dia, "Groups")
+    catalogue = etree.SubElement(_comp(eng, "ShapeCatalogues"), "Object", type="Core/Diagram.ShapeCatalogue")
+    set_string(catalogue, "Name", "Schemantics")
+    extent = (0.0, 0.0) + SHEET_MM
+
+    items = {i["uid"]: i for i in sheet["items"]}
+    did = {uid: _ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], uid)) for uid, i in items.items()}
+    node_of: dict[str, list[str]] = {}
+    nozzle_count: dict[str, int] = {}
+
+    def draw(item: dict, nodes: tuple[str, ...] = ()) -> None:
+        pl = place_symbol(item["class"], item["position"]["bbox"], item["kind"], item.get("location"))
+        groups.append(representation(did[item["uid"]], ensure_shape(catalogue, pl), pl, extent, nodes))
+
+    # equipment
+    tagged = _comp(pm, "TaggedPlantItems")
+    equipment_el = {}
+    for uid, it in items.items():
+        if it["kind"] != "equipment":
+            continue
+        el = etree.SubElement(tagged, "Object", id=did[uid], type=f"Plant/ProcessEquipment.{it['class']}")
+        if it.get("tag"):
+            set_string(el, "TagName", it["tag"])
+        equipment_el[uid] = el
+        draw(it)
+
+    def nozzle_for(equip_uid: str) -> tuple[str, str]:
+        n = nozzle_count[equip_uid] = nozzle_count.get(equip_uid, 0) + 1
+        nid = f"{did[equip_uid]}_N{n}"
+        nz = etree.SubElement(
+            _comp(equipment_el[equip_uid], "Nozzles"), "Object", id=nid, type="Plant/ProcessEquipment.Nozzle"
+        )
+        nodes = etree.SubElement(nz, "Components", property="Nodes")
+        etree.SubElement(nodes, "Object", id=f"{nid}_Node1", type="Plant/Piping.PipingNode")
+        set_string(nz, "SubTagName", f"N{n}")
+        return nid, f"{nid}_Node1"
+
+    # piping
+    systems = _comp(pm, "PipingNetworkSystems")
+    for k, line in enumerate(sheet.get("lines") or [], start=1):
+        sys_el = etree.SubElement(
+            systems, "Object", id=f"PipingNetworkSystem_{k}", type="Plant/Piping.PipingNetworkSystem"
+        )
+        if line.get("line_number"):
+            set_string(sys_el, "LineNumber", line["line_number"])
+        seg = etree.SubElement(
+            _comp(sys_el, "Segments"),
+            "Object",
+            id=_ident(line.get("dexpi_id") or f"Segment_{k}"),
+            type="Plant/Piping.PipingNetworkSegment",
+        )
+        seg_items = _comp(seg, "Items")
+        chain: list[tuple[str, str, str]] = []  # (item id, in-node, out-node)
+
+        def end(ref: dict) -> tuple[str, str, str] | None:
+            if "item" in ref and ref["item"] in equipment_el:
+                nid, node = nozzle_for(ref["item"])
+                return nid, node, node
+            if "item" in ref and ref["item"] in node_of:
+                n = node_of[ref["item"]]
+                return did[ref["item"]], n[0], n[-1]
+            if "connector" in ref:
+                cid = _ident(f"OPC_{ref['connector'][-10:]}")
+                direction = "In" if ref is line["from"] else "Out"
+                c = etree.SubElement(
+                    seg_items, "Object", id=cid, type=f"Plant/Piping.Flow{direction}PipeOffPageConnector"
+                )
+                nodes = etree.SubElement(c, "Components", property="Nodes")
+                etree.SubElement(nodes, "Object", id=f"{cid}_Node1", type="Plant/Piping.PipingNode")
+                return cid, f"{cid}_Node1", f"{cid}_Node1"
+            return None
+
+        start = end(line["from"])
+        for uid in line["path"]:
+            it = items[uid]
+            el = etree.SubElement(seg_items, "Object", id=did[uid], type=f"Plant/Piping.{it['class']}")
+            if it.get("tag"):
+                set_string(el, "PipingComponentNumber", it["tag"])
+            nodes = etree.SubElement(el, "Components", property="Nodes")
+            n1, n2 = f"{did[uid]}_Node1", f"{did[uid]}_Node2"
+            etree.SubElement(nodes, "Object", id=n1, type="Plant/Piping.PipingNode")
+            etree.SubElement(nodes, "Object", id=n2, type="Plant/Piping.PipingNode")
+            node_of[uid] = [n1, n2]
+            chain.append((did[uid], n1, n2))
+            draw(it, (n1, n2))
+        stop = end(line["to"])
+        seq = ([start] if start else []) + chain + ([stop] if stop else [])
+        conns = _comp(seg, "Connections")
+        if len(seq) < 2:
+            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe1", type="Plant/Piping.Pipe")
+            if seq:
+                _ref(pipe, "SourceItem", seq[0][0])
+                _ref(pipe, "SourceNode", seq[0][2])
+        for n, (a, b) in enumerate(zip(seq, seq[1:]), start=1):
+            pipe = etree.SubElement(conns, "Object", id=f"{seg.get('id')}_Pipe{n}", type="Plant/Piping.Pipe")
+            _ref(pipe, "SourceItem", a[0])
+            _ref(pipe, "SourceNode", a[2])
+            _ref(pipe, "TargetItem", b[0])
+            _ref(pipe, "TargetNode", b[1])
+        if start:
+            _ref(seg, "SourceItem", start[0])
+            _ref(seg, "SourceNode", start[2])
+        if stop:
+            _ref(seg, "TargetItem", stop[0])
+            _ref(seg, "TargetNode", stop[1])
+
+    # instruments
+    pifs = _comp(pm, "ProcessInstrumentationFunctions")
+    for uid, it in items.items():
+        if it["kind"] != "instrument":
+            continue
+        el = etree.SubElement(pifs, "Object", id=did[uid], type="Plant/Instrumentation.ProcessInstrumentationFunction")
+        m = re.match(r"^([A-Z])([A-Z]*)-?(.*)$", normalize_tag(it.get("tag") or "X"))
+        if m:
+            set_string(el, "ProcessInstrumentationFunctionCategory", m.group(1))
+            if m.group(2):
+                set_string(el, "ProcessInstrumentationFunctions", m.group(2))
+            if m.group(3):
+                set_string(el, "ProcessInstrumentationFunctionNumber", m.group(3))
+        loc = etree.SubElement(el, "Data", property="Location")
+        etree.SubElement(
+            loc,
+            "DataReference",
+            data=f"Plant/Enumerations.LocationClassification.{LOCATION.get(it.get('location'), 'Field')}",
+        )
+        draw(it)
+    if sheet.get("signals"):
+        report.append(
+            f"not exported yet: {len(sheet['signals'])} signal line(s) on a sheet without an original DEXPI file"
+        )
+    if sheet.get("loops"):
+        report.append(f"not exported yet: {len(sheet['loops'])} loop(s) on a sheet without an original DEXPI file")
+
+    import datetime as dt
+
+    from ... import __version__
+
+    stamp = etree.SubElement(eng, "Data", property="ExportDateTime")
+    etree.SubElement(stamp, "DateTime").text = dt.datetime.now().replace(microsecond=0).isoformat()
+    set_string(eng, "OriginatingSystemName", "schemantics-skills")
+    set_string(eng, "OriginatingSystemVendorName", "Trillion Labs")
+    set_string(eng, "OriginatingSystemVersion", __version__)
+    xml = etree.tostring(root, encoding="utf-8")
+    result = _validate(xml)
+    if not result.ok:
+        raise ExportInvalid([*result.xsd_errors, *result.model_errors])
+    return ExportResult(xml, report)

@@ -55,11 +55,14 @@ def _transform(px, py, pos, rot_deg, sx, sy, mirrored):
     return pos[0] + px * math.cos(a) - py * math.sin(a), pos[1] + px * math.sin(a) + py * math.cos(a)
 
 
-def _ellipse_points(cx, cy, rx, ry, rot, n=16):
+def _ellipse_points(cx, cy, rx, ry, rot, n=16, start=0.0, end=360.0):
     a = math.radians(rot)
     out = []
-    for i in range(n):
-        t = 2 * math.pi * i / n
+    sweep = (end - start) % 360 or 360
+    full = sweep >= 360
+    steps = n if full else max(4, int(n * sweep / 360) + 1)
+    for i in range(steps if full else steps + 1):
+        t = math.radians(start) + math.radians(sweep) * i / steps
         x, y = rx * math.cos(t), ry * math.sin(t)
         out.append((cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)))
     return out
@@ -75,8 +78,11 @@ def _shape_primitives(shape, owner, pos, rot, sx, sy, mirrored) -> list[Primitiv
         elif t in ("Ellipse", "EllipseArc"):
             c = data_points(prim, "Center")[0]
             rx, ry = data_float(prim, "HorizontalSemiAxis"), data_float(prim, "VerticalSemiAxis")
-            pts = [_transform(x, y, pos, rot, sx, sy, mirrored) for x, y in _ellipse_points(c[0], c[1], rx, ry, 0)]
-            out.append(Primitive("polyline", pts, owner, closed=True))
+            arc = t == "EllipseArc"
+            span = (data_float(prim, "StartAngle"), data_float(prim, "EndAngle")) if arc else (0.0, 360.0)
+            local_pts = _ellipse_points(c[0], c[1], rx, ry, data_float(prim, "Rotation"), 32, *span)
+            pts = [_transform(x, y, pos, rot, sx, sy, mirrored) for x, y in local_pts]
+            out.append(Primitive("polyline", pts, owner, closed=not arc))
     return out
 
 

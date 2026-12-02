@@ -103,17 +103,24 @@ def test_edit_roundtrip(ref, sheet, clone):
     assert validate_bytes(out.xml).ok
     again = project(out.xml, drawing_number="C01", existing=edited)
     d = diff_plants(as_plant(edited), as_plant(again))
-    # the new valve's drawn position comes with Task 5 (generated symbols); everything else must match now
-    structural = [c for c in d["changed"] if set(c["fields"]) != {"position"} or c["uid"] != new["uid"]]
-    assert structural == [] and all(v == [] for v in d["added"].values())
+    moved = [c for c in d["changed"] if c["uid"] == new["uid"] and set(c["fields"]) == {"position"}]
+    others = [c for c in d["changed"] if c not in moved]
+    assert others == [] and all(v == [] for v in d["added"].values())
+    for c in moved:  # symbol contain-fit may shrink the box; the centre must stay put
+        (a0, b0, a1, b1), (c0, d0, c1, d1) = (f["bbox"] for f in c["fields"]["position"])
+        assert abs((a0 + a1) / 2 - (c0 + c1) / 2) < 0.005 and abs((b0 + b1) / 2 - (d0 + d1) / 2) < 0.005
     seg_id = line["dexpi_id"]
     src = etree.fromstring(ref)
     seg = src.find(f".//Object[@id='{seg_id}']")
-    allowed = {id(seg)} | {id(a) for a in seg.iterancestors("Object")}
-    allowed |= {id(p) for p in seg.findall("Components[@property='Connections']/Object")}
+    tree = src.getroottree()
+    allowed = {tree.getpath(seg)} | {tree.getpath(a) for a in seg.iterancestors("Object")}
+    allowed |= {tree.getpath(p) for p in seg.findall("Components[@property='Connections']/Object")}
+    for container in ("Core/Diagram.Diagram", "Core/Diagram.ShapeCatalogue"):  # gain the new symbol
+        c = next(o for o in src.iter("Object") if o.get("type") == container)
+        allowed |= {tree.getpath(c)} | {tree.getpath(a) for a in c.iterancestors("Object")}
     after = c14n_objects(out.xml)
     changed = [o for o in src.iter("Object") if etree.tostring(o, method="c14n") not in after]
-    assert changed and all(id(o) in allowed for o in changed), [o.get("id") for o in changed]
+    assert changed and all(tree.getpath(o) in allowed for o in changed), [o.get("id") for o in changed]
 
 
 def test_import_rejects_non_201():

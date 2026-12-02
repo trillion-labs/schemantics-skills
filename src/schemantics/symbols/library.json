@@ -1,0 +1,33 @@
+{
+  "_comment": "Schemantics symbol library (Apache-2.0). Coordinates in millimetres, centred on (0,0), y up as in DEXPI. size = natural [w, h] in mm on an A3 (420x297) sheet.",
+  "symbols": [
+    {"name": "BALL_VALVE", "size": [8, 4], "match": ["BallValve"],
+     "primitives": [{"polyline": [[-4,-2],[-4,2],[4,-2],[4,2],[-4,-2]]}, {"ellipse": [0,0,1.1,1.1]}]},
+    {"name": "CHECK_VALVE", "size": [8, 4], "match": ["CheckValve"],
+     "primitives": [{"polyline": [[-4,-2],[-4,2],[4,-2],[4,2],[-4,-2]]}, {"polyline": [[4,-2],[4,2]]}]},
+    {"name": "BUTTERFLY_VALVE", "size": [8, 4], "match": ["ButterflyValve"],
+     "primitives": [{"polyline": [[-4,-2],[-4,2],[4,-2],[4,2],[-4,-2]]}, {"polyline": [[0,-2.5],[0,2.5]]}]},
+    {"name": "SAFETY_VALVE", "size": [6, 8], "match": ["SafetyValveOrFitting"],
+     "primitives": [{"polyline": [[-3,-4],[3,-4],[0,0],[-3,-4]]}, {"polyline": [[0,0],[-3,3],[3,0],[0,0]]}, {"polyline": [[0,0],[0,4],[-1,3],[1,2.5],[-1,2],[1,1.5]]}]},
+    {"name": "VALVE", "size": [8, 4], "match": ["Valve", "OperatedValve"],
+     "primitives": [{"polyline": [[-4,-2],[-4,2],[4,-2],[4,2],[-4,-2]]}]},
+    {"name": "PIPE_TEE", "size": [1.4, 1.4], "match": ["PipeTee"],
+     "primitives": [{"ellipse": [0,0,0.7,0.7]}]},
+    {"name": "BLIND_FLANGE", "size": [2, 5], "match": ["BlindFlange"],
+     "primitives": [{"polyline": [[-0.8,-2.5],[-0.8,2.5]]}, {"polyline": [[0.8,-2.5],[0.8,2.5]]}]},
+    {"name": "REDUCER", "size": [5, 4], "match": ["PipeReducer"],
+     "primitives": [{"polyline": [[-2.5,-2],[2.5,-1],[2.5,1],[-2.5,2],[-2.5,-2]]}]},
+    {"name": "PIPING_COMPONENT", "size": [4, 4], "match": [],
+     "primitives": [{"polyline": [[-2,-2],[2,-2],[2,2],[-2,2],[-2,-2]]}]},
+    {"name": "INSTRUMENT_CONTROL_ROOM", "size": [10, 10], "match": [],
+     "primitives": [{"polyline": [[-5,-5],[5,-5],[5,5],[-5,5],[-5,-5]]}, {"ellipse": [0,0,5,5]}, {"polyline": [[-5,0],[5,0]]}]},
+    {"name": "INSTRUMENT_FIELD", "size": [10, 10], "match": [],
+     "primitives": [{"ellipse": [0,0,5,5]}]},
+    {"name": "TANK", "size": [16, 24], "match": ["Tank", "Silo", "Vessel", "PressureVessel"],
+     "primitives": [{"polyline": [[-8,-12],[8,-12],[8,9],[0,12],[-8,9],[-8,-12]]}]},
+    {"name": "PUMP", "size": [15, 15], "match": ["Pump"],
+     "primitives": [{"ellipse": [0,0,7.5,7.5]}, {"polyline": [[0,7.5],[7.5,7.5]]}]},
+    {"name": "EQUIPMENT", "size": [20, 14], "match": [],
+     "primitives": [{"polyline": [[-10,-7],[10,-7],[10,7],[-10,7],[-10,-7]]}]}
+  ]
+}

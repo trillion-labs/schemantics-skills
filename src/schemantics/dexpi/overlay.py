@@ -142,6 +142,25 @@ class _Overlay:
         _set_ref(tail, "SourceNode", n2.get("id"))
         pipe.addnext(tail)
         self.ids = index_ids(self.root)
+        self._draw(item, new_id, (n1.get("id"), n2.get("id")))
+
+    def _draw(self, item: dict, represents: str, node_ids: tuple[str, ...] = ()) -> None:
+        """Generated symbol for an object that has no graphics in the original file."""
+        from .geometry import read_sheet
+        from .graphics.emit import ensure_shape, representation
+        from .graphics.symbols import place_symbol
+
+        geo = read_sheet(self.root)
+        extent = (geo.min_x, geo.min_y, geo.max_x, geo.max_y)
+        mm = (geo.max_x - geo.min_x, geo.max_y - geo.min_y)
+        placement = place_symbol(item["class"], item["position"]["bbox"], item["kind"], item.get("location"), mm)
+        catalogue = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.ShapeCatalogue")
+        tpl = next(iter(self.root.iter("Data")), None)
+        tpl = next((d for d in self.root.iter("Data") if d.get("property") == "Stroke"), None)
+        shape_id = ensure_shape(catalogue, placement, tpl)
+        dia = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.Diagram")
+        groups = dia.find("Components[@property='Groups']")
+        groups.append(representation(represents, shape_id, placement, extent, node_ids))
 
 
 def _set_ref(obj, prop: str, target: str) -> None:
