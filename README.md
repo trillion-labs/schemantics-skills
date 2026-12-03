@@ -18,24 +18,18 @@ Everything runs on your computer. No API keys: the chat box uses your own Claude
 
 Requires [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/).
 
-### From the marketplace · coming soon
+In Claude Code:
 
 ```text
 /plugin marketplace add trillion-labs/schemantics-skills
 /plugin install schemantics-skills@schemantics-skills
 ```
 
-### For now: from a local copy
+To try the example below, also clone the repository:
 
 ```bash
-git clone git@github.com:trillion-labs/schemantics-skills.git
-```
-
-Then in Claude Code, from the folder that contains the clone:
-
-```text
-/plugin marketplace add ./schemantics-skills
-/plugin install schemantics-skills@schemantics-skills
+git clone https://github.com/trillion-labs/schemantics-skills.git
+cd schemantics-skills
 ```
 
 ## Quick start

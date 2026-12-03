@@ -2,6 +2,18 @@
   "name": "schemantics-skills",
   "version": "0.1.0",
   "description": "Turn P&IDs into a versioned plant model: DEXPI 2.0.1 import/export, a drawing viewer with chat, and numbered revisions for MOC.",
+  "author": {
+    "name": "Trillion Labs",
+    "url": "https://github.com/trillion-labs"
+  },
+  "homepage": "https://github.com/trillion-labs/schemantics-skills",
+  "repository": "https://github.com/trillion-labs/schemantics-skills",
   "license": "Apache-2.0",
-  "keywords": ["p&id", "dexpi", "moc", "process-engineering", "process-safety"]
+  "keywords": [
+    "p&id",
+    "dexpi",
+    "moc",
+    "process-engineering",
+    "process-safety"
+  ]
 }

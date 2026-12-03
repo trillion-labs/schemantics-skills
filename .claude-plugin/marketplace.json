@@ -1,7 +1,17 @@
 {
   "name": "schemantics-skills",
-  "owner": {"name": "Trillion Labs"},
+  "owner": {
+    "name": "Trillion Labs"
+  },
+  "description": "Trillion Labs plugins for process engineering: P&ID version control and MOC.",
   "plugins": [
-    {"name": "schemantics-skills", "source": "./", "description": "P&ID to DEXPI, drawing viewer with chat, numbered revisions for MOC."}
+    {
+      "name": "schemantics-skills",
+      "source": "./",
+      "description": "P&ID to DEXPI, drawing viewer with chat, numbered revisions for MOC.",
+      "author": {
+        "name": "Trillion Labs"
+      }
+    }
   ]
 }
