@@ -1,6 +1,6 @@
 {
   "name": "schemantics-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn P&IDs into a versioned plant model: DEXPI 2.0.1 import/export, a drawing viewer with chat, and numbered revisions for MOC.",
   "author": {
     "name": "Trillion Labs",
