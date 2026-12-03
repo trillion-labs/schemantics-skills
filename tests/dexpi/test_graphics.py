@@ -12,7 +12,7 @@ from schemantics.dexpi.overlay import export_sheet
 from schemantics.dexpi.project import project
 from schemantics._vendor.pidkg.validate import validate_bytes
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 NEW_UID = "01JF3KA0000000007Q2M9XK4BD"
 
 

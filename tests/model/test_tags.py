@@ -10,7 +10,7 @@ from schemantics.model.plant import AmbiguousRef, Plant
 from schemantics.model.validate import validate
 from tests.conftest import minimal_sheet
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
 
 @pytest.fixture

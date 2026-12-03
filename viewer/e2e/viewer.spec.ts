@@ -14,7 +14,7 @@ let root = "";
 test.beforeAll(async () => {
   root = join(mkdtempSync(join(tmpdir(), "schemantics-e2e-")), "plant");
   execFileSync(BIN, ["init", "E2E plant", "--root", root]);
-  execFileSync(BIN, ["import-dexpi", join(REPO, "tests/fixtures/dexpi/reference_pid.xml"), "--unit", "area-47", "--root", root]);
+  execFileSync(BIN, ["import-dexpi", join(REPO, "examples/dexpi-reference-pid.xml"), "--unit", "area-47", "--root", root]);
   const agent = JSON.stringify(["python3", join(REPO, "tests/e2e/stub_agent.py")]);
   server = spawn(BIN, ["view", "--root", root, "--no-browser", "--agent", agent], { stdio: ["ignore", "pipe", "inherit"] });
   url = await new Promise<string>((ok, fail) => {

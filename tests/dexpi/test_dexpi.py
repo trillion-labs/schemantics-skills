@@ -12,7 +12,7 @@ from schemantics.model.plant import Plant
 from schemantics.model.validate import validate
 from schemantics._vendor.pidkg.validate import validate_bytes
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 REL = "units/u/c01.plant.yaml"
 
 

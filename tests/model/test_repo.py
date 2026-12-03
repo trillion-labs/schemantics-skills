@@ -131,7 +131,7 @@ def test_revise_refuses_a_modified_original_dexpi_file(tmp_path):
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])
-    ref = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+    ref = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
     main(["import-dexpi", str(ref), "--unit", "a", "--root", str(root)])
     main(["change", "set-attribute", "P4711", "name", "Feed", "--root", str(root)])
     src = next((root / "units").rglob("*.dexpi-source.xml"))

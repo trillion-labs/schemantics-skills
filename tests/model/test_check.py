@@ -10,7 +10,7 @@ from schemantics.model.check import check_plant
 from schemantics.model.plant import Plant
 from tests.conftest import U, minimal_sheet
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
 
 def plant_of(*sheets):

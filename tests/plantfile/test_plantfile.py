@@ -46,7 +46,7 @@ def test_tags_with_quotes_and_unicode_round_trip():
 
 
 def test_reference_pid_ids_unique_and_references_resolve():
-    ref = (Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml").read_bytes()
+    ref = (Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml").read_bytes()
     got = to_plantfile(ref, doc_name="ref.xml", plant={"id": "p", "name": "p"}, revision={"number": 1})
     ids = [o["id"] for o in got["objects"]] + [c["id"] for c in got["connections"]]
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})[:5]
@@ -95,7 +95,16 @@ def test_cli_export_plantfile_from_dexpi_is_confirmed(tmp_path, capsys):
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])
-    main(["import-dexpi", str(FIX.parent / "dexpi" / "reference_pid.xml"), "--unit", "a", "--root", str(root)])
+    main(
+        [
+            "import-dexpi",
+            str(FIX.parents[2] / "examples" / "dexpi-reference-pid.xml"),
+            "--unit",
+            "a",
+            "--root",
+            str(root),
+        ]
+    )
     out = tmp_path / "x.plant.yaml"
     assert main(["export", "123/A93", "-o", str(out), "--format", "plantfile", "--root", str(root)]) == 0
     pf = yaml.safe_load(out.read_text())

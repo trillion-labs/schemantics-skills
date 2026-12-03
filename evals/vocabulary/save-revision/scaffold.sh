@@ -9,4 +9,4 @@ if [ -z "$plugin" ]; then
 fi
 [ -x "$plugin/bin/schemantics" ] || { echo "scaffold: plugin not found (script at $0, cwd $(pwd), env: $(env | grep -i -E 'plugin|eval' | tr '\n' ' '))" >&2; exit 1; }
 "$plugin/bin/schemantics" init "Demo plant" --root . >/dev/null
-"$plugin/bin/schemantics" import-dexpi "$plugin/tests/fixtures/dexpi/reference_pid.xml" --unit area-47 --root . >/dev/null
+"$plugin/bin/schemantics" import-dexpi "$plugin/examples/dexpi-reference-pid.xml" --unit area-47 --root . >/dev/null

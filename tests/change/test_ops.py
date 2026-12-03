@@ -9,7 +9,7 @@ from schemantics.model.plant import Plant, UnknownRef
 from schemantics.model.sources import SourceModified
 from schemantics.strings import BANNED
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
 
 @pytest.fixture

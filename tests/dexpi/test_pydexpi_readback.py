@@ -9,7 +9,7 @@ from schemantics.dexpi.overlay import export_sheet
 from schemantics.dexpi.project import project
 
 pydexpi_loaders = pytest.importorskip("pydexpi.loaders")
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
 
 def counts(xml: bytes) -> tuple[int, int, int]:

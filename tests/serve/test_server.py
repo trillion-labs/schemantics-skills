@@ -12,7 +12,7 @@ from schemantics.cli import main
 from schemantics.model.plant import Plant
 from schemantics.serve import serve
 
-REF = Path(__file__).resolve().parents[1] / "fixtures" / "dexpi" / "reference_pid.xml"
+REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
 
 @pytest.fixture(scope="module")

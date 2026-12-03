@@ -8,6 +8,8 @@
   },
   "homepage": "https://github.com/trillion-labs/schemantics-skills",
   "repository": "https://github.com/trillion-labs/schemantics-skills",
+  "documentationUrl": "https://github.com/trillion-labs/schemantics-skills#readme",
+  "supportUrl": "https://github.com/trillion-labs/schemantics-skills/issues",
   "license": "Apache-2.0",
   "keywords": [
     "p&id",
