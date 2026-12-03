@@ -51,7 +51,7 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 #inner img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
 #inner svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #inner .ink,#inner .pipe{fill:none;stroke:var(--ink);stroke-width:.9;vector-effect:non-scaling-stroke}
-#inner text{fill:var(--ink);font-family:var(--mono)}
+#inner text{fill:var(--ink);font-family:var(--sans)}
 #inner g[data-uid]{cursor:pointer}
 #inner g[data-uid]:hover .ink,#inner g[data-uid]:hover .pipe{stroke:var(--blue)}
 #inner g[data-uid].sel .ink,#inner g[data-uid].sel .pipe{stroke:var(--blue);stroke-width:2.2}

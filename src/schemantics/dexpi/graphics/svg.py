@@ -74,7 +74,9 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
                 align = p.extra.get("align", "CenterCenter")
                 hx = next((v for key, v in ALIGN_X.items() if align.startswith(key)), "middle")
                 vy = next((v for key, v in ALIGN_Y.items() if align.endswith(key)), "central")
-                rot = f' transform="rotate({_fmt(-p.rotation)} {_fmt(x)} {_fmt(y)})"' if p.rotation else ""
+                rot = (
+                    f' transform="rotate({_fmt(p.rotation)} {_fmt(x)} {_fmt(y)})"' if p.rotation else ""
+                )  # clockwise, as in DEXPI
                 groups.setdefault(uid, []).append(
                     f'<text x="{_fmt(x)}" y="{_fmt(y)}" font-size="{_fmt(p.size * k)}" text-anchor="{hx}" '
                     f'dominant-baseline="{vy}"{rot}>{escape(p.text)}</text>'

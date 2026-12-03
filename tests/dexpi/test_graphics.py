@@ -54,13 +54,19 @@ def test_reference_svg_has_every_object(ref, sheet):
     assert len(root.findall(".//{http://www.w3.org/2000/svg}text")) > 100
 
 
-def test_svg_text_is_upright(ref, sheet):
-    """DEXPI y points up; the title block text 'DEXPI' must render near the bottom of the sheet."""
+def test_svg_is_not_flipped(ref, sheet):
+    """DEXPI 2.0 y points down: as in the spec's own rendering of the reference P&ID, the title block and the
+    equipment data tables sit at the bottom of the sheet, and each table label sits inside its row."""
     svg = render_svg(ref, sheet)
     w, h = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
     root = etree.fromstring(svg.encode())
-    ys = [float(t.get("y")) for t in root.iter("{http://www.w3.org/2000/svg}text") if (t.text or "").strip() == "1"]
-    assert ys and max(ys) > h * 0.9
+    texts = {}
+    for t in root.iter("{http://www.w3.org/2000/svg}text"):
+        texts.setdefault((t.text or "").strip(), t)  # first one drawn: the leftmost table
+    assert float(texts["DEXPI example PID"].get("y")) > h * 0.8
+    label = texts["Design Speed / Design Power max. Diam. Wheel"]
+    assert float(label.get("y")) > h * 0.8 and float(label.get("x")) < w * 0.2
+    assert label.get("text-anchor") == "start" and label.get("dominant-baseline") == "auto"
 
 
 def test_place_symbol_contain_fit():

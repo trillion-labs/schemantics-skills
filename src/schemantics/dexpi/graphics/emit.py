@@ -51,13 +51,13 @@ def shape_object(shape_id: str, sym_name: str, prims: list[dict], stroke_tpl=Non
             o = etree.SubElement(comps, "Object", type="Core/Diagram.PolyLine")
             d = etree.SubElement(o, "Data", property="Points")
             for x, y in prim["polyline"]:
-                d.append(point(x, y))
+                d.append(point(x, -y))  # library symbols are drawn y up; DEXPI y points down
             o.append(stroke(stroke_tpl))
         elif "ellipse" in prim:
             cx, cy, rx, ry = prim["ellipse"]
             o = etree.SubElement(comps, "Object", type="Core/Diagram.Ellipse")
             c = etree.SubElement(o, "Data", property="Center")
-            c.append(point(cx, cy))
+            c.append(point(cx, -cy))
             fs = etree.SubElement(o, "Data", property="FillStyle")
             etree.SubElement(fs, "DataReference", data="Core/Diagram.FillStyle.Transparent")
             data(o, "HorizontalSemiAxis", double(rx))
@@ -80,9 +80,9 @@ def ensure_shape(catalogue, placement: Placement, stroke_tpl=None) -> str:
 
 
 def to_mm(nx: float, ny: float, extent=(0.0, 0.0) + SHEET_MM) -> tuple[float, float]:
-    """Normalized (y down) -> DEXPI sheet millimetres (y up). extent = (min_x, min_y, max_x, max_y)."""
+    """Normalized (y down) -> DEXPI sheet millimetres (y down too). extent = (min_x, min_y, max_x, max_y)."""
     x0, y0, x1, y1 = extent
-    return x0 + nx * (x1 - x0), y1 - ny * (y1 - y0)
+    return x0 + nx * (x1 - x0), y0 + ny * (y1 - y0)
 
 
 def representation(represents: str, shape_id: str, placement: Placement, extent, node_ids: tuple[str, ...] = ()):
@@ -101,7 +101,9 @@ def representation(represents: str, shape_id: str, placement: Placement, extent,
         etree.SubElement(pos, "References", objects=f"#{nid}", property="Node")
         pd = etree.SubElement(pos, "Data", property="Position")
         sign = -1 if k == 0 else 1
-        pd.append(point(cx + sign * half * math.cos(rad), cy + sign * half * math.sin(rad)))
+        pd.append(
+            point(cx + sign * half * math.cos(rad), cy - sign * half * math.sin(rad))
+        )  # rotation is anticlockwise
         etree.SubElement(ng, "References", objects=f"#{nid}", property="Represents")
     static = etree.SubElement(groups, "Object", type="Core/Diagram.Static")
     els = etree.SubElement(static, "Components", property="Elements")
@@ -110,7 +112,7 @@ def representation(represents: str, shape_id: str, placement: Placement, extent,
     etree.SubElement(mirrored, "Boolean").text = "false"
     p = etree.SubElement(su, "Data", property="Position")
     p.append(point(cx, cy))
-    data(su, "Rotation", double(placement.rotation))
+    data(su, "Rotation", double(-placement.rotation))  # Placement turns anticlockwise; DEXPI angles are clockwise
     data(su, "ScaleX", double(placement.scale))
     data(su, "ScaleY", double(placement.scale))
     etree.SubElement(su, "References", objects=f"#{shape_id}", property="Shape")
