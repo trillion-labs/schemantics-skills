@@ -8,7 +8,7 @@
     {
       "name": "schemantics-skills",
       "source": "./",
-      "description": "P&ID to DEXPI, drawing viewer with chat, numbered revisions for MOC.",
+      "description": "Manage change on P&IDs: DEXPI 2.0.1 and scanned drawings, checked edits, numbered revisions, DEXPI export.",
       "author": {
         "name": "Trillion Labs"
       }

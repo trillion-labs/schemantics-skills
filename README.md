@@ -14,6 +14,10 @@ Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling C
 
 Everything runs on your computer. No API keys: the chat box uses your own Claude Code sign-in.
 
+**Where it runs:** Claude Code on macOS, Linux or Windows. The skills drive a local command-line tool and a local viewer, so the plugin does not work in Claude on the web or in Cowork.
+
+**Your data:** plant files, drawings and revisions stay in the plant folder you choose. The viewer listens only on this computer (`127.0.0.1`) and needs a per-session token. The plugin sends nothing to other services; the only thing that leaves your computer is what your own Claude Code session sends to Claude, as with any Claude Code work.
+
 ## Install
 
 Requires [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/).
