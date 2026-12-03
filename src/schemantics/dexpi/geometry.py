@@ -31,9 +31,9 @@ class Sheet:
     primitives: list[Primitive]
 
     def normalize(self, x: float, y: float) -> tuple[float, float]:
-        """DEXPI y points up; normalized y points down (0 = top)."""
+        """DEXPI 2.0 y points down, as does normalized y (0 = top). Spec: Core/Diagram, Coordinate System."""
         w, h = self.max_x - self.min_x, self.max_y - self.min_y
-        return (x - self.min_x) / w, (self.max_y - y) / h
+        return (x - self.min_x) / w, (y - self.min_y) / h
 
 
 def _owner(el) -> str | None:

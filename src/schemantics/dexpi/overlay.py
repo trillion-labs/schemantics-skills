@@ -278,7 +278,7 @@ class _Overlay:
         geo = read_sheet(self.root)
         (a0, b0, a1, b1), (c0, d0, c1, d1) = self.base[uid]["position"]["bbox"], self.objs[uid]["position"]["bbox"]
         dx = ((c0 + c1) - (a0 + a1)) / 2 * (geo.max_x - geo.min_x)
-        dy = -((d0 + d1) - (b0 + b1)) / 2 * (geo.max_y - geo.min_y)  # DEXPI y points up
+        dy = ((d0 + d1) - (b0 + b1)) / 2 * (geo.max_y - geo.min_y)  # DEXPI y points down, like normalized y
         for g in groups:
             for agg in g.iter("AggregatedDataValue"):
                 if agg.get("type") != "Core/Diagram.Point":
