@@ -149,6 +149,7 @@ function drawSheet(keepView: boolean) {
   inner.style.height = sheetSize.h + "px";
   const img = data.drawings[current] ? `<img alt="${esc(sheet.sheet.drawing_number)}" src="${esc(data.drawings[current])}">` : "";
   inner.innerHTML = img + svgText;
+  inner.classList.toggle("on-scan", !!img); // the read model is drawn faintly over the original sheet
   const svg = inner.querySelector("svg");
   if (!svg) return;
   svg.setAttribute("data-testid", "sheet-svg");

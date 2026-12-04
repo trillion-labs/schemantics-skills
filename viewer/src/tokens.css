@@ -57,6 +57,9 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 #inner g[data-uid].sel .ink,#inner g[data-uid].sel .pipe{stroke:var(--blue);stroke-width:2.2}
 #inner g[data-uid].sel text{fill:var(--blue)}
 #inner g.changed .ink,#inner g.changed .pipe{stroke:var(--rev);stroke-width:1.8}
+#inner.on-scan g[data-uid]:not(.changed):not(.sel):not(:hover){opacity:.28}
+#inner.on-scan g[data-uid]:not(.changed) .ink,#inner.on-scan g[data-uid]:not(.changed) .pipe{stroke:var(--blue)}
+#inner.on-scan g[data-uid]:not(.changed) text{fill:var(--blue)}
 #inner g.changed text{fill:var(--rev);font-weight:600}
 #inner .cloud{fill:none;stroke:var(--rev);stroke-width:1.4;vector-effect:non-scaling-stroke}
 #inner .delta{fill:var(--sheet);stroke:var(--rev);stroke-width:1.4;vector-effect:non-scaling-stroke}

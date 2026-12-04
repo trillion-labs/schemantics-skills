@@ -131,15 +131,37 @@ def insert_in_line(
         items = {i["uid"]: i for i in sheet["items"]}
         host = items[ln["path"][idx - 1]] if idx > 0 else (items.get(ln["from"].get("item")) or items[ln["path"][0]])
         hb = host["position"]["bbox"]
-        vertical = (hb[3] - hb[1]) > (hb[2] - hb[0])
+        nxt_uid = ln["path"][idx] if idx < len(ln["path"]) else ln["to"].get("item")
+        nb = (items.get(nxt_uid) or {}).get("position", {}).get("bbox") if nxt_uid else None
         w, h = default_size(cls, "piping_component")
-        if vertical:
-            w, h = h, w
-        cx, cy = _center(hb)
-        if vertical:
-            cy = hb[3] + GAP + h / 2
+        if nb:  # between the host and the next item on the pipe, along the pipe, covering neither
+            (hx, hy), (nx, ny) = _center(hb), _center(nb)
+            hw, hh = hb[2] - hb[0], hb[3] - hb[1]
+            # a valve's own shape shows the pipe direction; an instrument bubble's box doesn't
+            elongated = host["kind"] == "piping_component" and max(hw, hh) > 1.3 * min(hw, hh)
+            vertical = hh > hw if elongated else abs(ny - hy) > abs(nx - hx)
+            if vertical:
+                w, h = h, w
+                lo, hi = (hb[3], nb[1]) if ny > hy else (nb[3], hb[1])
+                room = hi - lo
+                if room > 0:
+                    h = min(h, room * 0.8)
+                cx, cy = hx, (lo + hi) / 2 if room > 0 else hb[3] + GAP + h / 2
+            else:
+                lo, hi = (hb[2], nb[0]) if nx > hx else (nb[2], hb[0])
+                room = hi - lo
+                if room > 0:
+                    w = min(w, room * 0.8)
+                cx, cy = (lo + hi) / 2 if room > 0 else hb[2] + GAP + w / 2, hy
         else:
-            cx = hb[2] + GAP + w / 2
+            vertical = (hb[3] - hb[1]) > (hb[2] - hb[0])
+            if vertical:
+                w, h = h, w
+            cx, cy = _center(hb)
+            if vertical:
+                cy = hb[3] + GAP + h / 2
+            else:
+                cx = hb[2] + GAP + w / 2
         new = {
             "uid": new_uid(),
             "kind": "piping_component",
