@@ -1,6 +1,8 @@
 name: evals
 # Weekly wording eval: Claude's replies to engineers must not use version-control words.
 # Needs a Claude Code credential (repository secret CLAUDE_CODE_OAUTH_TOKEN); skipped without it.
+permissions:
+  contents: read
 on:
   schedule: [{ cron: "0 6 * * 1" }]
   workflow_dispatch:
@@ -13,12 +15,12 @@ jobs:
       - name: Skip without a Claude credential
         if: env.CLAUDE_CODE_OAUTH_TOKEN == ''
         run: echo "No CLAUDE_CODE_OAUTH_TOKEN secret; skipping the eval."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
       - if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g @anthropic-ai/claude-code@2.1.330
       - if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
         run: >
           claude plugin eval . --eval-dir evals/vocabulary --scaffold --trust-plugin --no-publish

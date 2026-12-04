@@ -1,0 +1,17 @@
+# Changes to these paths need a maintainer's review (branch protection requires code owner review).
+# What runs in CI and the review rules
+/.github/                 @usik-luke-trl @juyoung-trl
+/REVIEW.md                @usik-luke-trl @juyoung-trl
+/AGENTS.md                @usik-luke-trl @juyoung-trl
+/CLAUDE.md                @usik-luke-trl @juyoung-trl
+/.pre-commit-config.yaml  @usik-luke-trl @juyoung-trl
+# What runs on users' computers and what the directory publishes
+/bin/                     @usik-luke-trl @juyoung-trl
+/.claude-plugin/          @usik-luke-trl @juyoung-trl
+/pyproject.toml           @usik-luke-trl @juyoung-trl
+/uv.lock                  @usik-luke-trl @juyoung-trl
+/viewer/package.json      @usik-luke-trl @juyoung-trl
+/viewer/package-lock.json @usik-luke-trl @juyoung-trl
+# Legal
+/LICENSE                  @usik-luke-trl @juyoung-trl
+/NOTICE                   @usik-luke-trl @juyoung-trl

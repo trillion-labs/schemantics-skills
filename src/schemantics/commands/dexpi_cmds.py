@@ -13,6 +13,7 @@ from ..dexpi.project import WrongDexpiVersion, project
 from ..dexpi.xml import data_str, parse
 from ..model.changeset import ChangeSet
 from ..model.lock import plant_lock
+from ..model.paths import inside_plant
 from ..model.plant import Plant, UnknownRef, dump_yaml, normalize_tag
 from ..model.repo import record_revision, rev_tag, tag_exists
 from ..model.sources import check_sources, source_hashes_after
@@ -36,7 +37,7 @@ def import_clash(root: Path, index: dict, rels: list[str], drawings: list[str]) 
     """The drawing an import would overwrite or collide with, or None (review C2)."""
     taken = {r for u in index.get("units") or [] for r in u.get("sheets") or []}
     for rel, drawing in zip(rels, drawings):
-        if rel in taken or (root / rel).exists() or tag_exists(root, rev_tag(drawing, "0")):
+        if rel in taken or inside_plant(root, rel).exists() or tag_exists(root, rev_tag(drawing, "0")):
             return drawing
     return None
 
