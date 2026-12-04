@@ -1,7 +1,7 @@
 {
   "name": "schemantics-skills",
-  "version": "0.1.0",
-  "description": "Turn P&IDs into a versioned plant model: DEXPI 2.0.1 import/export, a drawing viewer with chat, and numbered revisions for MOC.",
+  "version": "0.2.0",
+  "description": "Manage change on P&IDs with Claude: import DEXPI 2.0.1 files or scanned drawings, make checked edits in plain words, save numbered revisions with clouds on the drawing, and export valid DEXPI. Runs locally in Claude Code.",
   "author": {
     "name": "Trillion Labs",
     "url": "https://github.com/trillion-labs"
@@ -15,7 +15,9 @@
     "p&id",
     "dexpi",
     "moc",
+    "management-of-change",
     "process-engineering",
-    "process-safety"
+    "process-safety",
+    "engineering-drawings"
   ]
 }

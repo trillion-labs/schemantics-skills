@@ -1,4 +1,6 @@
+import json
 import subprocess
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,4 +20,12 @@ def test_launcher_prints_help():
 def test_version():
     result = run("--version")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "schemantics 0.1.0"
+    assert result.stdout.strip() == "schemantics 0.2.0"
+
+
+def test_versions_agree():
+    """plugin.json decides whether `claude plugin update` sees a new release; keep it in step with the package."""
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    package = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    cli = run("--version").stdout.strip().removeprefix("schemantics ")
+    assert plugin == package == cli

@@ -1,6 +1,6 @@
 [project]
 name = "schemantics"
-version = "0.1.0"
+version = "0.2.0"
 description = "Version control and visualisation for MOC on P&IDs (DEXPI 2.0.1)"
 readme = "README.md"
 license = "Apache-2.0"

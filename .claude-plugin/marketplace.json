@@ -8,7 +8,6 @@
     {
       "name": "schemantics-skills",
       "source": "./",
-      "description": "P&ID to DEXPI, drawing viewer with chat, numbered revisions for MOC.",
       "author": {
         "name": "Trillion Labs"
       }

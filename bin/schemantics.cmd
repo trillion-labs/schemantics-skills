@@ -1,2 +1,2 @@
 @echo off
-uv run --quiet --project "%~dp0.." schemantics %*
+uv run --quiet --frozen --no-dev --project "%~dp0.." schemantics %*
