@@ -82,6 +82,7 @@ class Server:
     agent_timeout: float = AGENT_TIMEOUT
     busy: threading.Lock = field(default_factory=threading.Lock)
     stopping: threading.Event = field(default_factory=threading.Event)
+    page_cache: dict = field(default_factory=dict)  # (pdf path, mtime, page) -> PNG bytes
 
     @property
     def cookie_name(self) -> str:
@@ -100,6 +101,23 @@ class Server:
 
 
 # ---------- plant data ----------
+
+
+def render_pdf_page_png(path: Path, page: int, width: int = 3000) -> bytes:
+    """Render one page (1-based) of a PDF as PNG, about `width` pixels wide."""
+    import io
+
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument(str(path))
+    try:
+        pg = pdf[max(0, min(page, len(pdf)) - 1)]
+        img = pg.render(scale=width / pg.get_width()).to_pil()
+    finally:
+        pdf.close()
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 def _source_bytes(root: Path, sheet: dict) -> bytes | None:
@@ -123,7 +141,8 @@ def plant_data(root: Path) -> dict:
     for uid, s in sheets.items():
         f = s["sheet"]["source"].get("file")
         if s["sheet"]["source"].get("kind") != "dexpi" and f:
-            drawings[uid] = f"/drawings/{uid}{Path(f).suffix.lower()}"
+            suffix = Path(f).suffix.lower()
+            drawings[uid] = f"/drawings/{uid}{'.png' if suffix == '.pdf' else suffix}"  # a PDF page is sent as PNG
     try:
         diff = diff_worktree(root)
     except Exception:
@@ -462,6 +481,8 @@ def _handler(srv_ref: list[Server]):
             path = (self.srv.root / f).resolve() if f else None
             if not path or not path.is_file() or self.srv.root.resolve() not in path.parents:
                 return self._send(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+            if path.suffix.lower() == ".pdf" and name.lower().endswith(".png"):
+                return self._pdf_page(path, int(found[1]["sheet"]["source"].get("page") or 1))
             st = path.stat()
             etag = '"' + hashlib.sha1(f"{st.st_size}-{st.st_mtime_ns}".encode()).hexdigest() + '"'
             if self.headers.get("If-None-Match") == etag:
@@ -490,6 +511,16 @@ def _handler(srv_ref: list[Server]):
                 while chunk := fh.read(CHUNK):
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
             self.wfile.write(b"0\r\n\r\n")
+
+        def _pdf_page(self, path: Path, page: int) -> None:
+            """One page of a PDF as PNG: a browser can't show a PDF in an image (cached per file and page)."""
+            st = path.stat()
+            key = (str(path), st.st_mtime_ns, page)
+            png = self.srv.page_cache.get(key)
+            if png is None:
+                png = render_pdf_page_png(path, page)
+                self.srv.page_cache[key] = png
+            self._send(HTTPStatus.OK, png, "image/png", {"Cache-Control": "private, max-age=0, must-revalidate"})
 
         def _export(self, uid: str) -> None:
             found = self._sheet(uid)

@@ -10,9 +10,14 @@ from ...model.plant import normalize_tag
 from ..classes import UNCLASSIFIED_SUPER, component_number_property, qualified
 from ..ids import mint_dexpi_id
 from ..xml import set_string
-from .emit import ensure_shape, representation
+from .emit import ensure_shape, point, representation, to_mm
 from .symbols import SHEET_MM, place_symbol
 
+PIPE_STROKE = """<Data property="Stroke"><AggregatedDataValue type="Core/Diagram.Stroke">
+<Data property="Color"><AggregatedDataValue type="Core/Diagram.Color"><Data property="B"><Integer>0</Integer></Data>
+<Data property="G"><Integer>0</Integer></Data><Data property="R"><Integer>0</Integer></Data></AggregatedDataValue></Data>
+<Data property="DashStyle"><DataReference data="Core/Diagram.DashStyle.Solid"/></Data>
+<Data property="Width"><Double>0.5</Double></Data></AggregatedDataValue></Data>"""
 HEADER = """<Model name="schemantics" uri="https://schemantics.ai/plant">
   <Import prefix="Core" source="https://data.dexpi.org/models/2.0.1/Core.xml"/>
   <Import prefix="Plant" source="https://data.dexpi.org/models/2.0.1/Plant.xml"/>
@@ -58,6 +63,19 @@ def _ident(s: str) -> str:
     return s if re.match(r"[A-Za-z_]", s) else f"_{s}"
 
 
+def _segment_id(line: dict, k: int) -> str:
+    return _ident(line.get("dexpi_id") or f"Segment_{k}")
+
+
+def fresh_object_ids(sheet: dict) -> dict[str, str]:
+    """DEXPI id -> plant uid for the objects export_fresh writes (items and pipe segments), so a drawing made from
+    the export can be matched back to the plant."""
+    out = {_ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], i["uid"])): i["uid"] for i in sheet.get("items") or []}
+    for k, line in enumerate(sheet.get("lines") or [], start=1):
+        out[_segment_id(line, k)] = line["uid"]
+    return out
+
+
 def export_fresh(sheet: dict):
     from ..._vendor.pidkg.validate import validate_bytes as _validate
     from ..overlay import ExportInvalid, ExportResult
@@ -86,7 +104,8 @@ def export_fresh(sheet: dict):
     extent = (0.0, 0.0) + SHEET_MM
 
     items = {i["uid"]: i for i in sheet["items"]}
-    did = {uid: _ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], uid)) for uid, i in items.items()}
+    ids = fresh_object_ids(sheet)
+    did = {uid: dexpi_id for dexpi_id, uid in ids.items() if uid in items}
     node_of: dict[str, list[str]] = {}
     nozzle_count: dict[str, int] = {}
 
@@ -131,7 +150,7 @@ def export_fresh(sheet: dict):
         seg = etree.SubElement(
             _comp(sys_el, "Segments"),
             "Object",
-            id=_ident(line.get("dexpi_id") or f"Segment_{k}"),
+            id=_segment_id(line, k),
             type="Plant/Piping.PipingNetworkSegment",
         )
         seg_items = _comp(seg, "Items")
@@ -203,6 +222,16 @@ def export_fresh(sheet: dict):
         if stop:
             _ref(seg, "TargetItem", stop[0])
             _ref(seg, "TargetNode", stop[1])
+        pts = pipe_points(line, sheet, items)
+        if len(pts) >= 2:  # the pipe as drawn: one connector line representing the segment
+            g = etree.SubElement(groups, "Object", type="Core/Diagram.RepresentationGroup")
+            static = etree.SubElement(_comp(g, "Groups"), "Object", type="Core/Diagram.Static")
+            cl = etree.SubElement(_comp(static, "Elements"), "Object", type="Core/Diagram.ConnectorLine")
+            inner = etree.SubElement(cl, "Data", property="InnerPoints")
+            for x, y in pts:
+                inner.append(point(*to_mm(x, y, extent)))
+            cl.append(etree.fromstring(PIPE_STROKE))
+            _ref(g, "Represents", seg.get("id"))
 
     # instruments
     pifs = _comp(pm, "ProcessInstrumentationFunctions")
@@ -257,3 +286,38 @@ def export_fresh(sheet: dict):
     if not result.ok:
         raise ExportInvalid([*result.xsd_errors, *result.model_errors])
     return ExportResult(xml, report)
+
+
+def _centre(bbox) -> tuple[float, float]:
+    return (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+
+
+def pipe_points(line: dict, sheet: dict, items: dict) -> list[tuple[float, float]]:
+    """Where a pipe runs on the sheet (normalized, y down): the route read from the drawing if there is one,
+    otherwise through its ends and in-line items in flow order, with right-angle bends."""
+    if line.get("route") and len(line["route"]) >= 2:
+        return [tuple(p) for p in line["route"]]
+    ends = {o["uid"]: o for k in ("connectors", "boundaries") for o in sheet.get(k) or []}
+    lines = {ln["uid"]: ln for ln in sheet.get("lines") or []}
+
+    def at(ref: dict, seen: frozenset = frozenset()) -> tuple[float, float] | None:
+        uid = ref.get("item") or ref.get("connector") or ref.get("boundary")
+        obj = items.get(uid) or ends.get(uid)
+        if obj and (obj.get("position") or {}).get("bbox"):
+            return _centre(obj["position"]["bbox"])
+        if ref.get("after") in items:
+            return _centre(items[ref["after"]]["position"]["bbox"])
+        other = lines.get(ref.get("line"))
+        if other and other["uid"] not in seen:  # a tee: where the other pipe starts
+            return at(other["from"], seen | {other["uid"]})
+        return None
+
+    stops = [at(line["from"])] + [_centre(items[u]["position"]["bbox"]) for u in line.get("path") or [] if u in items]
+    stops = [p for p in stops + [at(line["to"])] if p is not None]
+    out: list[tuple[float, float]] = []
+    for p in stops:
+        if out and abs(p[0] - out[-1][0]) > 1e-6 and abs(p[1] - out[-1][1]) > 1e-6:
+            out.append((p[0], out[-1][1]))  # across, then down
+        if not out or p != out[-1]:
+            out.append(p)
+    return out

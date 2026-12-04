@@ -165,3 +165,27 @@ def test_cli_insert_wording(plant, capsys):
     )
     out = capsys.readouterr().out
     assert "V-120" in out and not BANNED.search(out)
+
+
+def test_inserted_valve_goes_between_its_neighbours_without_covering_them(tmp_path):
+    """Real-sheet benchmark: a valve inserted after a flowmeter landed on top of the meter's bubble."""
+    import shutil
+
+    mini = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
+    work = tmp_path / "work"
+    shutil.copytree(mini / "extract", work / "extract")
+    (work / "extract" / "page_02.json").unlink()
+    pdf = tmp_path / "PID-100.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    root = tmp_path / "plant"
+    assert main(["init", "T", "--root", str(root)]) == 0
+    assert main(["import-pages", str(work), "--unit", "u", "--drawing", str(pdf), "--root", str(root)]) == 0
+    ops.insert_in_line(root, line="FT-101", after="FT-101", cls="BallValve", tag="V-9")
+    ft, new = item(root, "FT-101")["position"]["bbox"], item(root, "V-9")["position"]["bbox"]
+    fv = item(root, "FV-101")["position"]["bbox"]
+
+    def overlaps(a, b):
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+    assert not overlaps(new, ft) and not overlaps(new, fv)
+    assert ft[2] <= new[0] and new[2] <= fv[0]  # on the pipe, between the two
