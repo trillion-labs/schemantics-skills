@@ -1,0 +1,5 @@
+name: schemantics CodeQL config
+# viewer/dist is the minified build of viewer/src (scanned as source). Scanning the bundle reports third-party
+# library code (three.js) as new on every viewer change.
+paths-ignore:
+  - viewer/dist
