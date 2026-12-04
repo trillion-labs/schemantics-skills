@@ -14,9 +14,9 @@ Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling C
 
 Everything runs on your computer. No API keys: the chat box uses your own Claude Code sign-in.
 
-**Where it runs:** Claude Code on macOS, Linux or Windows. The skills drive a local command-line tool and a local viewer, so the plugin does not work in Claude on the web or in Cowork.
+**Where it runs:** Claude Code on macOS or Linux; Windows is not tested yet. The plugin ships a local command-line tool and a local viewer, so install it in Claude Code from this repository (below). It can't be installed in Claude on the web or in Cowork.
 
-**Your data:** plant files, drawings and revisions stay in the plant folder you choose. The viewer listens only on this computer (`127.0.0.1`) and needs a per-session token. The plugin sends nothing to other services; the only thing that leaves your computer is what your own Claude Code session sends to Claude, as with any Claude Code work.
+**Your data:** plant files, drawings and revisions stay in the plant folder you choose. The viewer listens only on this computer (`127.0.0.1`) and needs a per-session token. On first run and after each update, uv downloads the tool's pinned Python packages from PyPI (and Python 3.12 if it is missing). Apart from that, the plugin sends nothing to other services: the only thing that leaves your computer is what Claude Code sends to Claude, including any drawing Claude reads for you, as with any Claude Code work.
 
 ## Install
 
@@ -63,3 +63,9 @@ Early version. DEXPI 1.3/1.4 import and re-importing a newer issue of an existin
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for third-party material.
+
+## Stars
+
+[![GitHub stars](https://img.shields.io/github/stars/trillion-labs/schemantics-skills?style=social)](https://github.com/trillion-labs/schemantics-skills/stargazers)
+
+[![Star history](https://api.star-history.com/svg?repos=trillion-labs/schemantics-skills&type=Date)](https://star-history.com/#trillion-labs/schemantics-skills&Date)
