@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -164,8 +164,20 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Show details panel" }).click();
+  // the plant changes on disk while Rev 0 is still loading: the reload must not put Rev 1 back
+  await page.route(/\/api\/revision\/[^/]+\/0$/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await r.continue();
+  });
+  const reloaded = page.waitForRequest((r) => r.url().endsWith("/api/plant"));
   await page.locator("[data-rev='0']").click();
+  const later = new Date(Date.now() + 2000);
+  utimesSync(join(root, "plant.yaml"), later, later);
+  await reloaded;
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
+  await page.unroute(/\/api\/revision\/[^/]+\/0$/);
   await expect(page.getByTestId("revision-mark")).toHaveCount(0);
   await expect(page.getByText("First revision")).toBeVisible();
   // Play mode on Rev 1: close V-120, see the effect, compare with Rev 0

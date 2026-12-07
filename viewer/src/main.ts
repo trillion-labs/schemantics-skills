@@ -29,6 +29,7 @@ let chat: ChatState = initialChat;
 let lastChange = "";
 let sheetSize = { w: 1000, h: 707 };
 let viewing: string | null = null; // a revision number while looking at an earlier revision
+let wanted: string | null = null; // the revision last asked for, set at the click (it may still be loading)
 let revView: any = null;
 
 const inner = $("inner"), wrap = $("wrap");
@@ -393,6 +394,7 @@ const revisionRequests = latestOnly(); // a slow answer for a revision you click
 
 async function showRevision(rev: string | null) {
   const sheet = current;
+  wanted = rev;
   await revisionRequests(
     async () => {
       if (rev === null) return { ok: true, view: null };
@@ -401,6 +403,7 @@ async function showRevision(rev: string | null) {
     },
     (res: { ok: boolean; view: any; status?: number }) => {
       viewing = res.ok ? rev : null;
+      if (!res.ok) wanted = null;
       revView = res.view;
       if (!res.ok) toast(`${S.rev(rev!)}: HTTP ${res.status}`);
       render(true);
@@ -415,6 +418,7 @@ $("left").addEventListener("click", (e) => {
     current = sheetBtn.dataset.sheet;
     selection = [];
     viewing = null;
+    wanted = null;
     revView = null;
     render();
     return;
@@ -718,6 +722,7 @@ $("importForm").addEventListener("submit", async (e) => {
     if (data?.sheets[r.data.sheet_uid]) {
       current = r.data.sheet_uid;
       viewing = null;
+      wanted = null;
       revView = null;
       setTab(DEFAULT_TAB);
       render();
@@ -773,7 +778,8 @@ async function loadPlant(): Promise<void> {
     return;
   }
   if (checking) await runCheck();
-  if (viewing !== null) return showRevision(viewing);
+  // reload what the person asked for last, not what finished loading last (a click may still be in flight)
+  if (wanted !== null) return showRevision(wanted);
   render(true);
 }
 
