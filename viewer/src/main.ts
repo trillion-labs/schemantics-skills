@@ -1,7 +1,7 @@
 import "./tokens.css";
 import { ask, exportDexpi, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
-import { boxOf, changedUids, cloudPath, clusters, PanZoom, selectionFromClick, type Box } from "./drawing";
+import { boxOf, changedUids, clusters, diffForSheet, PanZoom, selectionFromClick, type Box } from "./drawing";
 import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
@@ -18,6 +18,12 @@ const SVGNS = "http://www.w3.org/2000/svg";
 
 let data: PlantData | null = (window as any).__PLANT__ ?? null;
 let current = "";
+/** Unsaved changes on the sheet being shown (the server's diff covers the whole plant). */
+function sheetDiff(): any {
+  if (!data || !data.sheets[current]) return { added: {}, changed: [], removed: {} };
+  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
+  return diffForSheet(data.diff, data.sheets[current], current, removedSheet);
+}
 let selection: string[] = [];
 let chat: ChatState = initialChat;
 let lastChange = "";
@@ -113,7 +119,7 @@ function show3d() {
     svg: revView ? revView.svg : data.svg[current] || "",
     image: revView ? undefined : data.drawings[current],
     aspect: sheetSize.h / sheetSize.w,
-    changed: changedUids(revView ? revView.diff : data.diff),
+    changed: changedUids(revView ? revView.diff : sheetDiff()),
     removed: revView?.removed || [],
     selection,
     play: playing && playRun
@@ -142,7 +148,7 @@ function drawSheet(keepView: boolean) {
   if (!data) return;
   const sheet = data.sheets[current];
   const svgText = revView ? revView.svg : data.svg[current] || "";
-  const diff = revView ? revView.diff : data.diff;
+  const diff = revView ? revView.diff : sheetDiff();
   const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svgText);
   sheetSize = vb ? { w: +vb[1], h: +vb[2] } : { w: 1000, h: 707 };
   inner.style.width = sheetSize.w + "px";
@@ -189,14 +195,11 @@ function drawSheet(keepView: boolean) {
     svg.appendChild(ghost);
     boxes.push(b);
   }
+  // Changed parts are drawn in red where they are (CSS: g.changed); each group of them gets a revision triangle.
   for (const c of clusters(boxes, pad)) {
-    const cloud = document.createElementNS(SVGNS, "path");
-    cloud.setAttribute("class", "cloud");
-    cloud.setAttribute("data-testid", "revision-cloud");
-    cloud.setAttribute("d", cloudPath(c, pad, Math.max(pad, 5)));
-    svg.appendChild(cloud);
-    const tx = c.x1 + pad + 8, ty = c.y0 - pad - 4;
+    const tx = c.x1 + 8, ty = c.y0 - 6;
     const tri = document.createElementNS(SVGNS, "path");
+    tri.setAttribute("data-testid", "revision-mark");
     tri.setAttribute("class", "delta");
     tri.setAttribute("d", `M${tx},${ty - 8} L${tx + 8},${ty + 6} L${tx - 8},${ty + 6} Z`);
     const t = document.createElementNS(SVGNS, "text");
@@ -252,12 +255,16 @@ function render(keepView = false) {
   if (!data.sheets[current]) current = uids[0];
   const sheet = data.sheets[current];
   $("crumb").textContent = `/ ${data.name} / ${sheet.sheet.drawing_number}`;
-  const changes = changeLines(data);
+  const changes = changeLines(data, sheetDiff());
   const pill = $("revPill");
   const rev = latestRev(sheet);
   pill.textContent = revView ? S.viewing(revView.rev) : changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
   pill.className = "pill " + (revView ? "" : changes.length ? "rev" : "live");
-  renderLeft($("left"), data, current, changes, viewing);
+  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
+  const unsavedBySheet = Object.fromEntries(
+    Object.entries(data.sheets).map(([uid, s]) => [uid, changeLines(data!, diffForSheet(data!.diff, s, uid, removedSheet)).length]),
+  );
+  renderLeft($("left"), data, current, changes, viewing, unsavedBySheet);
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
   $("revSeg").innerHTML = [`<button data-rev-seg="" aria-pressed="${viewing === null}">${esc(S.now)}</button>`,
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");

@@ -150,13 +150,20 @@ def plant_data(root: Path) -> dict:
     names, removed = {}, []
     if any(diff["removed"].values()):
         old = load_at_ref(root, "HEAD").by_uid()
+        sheet_of_file = {s["file"]: uid for uid, s in sheets.items()}
         for lst in diff["removed"].values():
             for o in lst:
-                obj = old.get(o["uid"], (None, None, {}))[2]
+                rel, _, obj = old.get(o["uid"], (None, None, {}))
                 names[o["uid"]] = obj.get("tag") or obj.get("line_number") or obj.get("class") or o["uid"]
                 if obj.get("kind"):
                     removed.append(
-                        {"uid": o["uid"], "name": names[o["uid"]], "kind": obj["kind"], "class": obj["class"]}
+                        {
+                            "uid": o["uid"],
+                            "name": names[o["uid"]],
+                            "kind": obj["kind"],
+                            "class": obj["class"],
+                            "sheet": sheet_of_file.get(rel),
+                        }
                     )
     return {
         "name": (plant.index.get("plant") or {}).get("name", ""),
