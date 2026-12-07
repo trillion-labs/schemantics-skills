@@ -32,6 +32,8 @@ If a command says an item is unknown or ambiguous, ask the user which one they m
 - Undo every unsaved change: `schemantics undo`.
 - Check the plant like a compiler before saving: `schemantics check` (errors, warnings and notes; "new" marks what this change introduced). Tell the user about any new errors or warnings in plain words; they decide whether to save anyway.
 - Save as the next revision (Rev 0 → 1 → 2): `schemantics revise "<what this revision is for>"`. Do this only when the user asks to save or issue the change.
+- A saved revision then moves through its life: issued for review → approved → issued for construction → installed and verified (as-built). Record a step only when the user says it happened: `schemantics set-status <drawing no.> --rev <n> --status approved|issued-for-construction|as-built --by "<name>" [--date YYYY-MM-DD] [--installed-by "<name>"]`. Always ask who approved, or who installed and who verified, and for installed the date; never fill in a name yourself. Going back to an earlier status needs `--reopen "<reason>"` with the user's reason. Marking a revision as-built makes the previous as-built revision superseded. Unsaved changes on that drawing must be saved or discarded first.
+- Export the drawing as built (the installed and verified revision): `schemantics export <drawing no.> --as-built -o exports/<drawing no.>-as-built.xml`.
 - Check the plant: `schemantics validate`. Export a drawing: `schemantics export <drawing no.> -o exports/<drawing no.>.xml` (DEXPI 2.0.1; always into `exports/`, never over plant files).
 
 ## Schemantics

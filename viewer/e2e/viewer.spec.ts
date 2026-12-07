@@ -148,6 +148,11 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await expect(page.locator("#inner g.sel")).toHaveCount(1);
   await expect(page.locator(".chips")).toContainText("V-120");
 
+  // record the revision's next step with a name (R7)
+  await page.locator("#stBy").fill("J. Kim");
+  await page.getByRole("button", { name: "Record step" }).click();
+  await expect(page.getByTestId("status-card")).toContainText("approved by J. Kim");
+
   // narrow screen: open panels float over the drawing; Locate closes them to show the item
   await page.setViewportSize({ width: 360, height: 800 });
   const showRight = page.getByRole("button", { name: "Show details panel" });

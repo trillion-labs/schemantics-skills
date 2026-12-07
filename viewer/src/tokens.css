@@ -201,3 +201,4 @@ button.link{border:0;background:none;padding:0;color:var(--blue);text-decoration
 .newbadge{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:var(--blue);padding:0 5px;border-radius:3px}
 #checkBtn[data-errors]:not([data-errors="0"])::after{content:attr(data-errors);margin-left:6px;background:var(--rev);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
 details summary{cursor:pointer;color:var(--muted);font-size:12px;margin:14px 0 6px}
+#statusForm{display:flex;flex-direction:column;gap:6px;margin-top:10px}

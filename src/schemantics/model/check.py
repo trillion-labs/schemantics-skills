@@ -202,6 +202,20 @@ def check_plant(plant: Plant) -> list[dict]:
                     )
                 )
 
+        # not_installed: changes approved for the plant but not yet installed and verified (open MOCs)
+        for r in sheet["sheet"].get("revisions") or []:
+            if r.get("status") in ("approved", "issued-for-construction"):
+                out.append(
+                    _problem(
+                        "not_installed",
+                        "info",
+                        dn,
+                        sheet["sheet"]["uid"],
+                        f"revision {r['rev']}",
+                        f"Revision {r['rev']} of {dn} is {r['status']} but not yet installed and verified",
+                    )
+                )
+
         # valve_position_unknown (context for Play mode)
         for i in items.values():
             if i["class"].endswith("Valve") and not i.get("normal_position"):

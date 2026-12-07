@@ -27,3 +27,25 @@ describe("change lines carry the object to locate", () => {
     expect(lines[0].uid).toBe("A");
   });
 });
+
+import { asBuiltRev, nextSteps, whoLine } from "./panel";
+
+describe("revision lifecycle (R7)", () => {
+  it("offers the next steps forward only", () => {
+    expect(nextSteps("issued-for-review")).toEqual(["approved", "issued-for-construction", "as-built"]);
+    expect(nextSteps("approved")).toEqual(["issued-for-construction", "as-built"]);
+    expect(nextSteps("as-built")).toEqual([]);
+    expect(nextSteps("superseded")).toEqual([]);
+  });
+
+  it("says who approved, installed and verified", () => {
+    const r = { approvals: [{ by: "J. Kim", date: "2026-12-08" }], installed_by: "Crew B", verified_by: "S. Park", installed_date: "2026-12-20" };
+    expect(whoLine(r)).toBe("approved by J. Kim · installed 2026-12-20 by Crew B · verified by S. Park");
+    expect(whoLine({})).toBe("");
+  });
+
+  it("finds the as-built revision", () => {
+    expect(asBuiltRev([{ rev: "0", status: "superseded" }, { rev: "1", status: "as-built" }, { rev: "2", status: "issued-for-review" }])).toBe("1");
+    expect(asBuiltRev([{ rev: "0", status: "issued-for-review" }])).toBeNull();
+  });
+});
