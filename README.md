@@ -9,7 +9,7 @@ Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling C
 - **Import:** DEXPI 2.0.1 XML (graphics kept as drawn), or PDFs and scans read by Claude.
 - **Safe changes:** Claude edits the plant only through checked commands (insert a valve, add an instrument, draw a trip signal, retag, move, remove). Every change is validated before it is saved, and can be discarded.
 - **Revisions:** Rev 0, 1, 2… per drawing, each with a description. Click a revision to see what it changed.
-- **Viewer:** the drawing with revision clouds, Topology and Plant 3D views, and the line list, instrument index, valve list and cause and effect, with every changed row marked. A chat box sends change requests to your own Claude Code.
+- **Viewer:** the drawing with changes marked in red, Topology and Plant 3D views, and the line list, instrument index, valve list and cause and effect, with every changed row marked. A chat box sends change requests to your own Claude Code.
 - **Export:** DEXPI 2.0.1, checked against the official schema; an unchanged drawing exports byte for byte as it came in.
 
 Everything runs on your computer. No API keys: the chat box uses your own Claude Code sign-in.
@@ -46,7 +46,7 @@ schemantics import-dexpi examples/dexpi-reference-pid.xml --unit area-47 --root 
 schemantics view --root demo-plant
 ```
 
-Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the cloud on the drawing, and click **Save as revision**.
+Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the change, marked in red on the drawing, and click **Save as revision**.
 
 ## Skills
 

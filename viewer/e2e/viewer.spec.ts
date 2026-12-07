@@ -80,7 +80,7 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
 
   await ask(page, "insert a ball valve V-120 after HV4750.01");
   await expect(page.getByText("Claude is working…")).toBeVisible();
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("revision-mark")).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByTestId("changes")).toContainText("V-120");
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1 (unsaved)");
 
@@ -126,20 +126,20 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
 
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Discard unsaved changes" }).click();
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+  await expect(page.getByTestId("revision-mark")).toHaveCount(0);
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 0");
 
   await ask(page, "insert a ball valve V-120 after HV4750.01");
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("revision-mark")).toHaveCount(1, { timeout: 30_000 });
   await page.getByPlaceholder("What is this revision for?").fill("Add isolation valve V-120");
   await page.getByRole("button", { name: "Save as revision" }).click();
   await expect(page.getByTestId("rev-pill")).toHaveText("Rev 1");
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+  await expect(page.getByTestId("revision-mark")).toHaveCount(0);
 
   // click a revision: see what it changed
   await page.locator("[data-rev='1']").click();
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 1");
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(1);
+  await expect(page.getByTestId("revision-mark")).toHaveCount(1);
   await expect(page.getByTestId("changes")).toContainText("V-120");
   // Locate: zoom to the changed item and select it
   const zoomed = await page.locator("#inner").evaluate((e) => (e as HTMLElement).style.transform);
@@ -161,7 +161,7 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await page.getByRole("button", { name: "Show details panel" }).click();
   await page.locator("[data-rev='0']").click();
   await expect(page.getByTestId("rev-pill")).toHaveText("Viewing Rev 0");
-  await expect(page.getByTestId("revision-cloud")).toHaveCount(0);
+  await expect(page.getByTestId("revision-mark")).toHaveCount(0);
   await expect(page.getByText("First revision")).toBeVisible();
   // Play mode on Rev 1: close V-120, see the effect, compare with Rev 0
   await page.locator("[data-rev='1']").first().click();

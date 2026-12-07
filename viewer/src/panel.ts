@@ -40,7 +40,7 @@ function changeRow(c: ChangeLine): string {
   }</span><button class="locate" data-locate="${esc(c.uid)}" aria-label="${esc(S.locate)} ${esc(c.name)}">${esc(S.locate)}</button></li>`;
 }
 
-export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[], viewing: string | null = null): void {
+export function renderLeft(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[], viewing: string | null = null, unsaved: Record<string, number> = {}): void {
   const sheet = data.sheets[current];
   const revs = [...(sheet?.sheet?.revisions || [])].reverse();
   el.innerHTML = `
@@ -52,7 +52,7 @@ export function renderLeft(el: HTMLElement, data: PlantData, current: string, ch
     ${revs.map((r: any) => `<button class="row ${viewing === String(r.rev) ? "on" : ""}" data-rev="${esc(r.rev)}" aria-pressed="${viewing === String(r.rev)}"><div class="t">${esc(S.rev(r.rev))} <span class="muted">· ${esc(r.status)}</span></div><div class="s">${esc(r.description || "")} ${esc(r.date)}</div></button>`).join("")}
     <div class="sec">${esc(S.sheets)}</div>
     <button class="newbtn" data-import>+ ${esc(S.importDrawing)}</button>
-    ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div></button>`).join("")}`;
+    ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div>${unsaved[uid] ? `<div class="s rev" style="font-family:var(--sans)" data-testid="sheet-unsaved">${esc(S.unsavedOnSheet(unsaved[uid]))}</div>` : ""}</button>`).join("")}`;
 }
 
 export function renderRight(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {

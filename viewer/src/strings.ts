@@ -60,6 +60,7 @@ export const S = {
   updated: "Updated",
   rev: (n: string) => `Rev ${n}`,
   nextRev: (n: string) => `Rev ${n} (unsaved)`,
+  unsavedOnSheet: (n: number) => `${n} unsaved ${n === 1 ? "change" : "changes"}`,
   savedAs: (revs: Record<string, string>) =>
     "Saved " + Object.entries(revs).map(([d, r]) => `${d} as Rev ${r}`).join(", "),
   status: "Status",

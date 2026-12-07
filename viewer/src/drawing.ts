@@ -1,32 +1,12 @@
-// Drawing helpers: revision clouds, selection, pan/zoom. Pure functions are unit-tested.
+// Drawing helpers: change marks, selection, pan/zoom. Pure functions are unit-tested.
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-
-/** Scalloped closed path (clockwise arcs) around a box grown by `pad` on every side. */
-export function cloudPath(b: Box, pad: number, bump = Math.max(pad, 6)): string {
-  const x0 = b.x0 - pad, y0 = b.y0 - pad, x1 = b.x1 + pad, y1 = b.y1 + pad;
-  const pts: [number, number][] = [];
-  const edge = (ax: number, ay: number, bx: number, by: number) => {
-    const len = Math.hypot(bx - ax, by - ay);
-    const n = Math.max(1, Math.round(len / (bump * 2)));
-    for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
-  };
-  edge(x0, y0, x1, y0); edge(x1, y0, x1, y1); edge(x1, y1, x0, y1); edge(x0, y1, x0, y0);
-  const f = (v: number) => +v.toFixed(2);
-  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
-  for (let i = 1; i <= pts.length; i++) {
-    const [px, py] = pts[i - 1], [qx, qy] = pts[i % pts.length];
-    const r = Math.hypot(qx - px, qy - py) / 2;
-    d += ` A${f(r)},${f(r)} 0 0 1 ${f(qx)},${f(qy)}`;
-  }
-  return d + " Z";
-}
 
 /** A box in sheet fractions (0-1, y down) -> drawing units. */
 export function boxOf(b: number[], W: number, H: number): Box {
   return { x0: b[0] * W, y0: b[1] * H, x1: b[2] * W, y1: b[3] * H };
 }
 
-/** Group boxes that overlap once padded, so nearby changes share one cloud. */
+/** Group boxes that overlap once padded, so nearby changes share one revision mark. */
 export function clusters(boxes: Box[], pad: number): Box[] {
   const out: Box[] = boxes.map((b) => ({ ...b }));
   let merged = true;
@@ -57,7 +37,23 @@ type Diff = {
   removed: Record<string, { uid: string }[]>;
 };
 
-/** Objects to cloud: everything added or changed since the last revision (sheet-level edits excluded). */
+const SHEET_LISTS = ["items", "lines", "signals", "connectors", "boundaries", "loops"];
+
+/** The part of a plant-wide diff that belongs to one sheet. Removed objects are no longer on any sheet, so the
+ * server says which sheet each came from (`removedSheet`). */
+export function diffForSheet(diff: any, sheet: any, sheetUid: string, removedSheet: Record<string, string> = {}): any {
+  const here = new Set<string>();
+  for (const k of SHEET_LISTS) for (const o of sheet?.[k] || []) here.add(o.uid);
+  const keep = (lists: Record<string, any[]> | undefined, on: (uid: string) => boolean) =>
+    Object.fromEntries(Object.entries(lists || {}).map(([k, list]) => [k, k === "sheets" ? [] : (list || []).filter((o) => on(o.uid))]));
+  return {
+    added: keep(diff?.added, (u) => here.has(u)),
+    changed: (diff?.changed || []).filter((c: any) => c.type !== "sheet" && here.has(c.uid)),
+    removed: keep(diff?.removed, (u) => removedSheet[u] === sheetUid),
+  };
+}
+
+/** Objects to mark: everything added or changed since the last revision (sheet-level edits excluded). */
 export function changedUids(diff: Diff | null | undefined): Set<string> {
   const out = new Set<string>();
   if (!diff) return out;
@@ -68,7 +64,7 @@ export function changedUids(diff: Diff | null | undefined): Set<string> {
     if (c.type === "line" && keys.length === 1 && keys[0] === "path") {
       const [before, after] = (c.fields!.path as [string[], string[]]) || [[], []];
       const inserted = (after || []).filter((u) => !(before || []).includes(u));
-      if (inserted.length && inserted.every((u) => out.has(u))) continue; // the new item carries the cloud
+      if (inserted.length && inserted.every((u) => out.has(u))) continue; // the new item carries the mark
     }
     out.add(c.uid);
   }

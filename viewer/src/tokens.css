@@ -56,12 +56,13 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 #inner g[data-uid]:hover .ink,#inner g[data-uid]:hover .pipe{stroke:var(--blue)}
 #inner g[data-uid].sel .ink,#inner g[data-uid].sel .pipe{stroke:var(--blue);stroke-width:2.2}
 #inner g[data-uid].sel text{fill:var(--blue)}
-#inner g.changed .ink,#inner g.changed .pipe{stroke:var(--rev);stroke-width:1.8}
+#inner g.changed .ink,#inner g.changed .pipe{stroke:var(--rev);stroke-width:2.4;filter:drop-shadow(0 0 2.5px color-mix(in srgb,var(--rev) 55%,transparent))}
+#inner g.changed text{paint-order:stroke;stroke:var(--sheet);stroke-width:3px}
 #inner.on-scan g[data-uid]:not(.changed):not(.sel):not(:hover){opacity:.28}
 #inner.on-scan g[data-uid]:not(.changed) .ink,#inner.on-scan g[data-uid]:not(.changed) .pipe{stroke:var(--blue)}
+#inner.on-scan g[data-uid]:not(.changed):not(.sel):not(:hover) text{display:none}
 #inner.on-scan g[data-uid]:not(.changed) text{fill:var(--blue)}
 #inner g.changed text{fill:var(--rev);font-weight:600}
-#inner .cloud{fill:none;stroke:var(--rev);stroke-width:1.4;vector-effect:non-scaling-stroke}
 #inner .delta{fill:var(--sheet);stroke:var(--rev);stroke-width:1.4;vector-effect:non-scaling-stroke}
 #inner .deltatxt{fill:var(--rev);font:600 8px var(--mono);text-anchor:middle;dominant-baseline:central}
 .state{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:24px;pointer-events:none}
