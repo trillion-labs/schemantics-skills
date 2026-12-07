@@ -1,11 +1,12 @@
 {
   "name": "schemantics-skills",
   "version": "0.2.1",
-  "description": "Manage change on P&IDs with Claude: import DEXPI 2.0.1 files or scanned drawings, make checked edits in plain words, save numbered revisions with clouds on the drawing, and export valid DEXPI. Runs locally in Claude Code.",
+  "description": "Manage change on P&IDs with Claude: import DEXPI 2.0.1 files or scanned drawings, make checked edits in plain words, save numbered revisions with every change marked in red on the drawing, and export valid DEXPI. Runs locally in Claude Code.",
   "author": {
     "name": "Trillion Labs",
     "url": "https://github.com/trillion-labs"
   },
+  "icon": "./.claude-plugin/icon.png",
   "homepage": "https://github.com/trillion-labs/schemantics-skills",
   "repository": "https://github.com/trillion-labs/schemantics-skills",
   "documentationUrl": "https://github.com/trillion-labs/schemantics-skills#readme",
@@ -19,5 +20,13 @@
     "process-engineering",
     "process-safety",
     "engineering-drawings"
-  ]
+  ],
+  "network": {
+    "hosts": [
+      "pypi.org",
+      "files.pythonhosted.org",
+      "github.com",
+      "*.githubusercontent.com"
+    ]
+  }
 }
