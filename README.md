@@ -58,7 +58,7 @@ Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Rev
 
 ## Status
 
-Early version. DEXPI 1.3/1.4 import and re-importing a newer issue of an existing drawing are not supported yet.
+Early version ([what's new](CHANGELOG.md)). DEXPI 1.3/1.4 import and re-importing a newer issue of an existing drawing are not supported yet.
 
 ## Licence
 
