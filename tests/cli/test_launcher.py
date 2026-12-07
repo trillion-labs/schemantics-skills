@@ -29,3 +29,12 @@ def test_versions_agree():
     package = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     cli = run("--version").stdout.strip().removeprefix("schemantics ")
     assert plugin == package == cli
+
+
+def test_manifest_has_what_the_plugin_directory_asks_for():
+    """The directory wants an icon in plugin.json, and the hosts the plugin reaches (uv downloads from PyPI)."""
+    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    icon = (ROOT / manifest["icon"]).resolve()
+    assert icon.is_relative_to(ROOT) and icon.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert {"pypi.org", "files.pythonhosted.org"} <= set(manifest["network"]["hosts"])
+    assert "cloud" not in manifest["description"].lower()  # changes are marked in red now
