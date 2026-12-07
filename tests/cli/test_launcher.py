@@ -20,7 +20,7 @@ def test_launcher_prints_help():
 def test_version():
     result = run("--version")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "schemantics 0.2.0"
+    assert result.stdout.strip() == "schemantics 0.2.1"
 
 
 def test_versions_agree():

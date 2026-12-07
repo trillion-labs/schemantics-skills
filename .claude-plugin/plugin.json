@@ -1,6 +1,6 @@
 {
   "name": "schemantics-skills",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Manage change on P&IDs with Claude: import DEXPI 2.0.1 files or scanned drawings, make checked edits in plain words, save numbered revisions with every change marked in red on the drawing, and export valid DEXPI. Runs locally in Claude Code.",
   "author": {
     "name": "Trillion Labs",
