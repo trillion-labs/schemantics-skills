@@ -339,7 +339,7 @@ class _Overlay:
     def _draw(self, item: dict, represents: str, node_ids: tuple[str, ...] = ()) -> None:
         """Generated symbol for an object that has no graphics in the original file."""
         from .geometry import read_sheet
-        from .graphics.emit import ensure_shape, representation
+        from .graphics.emit import ensure_shape, instrument_label, representation
         from .graphics.symbols import place_symbol
 
         geo = read_sheet(self.root)
@@ -358,7 +358,11 @@ class _Overlay:
         shape_id = ensure_shape(catalogue, placement, tpl)
         dia = next(o for o in self.root.iter("Object") if o.get("type") == "Core/Diagram.Diagram")
         groups = dia.find("Components[@property='Groups']")
-        groups.append(representation(represents, shape_id, placement, extent, node_ids))
+        texts = []
+        if item["kind"] == "instrument" and item.get("tag"):
+            letters, number = _split_instrument_tag(item["tag"])
+            texts = instrument_label(represents, letters, number, placement, extent)
+        groups.append(representation(represents, shape_id, placement, extent, node_ids, texts))
 
 
 LOCATION_LITERAL = {"field": "Field", "control-room": "CentralLocation", "local-panel": "ControlPanel"}

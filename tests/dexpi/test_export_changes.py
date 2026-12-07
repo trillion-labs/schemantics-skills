@@ -184,3 +184,44 @@ def test_scanned_sheet_exports_its_signals():
     back = project(result.xml, drawing_number="PID-100")
     assert len(back["signals"]) >= 1
     assert not any("signal line(s)" in r for r in result.report)
+
+
+def test_new_instrument_shows_its_tag_in_the_bubble(plant):
+    """A new instrument is drawn with its letters above and its number below the centre of the bubble, like the
+    instruments already on the sheet, both in the exported file and in the viewer."""
+    import re
+
+    from schemantics.dexpi.graphics.svg import render_svg
+    from schemantics.dexpi.ids import mint_dexpi_id
+
+    ops.add_item(
+        plant, cls="ProcessInstrumentationFunction", kind="instrument", tag="PI-120", near="T4750", location="field"
+    )
+    xml, report = export(plant)
+    p = Plant.load(plant)
+    uid = p.resolve("PI-120")
+    did = mint_dexpi_id("ProcessInstrumentationFunction", uid)
+    group = next(
+        g
+        for g in xml.iter("Object")
+        if g.get("type") == "Core/Diagram.RepresentationGroup"
+        and g.find(f"References[@property='Represents'][@objects='#{did}']") is not None
+    )
+    texts = [t for t in group.iter("Object") if t.get("type") == "Core/Diagram.Text"]
+    assert [t.find("Data[@property='Text']/String").text for t in texts] == ["PI", "120"]
+    letters_y, number_y = (float(t.find("Data[@property='Position']//Data[@property='Y']/Double").text) for t in texts)
+    assert letters_y < number_y  # letters on top, as on the sheet (DEXPI y points down)
+    fragments = [
+        a.find("Data[@property='AttributeName']/String").text
+        for a in group.iter("Object")
+        if a.get("type") == "Core/Diagram.AttributeRepresentation"
+    ]
+    assert fragments == [
+        "ProcessInstrumentationFunctionCategory",
+        "ProcessInstrumentationFunctions",
+        "ProcessInstrumentationFunctionNumber",
+    ]
+
+    svg = render_svg(etree.tostring(xml), p.sheets[REL])
+    drawn = re.search(rf'<g data-uid="{uid}"[^>]*>(.*?)</g>', svg).group(1)
+    assert re.findall(r"<text[^>]*>([^<]*)</text>", drawn) == ["PI", "120"]
