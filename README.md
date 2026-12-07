@@ -1,5 +1,7 @@
 # schemantics-skills
 
+[![Try it: schemantics.ai](docs/assets/try-schemantics.svg)](https://schemantics.ai/console?utm_source=github&utm_medium=readme&utm_campaign=schemantics-skills&utm_content=try-it)
+
 A Claude Code plugin for version control and visualisation of MOC (management of change) on P&IDs.
 
 Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling Claude what you want, save numbered revisions, review every change on the drawing, in 3D and in the engineering lists, and export valid DEXPI.
