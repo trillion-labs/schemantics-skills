@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="36" viewBox="0 0 196 36" role="img" aria-label="Try it: schemantics.ai">
+  <title>Try it: schemantics.ai</title>
+  <clipPath id="r"><rect width="196" height="36" rx="8"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="68" height="36" fill="#15171c"/>
+    <rect x="68" width="128" height="36" fill="#dcf794"/>
+  </g>
+  <rect x="0.5" y="0.5" width="195" height="35" rx="7.5" fill="none" stroke="#15171c" stroke-opacity=".35"/>
+  <g font-family="Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="500" text-anchor="middle">
+    <text x="34" y="23" fill="#fbfaf6" textLength="40" lengthAdjust="spacingAndGlyphs">Try it</text>
+    <text x="132" y="23" fill="#15171c" textLength="100" lengthAdjust="spacingAndGlyphs">schemantics.ai</text>
+  </g>
+</svg>
