@@ -17,6 +17,14 @@ from .ulid import new_uid
 PLANT_PATHS = ["plant.yaml", "units", "drawings", ".schemantics"]
 
 
+class StatusRefused(Exception):
+    """A revision status change that isn't allowed; the message says why, in drawing terms."""
+
+
+# A revision's life: each step forward; "superseded" is set when a later revision becomes as-built.
+LIFECYCLE = ["draft", "issued-for-review", "issued-for-approval", "approved", "issued-for-construction", "as-built"]
+
+
 class NothingToUndo(Exception):
     pass
 
@@ -166,3 +174,75 @@ def _is_plant_file(rel: str) -> bool:
 def unsaved_sheets(root: Path) -> list[str]:
     """Sheets with changes since their last revision."""
     return [f for f in changed_plant_files(root) if f.endswith(".plant.yaml")]
+
+
+def set_status(
+    root: Path,
+    drawing: str,
+    rev: str,
+    status: str,
+    *,
+    by: str,
+    date: str | None = None,
+    installed_by: str | None = None,
+    note: str | None = None,
+    reopen: str | None = None,
+) -> dict:
+    """Move one revision of a drawing to `status`, recording who and when; saved straight away (R7).
+
+    Only forward, unless `reopen` gives a reason. `as-built` needs the installation date; `by` is then the person
+    who verified it, and the drawing's previous as-built revision becomes superseded."""
+    root = Path(root)
+    by = (by or "").strip()
+    if not by:
+        raise StatusRefused("Say who did this step (a person's name).")
+    if status not in LIFECYCLE:
+        raise StatusRefused(f"Unknown status {status!r}; use one of {', '.join(LIFECYCLE[1:])}.")
+    if status == "as-built" and not date:
+        raise StatusRefused("Give the date it was installed and verified.")
+    with plant_lock(root):
+        plant = Plant.load(root)
+        found = [(r, s) for r, s in plant.sheets.items() if s["sheet"]["drawing_number"] == drawing]
+        if not found:
+            raise StatusRefused(f"No drawing {drawing} in this plant.")
+        rel, sheet = found[0]
+        if rel in unsaved_sheets(root):
+            raise StatusRefused(f"{drawing} has unsaved changes. Save them as a revision or discard them first.")
+        revisions = sheet["sheet"]["revisions"]
+        target = next((r for r in revisions if str(r["rev"]) == str(rev)), None)
+        if target is None:
+            raise StatusRefused(f"{drawing} has no revision {rev}.")
+        current = target.get("status")
+        if current == "superseded":
+            raise StatusRefused(f"Revision {rev} of {drawing} is superseded by a later as-built revision.")
+        backwards = current in LIFECYCLE and LIFECYCLE.index(status) <= LIFECYCLE.index(current)
+        if backwards and not reopen:
+            raise StatusRefused(
+                f"Revision {rev} of {drawing} is already {current}; going back needs a reason (reopen)."
+            )
+        day = date or dt.date.today().isoformat()
+        step = {"status": status, "date": day, "by": by}
+        notes = [f"Reopened: {reopen}"] if backwards else []
+        if note:
+            notes.append(note)
+        if notes:
+            step["note"] = "; ".join(notes)
+        target["status"] = status
+        target.setdefault("history", []).append(step)
+        if status == "approved":
+            target.setdefault("approvals", []).append({"by": by, "date": day})
+        if status == "as-built":
+            target["installed_date"] = day
+            target["verified_by"] = by
+            if installed_by:
+                target["installed_by"] = installed_by.strip()
+            for other in revisions:
+                if other is not target and other.get("status") == "as-built":
+                    other["status"] = "superseded"
+                    other.setdefault("history", []).append(
+                        {"status": "superseded", "date": day, "by": by, "note": f"Revision {rev} is now as-built"}
+                    )
+        with ChangeSet(root) as cs:
+            cs.write(rel, dump_yaml(sheet).encode())
+        _save(root, _status_paths(root, rel), f"{drawing} revision {rev}: {status} ({by}, {day})")
+    return target

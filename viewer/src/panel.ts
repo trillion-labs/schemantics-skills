@@ -55,12 +55,37 @@ export function renderLeft(el: HTMLElement, data: PlantData, current: string, ch
     ${Object.entries(data.sheets).map(([uid, s]) => `<button class="row mono ${uid === current ? "on" : ""}" data-sheet="${esc(uid)}">${esc(s.sheet.drawing_number)}<div class="s" style="font-family:var(--sans)">${esc(s.sheet.title || "")}</div>${unsaved[uid] ? `<div class="s rev" style="font-family:var(--sans)" data-testid="sheet-unsaved">${esc(S.unsavedOnSheet(unsaved[uid]))}</div>` : ""}</button>`).join("")}`;
 }
 
+const LIFECYCLE = ["draft", "issued-for-review", "issued-for-approval", "approved", "issued-for-construction", "as-built"];
+
+/** The statuses a revision can move to next (forward only; going back is done with a reason, from the CLI). */
+export function nextSteps(status: string): string[] {
+  const i = LIFECYCLE.indexOf(status);
+  if (i < 0) return [];
+  return LIFECYCLE.slice(Math.max(i + 1, LIFECYCLE.indexOf("approved"))).filter((s) => s !== "issued-for-approval");
+}
+
+/** Who approved, installed and verified a revision, in one line. */
+export function whoLine(r: any): string {
+  const parts: string[] = [];
+  for (const a of r?.approvals || []) parts.push(S.approvedBy(a.by));
+  if (r?.installed_date) parts.push(S.installedOn(r.installed_date, r.installed_by));
+  if (r?.verified_by) parts.push(S.verifiedBy(r.verified_by));
+  return parts.join(" · ");
+}
+
+/** The revision that shows the plant as built, or null. */
+export function asBuiltRev(revisions: any[]): string | null {
+  const r = [...(revisions || [])].reverse().find((x) => x.status === "as-built");
+  return r ? String(r.rev) : null;
+}
+
 export function renderRight(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {
   const sheet = data.sheets[current];
   const revs = [...(sheet?.sheet?.revisions || [])].reverse();
   el.innerHTML = `
     <h2 class="mono">${esc(sheet?.sheet?.drawing_number)}</h2>
     <div class="muted">${esc(sheet?.sheet?.title || "")}</div>
+    ${(() => { const b = asBuiltRev(sheet?.sheet?.revisions); return b === null ? "" : `<div class="small" data-testid="as-built">${esc(S.asBuiltRev(b))}</div>`; })()}
     <h3>${esc(S.whatChanged)}</h3>
     <div class="card">${
       changes.length
@@ -74,14 +99,14 @@ export function renderRight(el: HTMLElement, data: PlantData, current: string, c
     </div>
     <h3>${esc(S.revisions)}</h3>
     <table><thead><tr><th>Rev</th><th>${esc(S.date)}</th><th>${esc(S.status)}</th><th>${esc(S.description)}</th></tr></thead>
-    <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}</td><td>${esc(r.description || "")}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}${whoLine(r) ? `<div class="muted small">${esc(whoLine(r))}</div>` : ""}</td><td>${esc(r.description || "")}</td></tr>`).join("")}</tbody></table>`;
 }
 
 export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: string, rev: any, lines: ChangeLine[]): void {
   const sheet = data.sheets[current];
   el.innerHTML = `
     <h2 class="mono">${esc(sheet?.sheet?.drawing_number)}</h2>
-    <div class="muted">${esc(S.rev(rev.rev))} · ${esc(rev.status)} · ${esc(rev.date)}</div>
+    <div class="muted">${esc(S.rev(rev.rev))} · ${esc(recordOf(sheet, rev.rev).status || rev.status)} · ${esc(rev.date)}</div>
     <p>${esc(rev.description || "")}</p>
     <h3>${esc(rev.previous === null ? S.firstRevision : S.changedIn(rev.rev, rev.previous))}</h3>
     <div class="card">${
@@ -89,5 +114,26 @@ export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: s
         ? `<ul class="chg" data-testid="changes">${lines.map(changeRow).join("")}</ul>`
         : `<span class="muted">${esc(rev.previous === null ? S.firstRevisionBody : S.nothingChangedIn)}</span>`
     }</div>
+    ${statusForm(sheet, rev.rev)}
     <div class="actions"><button id="backToCurrent">${esc(S.backToCurrent)}</button></div>`;
+}
+
+/** The current record of a revision (its status may have moved on since the revision was saved). */
+function recordOf(sheet: any, rev: string): any {
+  return (sheet?.sheet?.revisions || []).find((r: any) => String(r.rev) === String(rev)) || {};
+}
+
+function statusForm(sheet: any, rev: string): string {
+  const r = recordOf(sheet, rev);
+  const who = whoLine(r);
+  const steps = nextSteps(r.status);
+  return `<h3>${esc(S.statusTitle)}</h3>
+    <div class="card" data-testid="status-card"><div><b>${esc(r.status || "")}</b>${who ? `<div class="muted small">${esc(who)}</div>` : ""}</div>
+    ${steps.length ? `<form id="statusForm" class="stack" data-rev="${esc(rev)}">
+      <label class="small">${esc(S.nextStep)} <select id="stStatus" class="field">${steps.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select></label>
+      <input id="stBy" class="field" required aria-label="${esc(S.byWhom)}" placeholder="${esc(S.byWhom)}">
+      <input id="stDate" class="field" type="date" aria-label="${esc(S.stepDate)}">
+      <input id="stInstalledBy" class="field" aria-label="${esc(S.installedBy)}" placeholder="${esc(S.installedBy)}">
+      <button class="primary" type="submit" id="recordStatus">${esc(S.recordStep)}</button>
+    </form>` : ""}</div>`;
 }

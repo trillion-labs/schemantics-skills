@@ -242,6 +242,21 @@ def test_revise_endpoint(server, plant):
     assert r.status == 200 and json.loads(r.read())["revisions"] == {"123/A93": "1"}
 
 
+def test_set_status_endpoint(server, plant):
+    """R7: the viewer records a revision's next step with a person's name."""
+    from schemantics.change import ops
+
+    ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
+    assert req(server, "POST", "/api/revise", body={"description": "Spare pump"}).status == 200
+    body = {"sheet": "123/A93", "rev": "1", "status": "approved", "by": "J. Kim"}
+    r = req(server, "POST", "/api/set-status", body=body)
+    assert r.status == 200
+    rev1 = next(iter(Plant.load(plant).sheets.values()))["sheet"]["revisions"][-1]
+    assert rev1["status"] == "approved" and rev1["approvals"][0]["by"] == "J. Kim"
+    r = req(server, "POST", "/api/set-status", body={**body, "status": "as-built"})  # no date
+    assert r.status == 409 and "date" in json.loads(r.read())["message"]
+
+
 def test_export_endpoint(server, plant):
     uid = next(iter(Plant.load(plant).sheets.values()))["sheet"]["uid"]
     r = req(server, "GET", f"/api/export/{uid}")

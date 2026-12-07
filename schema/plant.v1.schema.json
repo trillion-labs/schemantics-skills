@@ -269,6 +269,7 @@
             "draft",
             "issued-for-review",
             "issued-for-approval",
+            "approved",
             "issued-for-construction",
             "as-built",
             "superseded"
@@ -283,6 +284,70 @@
             "null"
           ],
           "pattern": "^T?MOC-[0-9]{4}-[0-9]{3,}$"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "by",
+              "date"
+            ],
+            "properties": {
+              "by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "role": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "installed_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "installed_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "date",
+              "by"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

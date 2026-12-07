@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ..cli import register
 from ..model.plant import Plant
-from ..model.repo import NothingToUndo, init_repo, revise, undo, unsaved_sheets
+from ..model.repo import LIFECYCLE, NothingToUndo, StatusRefused, init_repo, revise, set_status, undo, unsaved_sheets
 from ..strings import say
 
 
@@ -53,4 +53,37 @@ def cmd_undo(args) -> int:
         print(say("nothing_to_undo"))
         return 1
     print(say("undone", n=len(files)))
+    return 0
+
+
+def _cfg_set_status(p):
+    p.add_argument("drawing", help="drawing number")
+    p.add_argument("--rev", required=True, help="revision number")
+    p.add_argument("--status", required=True, choices=[s for s in LIFECYCLE if s != "draft"])
+    p.add_argument("--by", help="who did this step (for as-built: who verified it)")
+    p.add_argument("--date", help="YYYY-MM-DD (as-built: the installation date)")
+    p.add_argument("--installed-by", help="as-built only: who installed it")
+    p.add_argument("--note")
+    p.add_argument("--reopen", metavar="REASON", help="go back to an earlier status, with the reason")
+    p.add_argument("--root", default=".")
+
+
+@register("set-status", _cfg_set_status)
+def cmd_set_status(args) -> int:
+    try:
+        set_status(
+            Path(args.root),
+            args.drawing,
+            args.rev,
+            args.status,
+            by=args.by or "",
+            date=args.date,
+            installed_by=args.installed_by,
+            note=args.note,
+            reopen=args.reopen,
+        )
+    except StatusRefused as e:
+        print(say("status_refused", reason=str(e)))
+        return 1
+    print(say("status_set", sheet=args.drawing, rev=args.rev, status=args.status, by=args.by))
     return 0

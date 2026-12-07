@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from ..cli import register
+from ..model.repo import unsaved_sheets
 from ..dexpi.overlay import ExportInvalid, export_sheet
 from ..dexpi.project import WrongDexpiVersion, project
 from ..dexpi.xml import data_str, parse
@@ -121,6 +122,7 @@ def _cfg_export(p):
         default="dexpi",
         help="dexpi: DEXPI 2.0.1 XML; plantfile: Schemantics plant.yaml (plantfile/0.1)",
     )
+    p.add_argument("--as-built", action="store_true", help="export the as-built revision (installed and verified)")
     p.add_argument("--root", default=".")
 
 
@@ -139,6 +141,19 @@ def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
             "created_at": f"{last['date']}T00:00:00+00:00" if last.get("date") else None,
         },
     )
+
+
+def revision_line(rev: dict) -> str:
+    """One line for the export report: which revision, its status, and who approved, installed and verified it."""
+    parts = [f"revision {rev['rev']}: {rev.get('status', '')}"]
+    for a in rev.get("approvals") or []:
+        parts.append(f"approved by {a['by']} on {a['date']}")
+    if rev.get("installed_date"):
+        who = f" by {rev['installed_by']}" if rev.get("installed_by") else ""
+        parts.append(f"installed {rev['installed_date']}{who}")
+    if rev.get("verified_by"):
+        parts.append(f"verified by {rev['verified_by']}")
+    return "; ".join(parts)
 
 
 def _statuses(sheet: dict) -> dict[str, str]:
@@ -177,6 +192,18 @@ def cmd_export(args) -> int:
     plant = Plant.load(root)
     rel = find_sheet(plant, args.sheet)
     sheet = plant.sheets[rel]
+    record = (sheet["sheet"].get("revisions") or [{}])[-1]
+    if args.as_built:
+        built = [r for r in sheet["sheet"].get("revisions") or [] if r.get("status") == "as-built"]
+        if not built:
+            print(say("no_as_built", sheet=sheet["sheet"]["drawing_number"]))
+            return 1
+        record = built[-1]
+        if record is not sheet["sheet"]["revisions"][-1] or rel in unsaved_sheets(root):
+            from ..model.diff import load_at_ref
+            from ..model.repo import rev_tag
+
+            sheet = load_at_ref(root, rev_tag(sheet["sheet"]["drawing_number"], record["rev"])).sheets[rel]
     src_rel = sheet["sheet"]["source"].get("file") if sheet["sheet"]["source"]["kind"] == "dexpi" else None
     source = (root / src_rel).read_bytes() if src_rel else None
     try:
@@ -202,6 +229,9 @@ def cmd_export(args) -> int:
     else:
         Path(args.output).write_bytes(result.xml)
         print(say("exported", sheet=drawing, file=args.output))
+    if record.get("rev") is not None:  # which revision this is, and who approved and verified it (not a warning)
+        line = revision_line(record)
+        print("  " + line[:1].upper() + line[1:])
     for line in result.report:
         print("  note:", line)
     return 0

@@ -1,8 +1,8 @@
 import "./tokens.css";
-import { ask, exportDexpi, getPlant, onPlantChanged, revise, undo, type PlantData } from "./api";
+import { ask, exportDexpi, getPlant, onPlantChanged, revise, setStatus, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
 import { boxOf, changedUids, clusters, diffForSheet, PanZoom, selectionFromClick, type Box } from "./drawing";
-import { changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
+import { asBuiltRev, changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
 import { latestOnly } from "./latest";
@@ -266,7 +266,11 @@ function render(keepView = false) {
   );
   renderLeft($("left"), data, current, changes, viewing, unsavedBySheet);
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
+  const built = asBuiltRev(sheet.sheet.revisions);
   $("revSeg").innerHTML = [`<button data-rev-seg="" aria-pressed="${viewing === null}">${esc(S.now)}</button>`,
+    ...(built !== null && built !== revNums[0]
+      ? [`<button data-rev-seg="${esc(built)}" data-testid="show-as-built" title="${esc(S.asBuiltRev(built))}">${esc(S.asBuilt)}</button>`]
+      : []),
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
   if (checking && checkData) {
     renderCheckPanel($("right"), checkData.problems, checkData.counts, checkNewOnly);
@@ -447,6 +451,24 @@ $("right").addEventListener("click", async (e) => {
     toast(S.savedAs(r.data.revisions));
   }
   else toast(r.data.message || `HTTP ${r.status}`);
+  await refresh();
+});
+
+// Record a revision's next step (R7): the name always comes from the person, never from Claude.
+$("right").addEventListener("submit", async (e) => {
+  const form = (e.target as HTMLElement).closest<HTMLFormElement>("#statusForm");
+  if (!form || !data) return;
+  e.preventDefault();
+  const val = (id: string) => ($<HTMLInputElement>(id)?.value || "").trim();
+  const r = await setStatus({
+    sheet: data.sheets[current].sheet.drawing_number,
+    rev: form.dataset.rev!,
+    status: val("stStatus"),
+    by: val("stBy"),
+    date: val("stDate") || undefined,
+    installed_by: val("stInstalledBy") || undefined,
+  });
+  toast(r.ok ? S.stepRecorded(r.data.rev, r.data.status) : r.data.message || `HTTP ${r.status}`);
   await refresh();
 });
 

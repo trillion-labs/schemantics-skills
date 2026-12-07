@@ -85,3 +85,7 @@ export function onPlantChanged(cb: () => void): void {
   const es = new EventSource("/api/events");
   es.addEventListener("plant-changed", cb);
 }
+
+export async function setStatus(body: { sheet: string; rev: string; status: string; by: string; date?: string; installed_by?: string }) {
+  return post("/api/set-status", body);
+}

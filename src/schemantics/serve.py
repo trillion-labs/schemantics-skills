@@ -385,6 +385,13 @@ def _handler(srv_ref: list[Server]):
             body = self._body()
             if path == "/api/ask":
                 return self._ask(body)
+            if path == "/api/set-status":
+                if not self.srv.busy.acquire(blocking=False):
+                    return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+                try:
+                    return self._set_status(body)
+                finally:
+                    self.srv.busy.release()
             if path in ("/api/undo", "/api/revise"):
                 if not self.srv.busy.acquire(blocking=False):
                     return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
@@ -572,6 +579,27 @@ def _handler(srv_ref: list[Server]):
             except Exception as e:  # review I8/I9: always answer with a sentence
                 return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})
+
+        def _set_status(self, body: dict) -> None:
+            from .model.repo import StatusRefused, set_status
+
+            try:
+                rev = set_status(
+                    self.srv.root,
+                    str(body.get("sheet") or ""),
+                    str(body.get("rev") or ""),
+                    str(body.get("status") or ""),
+                    by=str(body.get("by") or ""),
+                    date=body.get("date") or None,
+                    installed_by=body.get("installed_by") or None,
+                    note=body.get("note") or None,
+                    reopen=body.get("reopen") or None,
+                )
+            except StatusRefused as e:
+                return self._json({"message": str(e)}, HTTPStatus.CONFLICT)
+            except Exception as e:  # always answer with a sentence
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
+            self._json({"rev": rev["rev"], "status": rev["status"]})
 
         def _ask(self, body: dict) -> None:
             if not self.srv.busy.acquire(blocking=False):
