@@ -85,8 +85,64 @@ def to_mm(nx: float, ny: float, extent=(0.0, 0.0) + SHEET_MM) -> tuple[float, fl
     return x0 + nx * (x1 - x0), y0 + ny * (y1 - y0)
 
 
-def representation(represents: str, shape_id: str, placement: Placement, extent, node_ids: tuple[str, ...] = ()):
-    """A RepresentationGroup for one plant object: node positions (left/right of the symbol) and the placed symbol."""
+def text_object(value: str, x: float, y: float, size: float, represents: str, attributes: tuple[str, ...]):
+    """A centred Core/Diagram.Text that shows attributes of `represents`, written like the DEXPI reference P&ID's
+    instrument labels (the Text string is what is shown; the template says which attributes it comes from)."""
+    o = etree.Element("Object", type="Core/Diagram.Text")
+    al = etree.SubElement(o, "Data", property="Alignment")
+    etree.SubElement(al, "DataReference", data="Core/Diagram.TextAlignment.CenterCenter")
+    color = etree.SubElement(o, "Data", property="Color")
+    c = etree.SubElement(color, "AggregatedDataValue", type="Core/Diagram.Color")
+    for ch in ("B", "G", "R"):
+        data(c, ch, _num("Integer", 0))
+    font = etree.SubElement(o, "Data", property="Font")
+    etree.SubElement(font, "String").text = "Calibri"
+    pos = etree.SubElement(o, "Data", property="Position")
+    pos.append(point(x, y))
+    data(o, "Rotation", double(0))
+    data(o, "Size", double(size))
+    tpl = etree.SubElement(o, "Components", property="Template")
+    tt = etree.SubElement(tpl, "Object", type="Core/Diagram.TextTemplate")
+    frags = etree.SubElement(tt, "Components", property="Fragments")
+    for name in attributes:
+        a = etree.SubElement(frags, "Object", type="Core/Diagram.AttributeRepresentation")
+        n = etree.SubElement(a, "Data", property="AttributeName")
+        etree.SubElement(n, "String").text = name
+        etree.SubElement(a, "References", objects=f"#{represents}", property="Object")
+        ty = etree.SubElement(a, "Data", property="Type")
+        etree.SubElement(ty, "DataReference", data="Core/Diagram.AttributeRepresentationType.Value")
+    txt = etree.SubElement(o, "Data", property="Text")
+    etree.SubElement(txt, "String").text = value
+    return o
+
+
+def instrument_label(represents: str, letters: str, number: str, placement: Placement, extent) -> list:
+    """Letters above and number below the centre of an instrument bubble, as on the sheet."""
+    cx, cy = to_mm(placement.cx, placement.cy, extent)
+    r = placement.symbol.size[1] * placement.scale / 2
+    size = round(min(3.0, r * 0.6), 2)
+    out = []
+    if letters:
+        out.append(
+            text_object(
+                letters,
+                cx,
+                cy - r * 0.35,
+                size,
+                represents,
+                ("ProcessInstrumentationFunctionCategory", "ProcessInstrumentationFunctions"),
+            )
+        )
+    if number:
+        out.append(text_object(number, cx, cy + r * 0.35, size, represents, ("ProcessInstrumentationFunctionNumber",)))
+    return out
+
+
+def representation(
+    represents: str, shape_id: str, placement: Placement, extent, node_ids: tuple[str, ...] = (), texts: list = ()
+):
+    """A RepresentationGroup for one plant object: node positions (left/right of the symbol), the placed symbol and
+    any texts drawn with it."""
     g = etree.Element("Object", type="Core/Diagram.RepresentationGroup")
     groups = etree.SubElement(g, "Components", property="Groups")
     import math
@@ -116,5 +172,7 @@ def representation(represents: str, shape_id: str, placement: Placement, extent,
     data(su, "ScaleX", double(placement.scale))
     data(su, "ScaleY", double(placement.scale))
     etree.SubElement(su, "References", objects=f"#{shape_id}", property="Shape")
+    for txt in texts:
+        els.append(txt)
     etree.SubElement(g, "References", objects=f"#{represents}", property="Represents")
     return g
