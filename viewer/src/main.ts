@@ -730,9 +730,22 @@ document.addEventListener("drop", (e) => {
 });
 
 // ---------- data ----------
-async function refresh() {
+const plantRequests = latestOnly(); // a reload started mid-save must not overwrite the reload after it
+let lastRefresh: Promise<void> = Promise.resolve();
+/** Reload the plant. Resolves once the newest reload has been applied, so a caller (save, import) always sees
+ * the latest data even when its own answer was dropped as stale. */
+async function refresh(): Promise<void> {
+  let p = loadPlant();
+  lastRefresh = p;
+  await p;
+  while (lastRefresh !== p) {
+    p = lastRefresh;
+    await p;
+  }
+}
+async function loadPlant(): Promise<void> {
   try {
-    data = await getPlant();
+    if (!(await plantRequests(getPlant, (d) => (data = d)))) return;
   } catch (e) {
     dispatch({ type: "error", message: String(e) });
     return;
