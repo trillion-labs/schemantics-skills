@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="Schemantics: change P&IDs in plain words" src="docs/assets/banner-light.svg" width="100%">
+</picture>
+
 # schemantics-skills
 
 [![Try it: schemantics.ai](docs/assets/try-schemantics.svg)](https://schemantics.ai/console?utm_source=github&utm_medium=readme&utm_campaign=schemantics-skills&utm_content=try-it)
@@ -5,6 +10,13 @@
 A Claude Code plugin for version control and visualisation of MOC (management of change) on P&IDs.
 
 Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling Claude what you want, save numbered revisions, review every change on the drawing, in 3D and in the engineering lists, and export valid DEXPI.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/viewer-dark.png">
+  <img alt="The Schemantics viewer: a new valve V-120 marked in red on the drawing, with the list of changes and the revision table beside it" src="docs/assets/viewer-light.png" width="100%">
+</picture>
+
+<sub>A new valve, V-120, marked in red before it is saved as Rev 1. Drawing: DEXPI reference P&ID, © DEXPI Initiative, CC BY 4.0.</sub>
 
 ## What you get
 
