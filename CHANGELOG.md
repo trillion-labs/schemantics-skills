@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Check catches broken trips and loops.** A change that leaves a trip reaching fewer valves or equipment than before is an error (`interlock_broken`), and so is a change that takes a loop's sensor, controller or final element away without a replacement (`loop_broken`).
+- A trip that stops a pump, motor or other equipment no longer warns `trip_without_target`.
+
 ## 0.2.1 (2026-12-07)
 
 - **Revision lifecycle.** A revision now moves from issued for review to approved, issued for construction and as-built (installed and verified), recording who and when at each step (`schemantics set-status`, or the viewer's revision panel). The previous as-built revision becomes superseded. Going back needs a reason.

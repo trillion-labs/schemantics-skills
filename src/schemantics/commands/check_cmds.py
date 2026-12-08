@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from ..cli import register
-from ..model.check import check_plant, mark_new
+from ..model.check import check_change, check_plant, mark_new
 from ..model.diff import load_at_ref
 from ..model.plant import Plant
 from ..strings import say
@@ -21,10 +21,12 @@ def _cfg(p):
 
 def run_check(root: Path, drawing: str | None = None) -> list[dict]:
     root = Path(root)
-    now = check_plant(Plant.load(root))
+    plant = Plant.load(root)
+    now = check_plant(plant)
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True).returncode == 0
-    before = check_plant(load_at_ref(root, "HEAD")) if has_head else []
-    problems = mark_new(now, before)
+    head = load_at_ref(root, "HEAD") if has_head else None
+    before = check_plant(head) if head else []
+    problems = mark_new(now + (check_change(head, plant) if head else []), before)
     if drawing:
         problems = [p for p in problems if p["sheet"] == drawing]
     order = {"error": 0, "warning": 1, "info": 2}
