@@ -158,10 +158,10 @@ def check_plant(plant: Plant) -> list[dict]:
                     )
                 )
 
-        # trip_without_target: a trip must end at a valve, directly or through relays
+        # trip_without_target: a trip must end at a valve or equipment (a pump, motor...), directly or through relays
         trips = [s for s in sheet.get("signals") or [] if s.get("purpose") == "trip"]
         for s in trips:
-            if not _reaches_valve(s["to"], trips, items, set()):
+            if not _final_elements(s["to"], trips, items):
                 out.append(
                     _problem(
                         "trip_without_target",
@@ -169,7 +169,7 @@ def check_plant(plant: Plant) -> list[dict]:
                         dn,
                         s["uid"],
                         f"trip from {name(s['from'])}",
-                        f"The trip from {name(s['from'])} does not reach a valve",
+                        f"The trip from {name(s['from'])} does not reach a valve or equipment",
                     )
                 )
 
@@ -232,17 +232,78 @@ def check_plant(plant: Plant) -> list[dict]:
     return out
 
 
-def _reaches_valve(uid: str, trips: list[dict], items: dict, seen: set[str]) -> bool:
+def _is_final_element(item: dict) -> bool:
+    return item["kind"] == "equipment" or (item["kind"] == "piping_component" and item["class"].endswith("Valve"))
+
+
+def _final_elements(uid: str, trips: list[dict], items: dict, seen: set[str] | None = None) -> set[str]:
+    """The valves and equipment a trip starting at `uid` reaches, following trip signals through relays."""
+    seen = set() if seen is None else seen
     item = items.get(uid)
     if item is None or uid in seen:
-        return False
-    if item["kind"] == "piping_component" and item["class"].endswith("Valve"):
-        return True
+        return set()
+    if _is_final_element(item):
+        return {uid}
     seen.add(uid)
-    return any(_reaches_valve(s["to"], trips, items, seen) for s in trips if s["from"] == uid)
+    return set().union(*(_final_elements(s["to"], trips, items, seen) for s in trips if s["from"] == uid))
 
 
 def mark_new(problems: list[dict], before: list[dict]) -> list[dict]:
     """Flag the problems that the change since `before` introduced (same rule on the same object counts as old)."""
     old = {(p["rule"], p["uid"]) for p in before}
     return [{**p, "new": (p["rule"], p["uid"]) not in old} for p in problems]
+
+
+LOOP_ROLES = ("sensor", "switch", "controller", "final-element")  # a loop without one of these no longer works
+
+
+def check_change(before: Plant, after: Plant) -> list[dict]:
+    """Errors a change introduces against the last revision: a trip or a loop that no longer works."""
+    out: list[dict] = []
+    for rel, old in before.sheets.items():
+        new = after.sheets.get(rel)
+        if new is None:
+            continue
+        dn = new["sheet"]["drawing_number"]
+        old_items = {i["uid"]: i for i in old.get("items") or []}
+        new_items = {i["uid"]: i for i in new.get("items") or []}
+        label = lambda uid: (old_items.get(uid) or {}).get("tag") or (old_items.get(uid) or {}).get("class") or uid  # noqa: E731
+
+        # interlock_broken: a trip now reaches fewer valves or equipment than before (a like-for-like swap is fine)
+        old_trips = [s for s in old.get("signals") or [] if s.get("purpose") == "trip"]
+        new_trips = [s for s in new.get("signals") or [] if s.get("purpose") == "trip"]
+        relayed = {s["to"] for s in old_trips}
+        for start in dict.fromkeys(s["from"] for s in old_trips if s["from"] not in relayed):
+            was = _final_elements_from(start, old_trips, old_items)
+            now = _final_elements_from(start, new_trips, new_items) if start in new_items else set()
+            if was and len(now) < len(was):
+                lost = ", ".join(sorted(label(u) for u in was - now))
+                out.append(
+                    _problem(
+                        "interlock_broken",
+                        "error",
+                        dn,
+                        start,
+                        f"trip from {label(start)}",
+                        f"The trip from {label(start)} no longer reaches {lost}",
+                    )
+                )
+
+        # loop_broken: a loop lost its measurement, controller or final element (a replacement in the same role is fine)
+        new_loops = {lp["uid"]: lp for lp in new.get("loops") or []}
+        for lp in old.get("loops") or []:
+            kept = new_loops.get(lp["uid"]) or {"members": []}
+            have = {m["role"] for m in kept["members"] if m["uid"] in new_items}
+            lost = [
+                m for m in lp["members"] if m["role"] in LOOP_ROLES and m["role"] not in have and m["uid"] in old_items
+            ]
+            if lost:
+                what = ", ".join(f"{label(m['uid'])} ({m['role']})" for m in lost)
+                out.append(
+                    _problem("loop_broken", "error", dn, lp["uid"], lp["name"], f"Loop {lp['name']} lost {what}")
+                )
+    return out
+
+
+def _final_elements_from(start: str, trips: list[dict], items: dict) -> set[str]:
+    return set().union(*(_final_elements(s["to"], trips, items) for s in trips if s["from"] == start))

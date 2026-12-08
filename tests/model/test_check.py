@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from schemantics.cli import main
-from schemantics.model.check import check_plant
+from schemantics.model.check import check_change, check_plant
 from schemantics.model.plant import Plant
 from tests.conftest import U, minimal_sheet
 
@@ -61,20 +61,134 @@ def test_unconfirmed_items_from_a_scan(sheet):
     assert "unconfirmed" not in rules(check_plant(plant_of(sheet)), item["uid"])
 
 
+def trip(uid, frm, to):
+    return {
+        "uid": U(uid),
+        "from": frm,
+        "to": to,
+        "type": "electrical",
+        "purpose": "trip",
+        "provenance": {"source": "manual"},
+    }
+
+
+def instrument(uid, tag):
+    return {
+        "uid": U(uid),
+        "kind": "instrument",
+        "class": "ProcessInstrumentationFunction",
+        "tag": tag,
+        "location": "field",
+        "position": {"bbox": [0.6, 0.6, 0.62, 0.62]},
+        "provenance": {"source": "manual"},
+    }
+
+
+def by_tag(sheet, tag):
+    return next(i for i in sheet["items"] if i.get("tag") == tag)
+
+
 def test_trip_without_target(sheet):
-    inst = next(i for i in sheet["items"] if i["kind"] == "instrument")
-    eq = next(i for i in sheet["items"] if i["kind"] == "equipment")
-    sheet["signals"].append(
-        {
-            "uid": U(555),
-            "from": inst["uid"],
-            "to": eq["uid"],
-            "type": "electrical",
-            "purpose": "trip",
-            "provenance": {"source": "manual"},
-        }
-    )
+    lt = by_tag(sheet, "LT-200")
+    sheet["items"].append(instrument(556, "UY-200"))
+    sheet["signals"].append(trip(555, lt["uid"], U(556)))  # ends at a relay that drives nothing
     assert "trip_without_target" in rules(check_plant(plant_of(sheet)), U(555))
+
+
+def test_trip_that_stops_a_pump_is_fine(sheet):
+    sheet["items"].append({"uid": U(557), "kind": "equipment", "class": "CentrifugalPump", "tag": "P-101"})
+    sheet["signals"].append(trip(555, by_tag(sheet, "LT-200")["uid"], U(557)))
+    assert "trip_without_target" not in rules(check_plant(plant_of(sheet)))
+
+
+def remove_item(sheet, uid):
+    """What `change remove` does: the item goes, with its signals and loop memberships."""
+    after = copy.deepcopy(sheet)
+    after["items"] = [i for i in after["items"] if i["uid"] != uid]
+    after["signals"] = [s for s in after["signals"] if uid not in (s["from"], s["to"])]
+    for lp in after["loops"]:
+        lp["members"] = [m for m in lp["members"] if m["uid"] != uid]
+    after["loops"] = [lp for lp in after["loops"] if lp["members"]]
+    return after
+
+
+@pytest.fixture
+def tripped(sheet):
+    """LT-200 trips XV-117 through relay UY-200."""
+    sheet["items"].append(instrument(556, "UY-200"))
+    sheet["signals"] += [
+        trip(555, by_tag(sheet, "LT-200")["uid"], U(556)),
+        trip(558, U(556), by_tag(sheet, "XV-117")["uid"]),
+    ]
+    return sheet
+
+
+def test_interlock_broken_when_the_trip_valve_is_removed(tripped):
+    after = remove_item(tripped, by_tag(tripped, "XV-117")["uid"])
+    (p,) = [p for p in check_change(plant_of(tripped), plant_of(after)) if p["rule"] == "interlock_broken"]
+    assert p["severity"] == "error" and p["uid"] == by_tag(tripped, "LT-200")["uid"]
+    assert "XV-117" in p["message"]
+
+
+def test_interlock_broken_when_a_relay_is_removed(tripped):
+    after = remove_item(tripped, U(556))
+    assert "interlock_broken" in rules(check_change(plant_of(tripped), plant_of(after)))
+
+
+def test_interlock_kept_when_the_trip_valve_is_replaced(tripped):
+    after = remove_item(tripped, by_tag(tripped, "XV-117")["uid"])
+    after["items"].append({"uid": U(559), "kind": "piping_component", "class": "BallValve", "tag": "XV-118"})
+    after["signals"].append(trip(560, U(556), U(559)))
+    assert not check_change(plant_of(tripped), plant_of(after))
+
+
+def test_unchanged_plant_has_no_change_problems(tripped):
+    assert not check_change(plant_of(tripped), plant_of(copy.deepcopy(tripped)))
+
+
+@pytest.fixture
+def looped(sheet):
+    """Level control loop: LT-200 (sensor) -> LIC-200 (controller) -> XV-117 (final element), LI-200 readout."""
+    sheet["items"] += [instrument(561, "LIC-200"), instrument(562, "LI-200")]
+    members = [
+        (by_tag(sheet, "LT-200")["uid"], "sensor"),
+        (U(561), "controller"),
+        (by_tag(sheet, "XV-117")["uid"], "final-element"),
+        (U(562), "readout"),
+    ]
+    sheet["loops"].append(
+        {"uid": U(563), "name": "L-200", "kind": "control", "members": [{"uid": u, "role": r} for u, r in members]}
+    )
+    return sheet
+
+
+def test_loop_broken_when_its_controller_is_removed(looped):
+    after = remove_item(looped, U(561))
+    (p,) = [p for p in check_change(plant_of(looped), plant_of(after)) if p["rule"] == "loop_broken"]
+    assert p["severity"] == "error" and p["uid"] == U(563) and "LIC-200" in p["message"]
+
+
+def test_loop_broken_when_its_only_member_left_is_removed(looped):
+    after = copy.deepcopy(looped)
+    after["loops"] = []
+    assert "loop_broken" in rules(check_change(plant_of(looped), plant_of(after)), U(563))
+
+
+def test_loop_with_an_old_dangling_member_is_not_blamed_on_the_change(looped):
+    looped["loops"][0]["members"].append({"uid": U(4242), "role": "switch"})  # already broken before the change
+    assert not check_change(plant_of(looped), plant_of(copy.deepcopy(looped)))
+
+
+def test_loop_not_broken_by_removing_a_readout(looped):
+    after = remove_item(looped, U(562))
+    assert "loop_broken" not in rules(check_change(plant_of(looped), plant_of(after)))
+
+
+def test_loop_not_broken_when_its_sensor_is_replaced(looped):
+    after = remove_item(looped, by_tag(looped, "LT-200")["uid"])
+    after["items"].append(instrument(564, "LT-201"))
+    after["loops"][0]["members"].append({"uid": U(564), "role": "sensor"})
+    assert "loop_broken" not in rules(check_change(plant_of(looped), plant_of(after)))
 
 
 def test_unpaired_offpage(sheet):
@@ -117,3 +231,19 @@ def test_cli_check_marks_what_a_change_introduced(tmp_path, capsys):
     new = [p for p in data["problems"] if p["new"]]
     assert any(p["rule"] == "missing_tag" for p in new)
     assert all(not p["new"] for p in data["problems"] if p["rule"] == "valve_position_unknown")
+
+
+def test_cli_check_flags_a_removed_trip_valve(tmp_path, tripped, capsys):
+    import json
+    import subprocess
+
+    from tests.conftest import write_plant
+
+    root = write_plant(tmp_path / "plant", {"units/u/a.plant.yaml": tripped})
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "rev 0"]):
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+    main(["change", "remove", "XV-117", "--root", str(root)])
+    capsys.readouterr()
+    assert main(["check", "--root", str(root), "--json"]) == 1
+    data = json.loads(capsys.readouterr().out)
+    assert any(p["rule"] == "interlock_broken" and p["new"] for p in data["problems"])
