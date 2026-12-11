@@ -247,3 +247,25 @@ def test_cli_check_flags_a_removed_trip_valve(tmp_path, tripped, capsys):
     assert main(["check", "--root", str(root), "--json"]) == 1
     data = json.loads(capsys.readouterr().out)
     assert any(p["rule"] == "interlock_broken" and p["new"] for p in data["problems"])
+
+
+def test_read_coverage_says_what_a_scan_read_contains(sheet):
+    sheet["sheet"]["source"] = {"kind": "scan", "file": "drawings/PID-100.png"}
+    problems = check_plant(plant_of(sheet))
+    (cov,) = [p for p in problems if p["rule"] == "read_coverage"]
+    assert cov["severity"] == "info" and cov["uid"] == sheet["sheet"]["uid"]
+    assert "1 instruments" in cov["message"] and "2 valves" in cov["message"] and "0 signal lines" in cov["message"]
+    assert {"no_signals_read", "no_line_sizes_read"} <= rules(problems)
+
+
+def test_read_coverage_quiet_when_signals_and_sizes_were_read(sheet):
+    sheet["sheet"]["source"] = {"kind": "pdf", "file": "drawings/PID-100.pdf"}
+    sheet["lines"][0]["size"] = '4"'
+    lt, xv = by_tag(sheet, "LT-200"), by_tag(sheet, "XV-117")
+    sheet["signals"].append(trip(555, lt["uid"], xv["uid"]))
+    assert not {"no_signals_read", "no_line_sizes_read"} & rules(check_plant(plant_of(sheet)))
+
+
+def test_no_read_coverage_for_drawings_imported_from_dexpi(sheet):
+    sheet["sheet"]["source"] = {"kind": "dexpi", "file": "drawings/PID-100.xml"}
+    assert not {"read_coverage", "no_signals_read", "no_line_sizes_read"} & rules(check_plant(plant_of(sheet)))

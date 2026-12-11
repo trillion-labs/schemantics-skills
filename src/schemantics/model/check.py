@@ -216,6 +216,52 @@ def check_plant(plant: Plant) -> list[dict]:
                     )
                 )
 
+        # read_coverage: what a read of a scan or PDF contains, so Check doesn't look more complete than it is
+        if (sheet["sheet"].get("source") or {}).get("kind") in ("scan", "pdf"):
+            signals = sheet.get("signals") or []
+            n = {
+                "instruments": sum(i["kind"] == "instrument" for i in items.values()),
+                "valves": sum(i["class"].endswith("Valve") for i in items.values()),
+                "lines": len(lines),
+                "sized": sum(bool(ln.get("size")) for ln in lines.values()),
+                "signals": len(signals),
+                "trips": sum(s.get("purpose") == "trip" for s in signals),
+            }
+            sid = sheet["sheet"]["uid"]
+            out.append(
+                _problem(
+                    "read_coverage",
+                    "info",
+                    dn,
+                    sid,
+                    dn,
+                    f"Read from the drawing: {n['instruments']} instruments, {n['valves']} valves, "
+                    f"{n['lines']} lines ({n['sized']} with a size), {n['signals']} signal lines ({n['trips']} trips)",
+                )
+            )
+            if not n["signals"] and n["instruments"]:
+                out.append(
+                    _problem(
+                        "no_signals_read",
+                        "warning",
+                        dn,
+                        sid,
+                        dn,
+                        f"No signal lines were read from {dn}, so trip and loop checks can't run on it",
+                    )
+                )
+            if n["lines"] and not n["sized"]:
+                out.append(
+                    _problem(
+                        "no_line_sizes_read",
+                        "warning",
+                        dn,
+                        sid,
+                        dn,
+                        f"No pipe sizes were read from {dn}, so size changes can't be checked",
+                    )
+                )
+
         # valve_position_unknown (context for Play mode)
         for i in items.values():
             if i["class"].endswith("Valve") and not i.get("normal_position"):
