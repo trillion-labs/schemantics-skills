@@ -66,8 +66,17 @@ def test_check_finds_no_errors_on_the_real_sheet(root, capsys):
     data = check(root, capsys)
     assert data["counts"]["error"] == 0
     warned = {p["rule"] for p in data["problems"] if p["severity"] == "warning"}
-    assert warned <= {"instrument_without_loop", "unconfirmed", "missing_tag", "unpaired_offpage"}
-    assert "unconfirmed" in warned  # every item was read from a scan and waits for an engineer
+    assert warned <= {
+        "instrument_without_loop",
+        "unconfirmed",
+        "missing_tag",
+        "unpaired_offpage",
+        "no_signals_read",
+        "no_line_sizes_read",
+    }
+    assert {"unconfirmed", "no_signals_read", "no_line_sizes_read"} <= warned  # signals and sizes weren't read
+    (cov,) = [p for p in data["problems"] if p["rule"] == "read_coverage"]
+    assert "102 instruments, 3 valves, 8 lines (0 with a size), 0 signal lines" in cov["message"]
 
 
 def test_rev1_change_on_the_real_sheet(root, capsys):

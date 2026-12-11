@@ -74,8 +74,9 @@ def _props(elem, model: str, prefixes: dict[str, str]) -> dict[str, Prop]:
             types = _data_types(child, model, prefixes)
         else:
             types = [qualify(c.get("type"), model, prefixes) for c in child.findall("ClassReference")]
-        props[child.get("name")] = Prop(child.get("name"), kind, int(child.get("lower", "0")),
-                                        int(upper) if upper is not None else None, types)
+        props[child.get("name")] = Prop(
+            child.get("name"), kind, int(child.get("lower", "0")), int(upper) if upper is not None else None, types
+        )
     return props
 
 
@@ -89,8 +90,9 @@ class Metamodel:
         self._all_props: dict[str, dict[str, Prop]] = {}
         for name in ("Core", "Plant"):
             root = ET.parse(model_dir / f"{name}.xml").getroot()
-            prefixes = {i.get("prefix"): MODEL_URIS.get(i.get("source"), i.get("prefix"))
-                        for i in root.findall("Import")}
+            prefixes = {
+                i.get("prefix"): MODEL_URIS.get(i.get("source"), i.get("prefix")) for i in root.findall("Import")
+            }
             self._walk(root, "", name, prefixes)
         self._by_simple: dict[str, list[str]] = {}
         for q in self.classes:
@@ -103,9 +105,12 @@ class Metamodel:
             if c.tag == "Package":
                 self._walk(c, f"{path}.{name}" if path else name, model, prefixes)
             elif c.tag in ("ConcreteClass", "AbstractClass"):
-                self.add_class(q, c.tag == "AbstractClass",
-                               [qualify(s, model, prefixes) for s in (c.get("superTypes") or "").split()],
-                               _props(c, model, prefixes))
+                self.add_class(
+                    q,
+                    c.tag == "AbstractClass",
+                    [qualify(s, model, prefixes) for s in (c.get("superTypes") or "").split()],
+                    _props(c, model, prefixes),
+                )
             elif c.tag == "AggregatedDataType":
                 self.aggregates[q] = ClassDef(q, False, [], _props(c, model, prefixes))
                 for p in c.findall("DataTypeParameter"):
