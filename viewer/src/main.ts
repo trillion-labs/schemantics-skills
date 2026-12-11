@@ -2,6 +2,7 @@ import "./tokens.css";
 import { ask, exportDexpi, getPlant, onPlantChanged, revise, setStatus, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
 import { boxOf, changedUids, clusters, diffForSheet, PanZoom, selectionFromClick, type Box } from "./drawing";
+import { keepTyped } from "./keepTyped";
 import { asBuiltRev, changeLines, esc, latestRev, nextRev, objName, renderLeft, renderRevisionPanel, renderRight } from "./panel";
 import { S } from "./strings";
 import { createView3D } from "./view3d";
@@ -273,19 +274,22 @@ function render(keepView = false) {
       ? [`<button data-rev-seg="${esc(built)}" data-testid="show-as-built" title="${esc(S.asBuiltRev(built))}">${esc(S.asBuilt)}</button>`]
       : []),
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
-  if (checking && checkData) {
-    renderCheckPanel($("right"), checkData.problems, checkData.counts, checkNewOnly);
-  } else if (playing) {
-    const against = previousRevision(); // worked out each time: the view may have changed since Play started
-    if (against !== compare.against) compare = { against, rows: null };
-    playRun = runPlay(revView ? revView.sheet : sheet, scenario);
-    renderPlayPanel($("right"), revView ? revView.sheet : sheet, playRun, scenario.trips || [], compare);
-  } else if (revView) {
-    const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
-    renderRevisionPanel($("right"), data, current, revView, changeLines(data, revView.diff, names));
-  } else {
-    renderRight($("right"), data, current, changes);
-  }
+  // a reload can land while someone is typing into the panel: keep what they typed
+  keepTyped($("right"), () => {
+    if (checking && checkData) {
+      renderCheckPanel($("right"), checkData.problems, checkData.counts, checkNewOnly);
+    } else if (playing) {
+      const against = previousRevision(); // worked out each time: the view may have changed since Play started
+      if (against !== compare.against) compare = { against, rows: null };
+      playRun = runPlay(revView ? revView.sheet : sheet, scenario);
+      renderPlayPanel($("right"), revView ? revView.sheet : sheet, playRun, scenario.trips || [], compare);
+    } else if (revView) {
+      const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
+      renderRevisionPanel($("right"), data!, current, revView, changeLines(data!, revView.diff, names));
+    } else {
+      renderRight($("right"), data!, current, changes);
+    }
+  });
   drawSheet(keepView);
   show3d();
   renderChips();
@@ -473,6 +477,7 @@ $("right").addEventListener("submit", async (e) => {
     installed_by: val("stInstalledBy") || undefined,
   });
   toast(r.ok ? S.stepRecorded(r.data.rev, r.data.status) : r.data.message || `HTTP ${r.status}`);
+  if (r.ok) form.reset(); // the next step starts empty; a failed one keeps what was typed
   await refresh();
 });
 

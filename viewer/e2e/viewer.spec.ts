@@ -150,8 +150,16 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
 
   // record the revision's next step with a name (R7)
   await page.locator("#stBy").fill("J. Kim");
+  // a reload that lands while the name is typed (here: the plant file changes) must not wipe it
+  const redrawn = page.waitForResponse((r) => /\/api\/revision\/[^/]+\/1$/.test(r.url()));
+  const touched = new Date(Date.now() + 1000);
+  utimesSync(join(root, "plant.yaml"), touched, touched);
+  await redrawn;
+  await page.waitForTimeout(200); // let the redraw run
+  await expect(page.locator("#stBy")).toHaveValue("J. Kim");
   await page.getByRole("button", { name: "Record step" }).click();
   await expect(page.getByTestId("status-card")).toContainText("approved by J. Kim");
+  await expect(page.locator("#stBy")).toHaveValue(""); // the next step starts empty
 
   // narrow screen: open panels float over the drawing; Locate closes them to show the item
   await page.setViewportSize({ width: 360, height: 800 });
