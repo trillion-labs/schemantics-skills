@@ -92,3 +92,41 @@ def test_load_at_ref_and_worktree(tmp_path, sheet):
     p.write_text(p.read_text().replace("XV-117", "XV-119"))
     d = diff_worktree(root)
     assert d["changed"][0]["fields"] == {"tag": ["XV-117", "XV-119"]}
+
+
+def test_layout_free_diff_ignores_moves_and_redrawn_routes(tmp_path, sheet, clone):
+    head = clone(sheet)
+    head["items"][1]["position"] = {"bbox": [0.6, 0.6, 0.62, 0.62], "rotation": 90}  # XV-117 moved and turned
+    head["lines"][0]["route"] = [[0.1, 0.4], [0.5, 0.4], [0.5, 0.7]]
+    head["sheet"]["source"] = {"kind": "scan", "file": "drawings/PID-100.rev-1.png"}
+    base, new = plants(tmp_path, sheet, head)
+    assert diff_plants(base, new)["changed"]  # the normal diff shows the move
+    assert diff_plants(base, new, layout=False)["changed"] == []
+
+
+def test_layout_free_diff_still_shows_real_changes(tmp_path, sheet, clone):
+    head = clone(sheet)
+    head["items"][1]["position"] = {"bbox": [0.6, 0.6, 0.62, 0.62]}
+    head["items"][1]["tag"] = "XV-118"
+    d = diff_plants(*plants(tmp_path, sheet, head), layout=False)
+    assert d["changed"] == [
+        {
+            "uid": head["items"][1]["uid"],
+            "type": "item",
+            "sheet": "units/u/a.plant.yaml",
+            "fields": {"tag": ["XV-117", "XV-118"]},
+        }
+    ]
+
+
+def test_cli_diff_layout_free(tmp_path, sheet, clone, capsys):
+    import json
+
+    from schemantics.cli import main
+
+    head = clone(sheet)
+    head["items"][1]["position"] = {"bbox": [0.6, 0.6, 0.62, 0.62]}
+    a = write_plant(tmp_path / "a", {"units/u/a.plant.yaml": sheet})
+    b = write_plant(tmp_path / "b", {"units/u/a.plant.yaml": head})
+    assert main(["diff", "--base-dir", str(a), "--head-dir", str(b), "--layout-free"]) == 0
+    assert json.loads(capsys.readouterr().out)["changed"] == []
