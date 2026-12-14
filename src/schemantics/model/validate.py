@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
@@ -47,6 +48,14 @@ def validate(plant: Plant) -> list[Issue]:
     issues: list[Issue] = []
     for e in _validator("plant-index.v1.schema.json").iter_errors(plant.index):
         issues.append(Issue("schema", "plant.yaml", None, e.message))
+    for kind, patterns in (plant.index.get("tag_format") or {}).items():
+        for pat in patterns if isinstance(patterns, list) else []:
+            try:
+                re.compile(pat)
+            except (re.error, TypeError) as e:
+                issues.append(
+                    Issue("tag_format", "plant.yaml", None, f"tag_format {kind}: {pat!r} is not a valid pattern ({e})")
+                )
     schema_ok = set()
     for path, sheet in plant.sheets.items():
         errs = list(_validator("plant.v1.schema.json").iter_errors(sheet))

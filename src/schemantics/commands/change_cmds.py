@@ -48,7 +48,11 @@ def _cfg(p):
     m.add_argument("ref")
     m.add_argument("--dx", type=float, default=0.0)
     m.add_argument("--dy", type=float, default=0.0)
-    for sp in (a, i, r, s, t, m):
+    f = sub.add_parser("tag-format", help="the plant's own tag rules for one kind of tag")
+    f.add_argument("tag_kind", choices=list(ops.TAG_KINDS))
+    f.add_argument("patterns", nargs="*", help="regular expressions; a tag must fully match one")
+    f.add_argument("--clear", action="store_true", help="stop checking this kind")
+    for sp in (a, i, r, s, t, m, f):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
@@ -88,6 +92,14 @@ def cmd_change(args) -> int:
             d = ops.remove(root, ref=args.ref)
         elif args.op == "add-signal":
             d = ops.add_signal(root, frm=args.frm, to=args.to, type=args.type, purpose=args.purpose)
+        elif args.op == "tag-format":
+            print(
+                say(
+                    "changed",
+                    summary=ops.tag_format(root, kind=args.tag_kind, patterns=args.patterns, clear=args.clear),
+                )
+            )
+            return 0
         elif args.op == "set-attribute":
             d = ops.set_attribute(root, ref=args.ref, key=args.key, value=args.value)
         else:
