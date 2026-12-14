@@ -52,7 +52,12 @@ def _cfg(p):
     m.add_argument("ref")
     m.add_argument("--dx", type=float, default=0.0)
     m.add_argument("--dy", type=float, default=0.0)
-    for sp in (a, i, r, s, t, m):
+    c = sub.add_parser("confirm", help="an engineer confirms items read from a drawing")
+    c.add_argument("refs", nargs="*", help="tags or ids (DRAWING:TAG when a tag is on several drawings)")
+    c.add_argument("--by", required=True, help="the engineer's name")
+    c.add_argument("--all", dest="all_on_sheet", action="store_true", help="every item read from --sheet")
+    c.add_argument("--sheet", help="drawing number, with --all")
+    for sp in (a, i, r, s, t, m, c):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
@@ -100,6 +105,16 @@ def cmd_change(args) -> int:
             d = ops.remove(root, ref=args.ref)
         elif args.op == "add-signal":
             d = ops.add_signal(root, frm=args.frm, to=args.to, type=args.type, purpose=args.purpose)
+        elif args.op == "confirm":
+            print(
+                say(
+                    "changed",
+                    summary=ops.confirm(
+                        root, refs=args.refs, by=args.by, sheet=args.sheet, all_on_sheet=args.all_on_sheet
+                    ),
+                )
+            )
+            return 0
         elif args.op == "set-attribute":
             d = ops.set_attribute(root, ref=args.ref, key=args.key, value=args.value)
         else:

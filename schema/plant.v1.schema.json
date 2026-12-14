@@ -184,7 +184,9 @@
             "rejected"
           ],
           "description": "Review result from Schemantics (plantfile status), brought back by import-plantfile."
-        }
+        },
+        "reviewed_by": {"type": "string", "minLength": 1, "description": "The engineer who confirmed it (never Claude)."},
+        "reviewed_at": {"type": "string", "description": "When it was confirmed (ISO 8601)."}
       }
     },
     "ref": {
