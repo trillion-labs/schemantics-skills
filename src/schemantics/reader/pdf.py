@@ -148,13 +148,13 @@ def render_page(
         if page_class.startswith("raster"):
             probe = probe_page(pdf, page_no - 1)
             native = (probe.effective_image_dpi or 200) / 72.0
-            img = page.render(scale=native, rotation=rotation, grayscale=True).to_pil()
+            # Keep colour: a grey render turns highlighter into a smear over the text.
+            img = page.render(scale=native, rotation=rotation).to_pil().convert("RGB")
             long_edge = max(img.size)
             factor = min(max_upscale, max(1.0, raster_long_edge / long_edge))
             if factor > 1.0:
                 img = img.resize((round(img.width * factor), round(img.height * factor)), Image.LANCZOS)
-            img = ImageOps.autocontrast(img.convert("L"), cutoff=0.5)
-            return img
+            return ImageOps.autocontrast(img, cutoff=0.5, preserve_tone=True)
         scale = vector_long_edge / max(w, h)
         return page.render(scale=scale, rotation=rotation).to_pil().convert("RGB")
     finally:
@@ -193,7 +193,7 @@ def ink_fraction(img, threshold: int = 200) -> float:
     border, title-block rules) are not content, so they are excluded; a tile
     holding only a border line then counts as blank.
     """
-    g = img.convert("L")
+    g = drop_marker_colour(img)  # a highlight is not drawing content
     try:
         import numpy as np
     except ImportError:  # pragma: no cover - numpy ships with the OCR extra
@@ -239,3 +239,37 @@ def text_runs(pdf_path: str, page_no: int, rotation: int = 0) -> list[dict]:
         return runs
     finally:
         pdf.close()
+
+
+MARKER_CHROMA = 40  # max - min channel; black, grey and white ink stay below it
+MARKER_MIN_VALUE = 90  # darker than this is ink, whatever its tint
+
+
+def drop_marker_colour(img, cell: int = 8):
+    """Grey image with highlighter and coloured-pen tint divided out of the paper.
+
+    Marked-up prints (commissioning subsystems, review highlights) carry broad,
+    fairly light coloured strokes over black linework. Each channel is divided
+    by the local paper colour (the brightest value nearby), so a highlighted
+    area turns back to white while text and lines under it keep their shape
+    and darkness. What tint is left (the rim of a stroke) is whitened where it
+    is clearly coloured and not dark. Plain black-on-white drawings are unchanged.
+    """
+    from PIL import Image, ImageChops, ImageFilter, ImageMath
+
+    rgb = img.convert("RGB")
+    small = rgb.resize((max(1, rgb.width // cell), max(1, rgb.height // cell)), Image.BOX)
+    paper = small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2)).resize(rgb.size, Image.BILINEAR)
+    bands = [
+        ImageMath.lambda_eval(lambda e: e["min"](e["x"] * 255 / e["max"](e["p"], 1), 255), x=x, p=p).convert("L")
+        for x, p in zip(rgb.split(), paper.split())
+    ]
+    flat = Image.merge("RGB", bands)
+    r, g, b = bands
+    hi = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    lo = ImageChops.darker(ImageChops.darker(r, g), b)
+    tinted = ImageChops.subtract(hi, lo).point(lambda v: 255 if v > MARKER_CHROMA else 0)
+    light = hi.point(lambda v: 255 if v > MARKER_MIN_VALUE else 0)
+    grey = flat.convert("L")
+    grey.paste(255, mask=ImageChops.multiply(tinted, light))
+    return grey
