@@ -331,3 +331,42 @@ def confirm(root: Path, *, refs: list[str], by: str, sheet: str | None = None, a
     if not done:
         return "nothing to confirm: those items were entered by hand or are already confirmed"
     return f"confirmed {len(done)} item{'s' if len(done) != 1 else ''} ({', '.join(done[:10])}{', …' if len(done) > 10 else ''})"
+
+
+def mark_area(root: Path, *, bbox: str, state: str, by: str, note: str | None = None, sheet: str | None = None) -> str:
+    """Record that an engineer reviewed an area of the drawing, or found it unreadable."""
+    by = by.strip()
+    if not by:
+        raise ChangeRefused("say who marks it with --by <name>")
+    box = _parse_box(bbox)
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        rel = _sheet_for(plant, sheet)
+        area = {"uid": new_uid(), "bbox": box, "state": state, "by": by}
+        area["at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        if note:
+            area["note"] = note
+        plant.sheets[rel].setdefault("review_areas", []).append(area)
+        with ChangeSet(root) as cs:
+            cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    return f"marked an area {state} ({area['uid']})"
+
+
+def unmark_area(root: Path, *, uid: str) -> str:
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        for rel, sheet in plant.sheets.items():
+            kept = [a for a in sheet.get("review_areas") or [] if a["uid"] != uid]
+            if len(kept) != len(sheet.get("review_areas") or []):
+                if kept:
+                    sheet["review_areas"] = kept
+                else:
+                    sheet.pop("review_areas")
+                with ChangeSet(root) as cs:
+                    cs.write(rel, dump_yaml(sheet).encode())
+                return f"removed the marked area {uid}"
+    raise ChangeRefused(f"no marked area {uid}")

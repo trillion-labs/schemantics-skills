@@ -57,7 +57,15 @@ def _cfg(p):
     c.add_argument("--by", required=True, help="the engineer's name")
     c.add_argument("--all", dest="all_on_sheet", action="store_true", help="every item read from --sheet")
     c.add_argument("--sheet", help="drawing number, with --all")
-    for sp in (a, i, r, s, t, m, c):
+    ma = sub.add_parser("mark-area", help="an engineer marks an area of the drawing reviewed or unreadable")
+    ma.add_argument("--bbox", required=True, help="x0,y0,x1,y1 on the sheet (0..1)")
+    ma.add_argument("--state", required=True, choices=["reviewed", "unreadable"])
+    ma.add_argument("--by", required=True, help="the engineer's name")
+    ma.add_argument("--note")
+    ma.add_argument("--sheet", help="drawing number, when the plant has more than one")
+    ua = sub.add_parser("unmark-area", help="remove a marked area")
+    ua.add_argument("uid")
+    for sp in (a, i, r, s, t, m, c, ma, ua):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
@@ -105,6 +113,14 @@ def cmd_change(args) -> int:
             d = ops.remove(root, ref=args.ref)
         elif args.op == "add-signal":
             d = ops.add_signal(root, frm=args.frm, to=args.to, type=args.type, purpose=args.purpose)
+        elif args.op in ("mark-area", "unmark-area"):
+            summary = (
+                ops.mark_area(root, bbox=args.bbox, state=args.state, by=args.by, note=args.note, sheet=args.sheet)
+                if args.op == "mark-area"
+                else ops.unmark_area(root, uid=args.uid)
+            )
+            print(say("changed", summary=summary))
+            return 0
         elif args.op == "confirm":
             print(
                 say(

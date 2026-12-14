@@ -14,6 +14,22 @@ def _problem(rule: str, severity: str, sheet: str, uid: str, name: str, message:
     return {"rule": rule, "severity": severity, "sheet": sheet, "uid": uid, "name": name, "message": message}
 
 
+def _union_area(boxes: list[list[float]]) -> float:
+    """Area covered by overlapping boxes, each part counted once."""
+    xs = sorted({v for b in boxes for v in (b[0], b[2])})
+    total = 0.0
+    for x0, x1 in zip(xs, xs[1:]):
+        spans = sorted((b[1], b[3]) for b in boxes if b[0] <= x0 and b[2] >= x1)
+        covered, top = 0.0, None
+        for y0, y1 in spans:
+            if top is None or y0 > top:
+                covered, top = covered + (y1 - y0), y1
+            elif y1 > top:
+                covered, top = covered + (y1 - top), y1
+        total += (x1 - x0) * covered
+    return total
+
+
 def check_plant(plant: Plant) -> list[dict]:
     out: list[dict] = []
     drawings = {s["sheet"]["drawing_number"] for s in plant.sheets.values()}
@@ -140,6 +156,30 @@ def check_plant(plant: Plant) -> list[dict]:
                         i["uid"],
                         name(i["uid"]),
                         f"{name(i['uid'])} is not part of any loop and has no signal lines",
+                    )
+                )
+
+        # review_progress / unreadable_area: what an engineer marked on the drawing
+        marked = sheet.get("review_areas") or []
+        reviewed = [a["bbox"] for a in marked if a["state"] == "reviewed"]
+        if reviewed:
+            pct = round(100 * _union_area(reviewed))
+            out.append(
+                _problem(
+                    "review_progress", "info", dn, sheet["sheet"]["uid"], dn, f"{pct}% of the drawing marked reviewed"
+                )
+            )
+        for a in marked:
+            if a["state"] == "unreadable":
+                note = f": {a['note']}" if a.get("note") else ""
+                out.append(
+                    _problem(
+                        "unreadable_area",
+                        "warning",
+                        dn,
+                        a["uid"],
+                        "unreadable area",
+                        f"An area of {dn} was marked unreadable by {a['by']}{note}",
                     )
                 )
 
