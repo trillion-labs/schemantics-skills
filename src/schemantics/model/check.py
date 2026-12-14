@@ -1,13 +1,34 @@
 """Check: lint-style rules over a plant, like a compiler's errors and warnings.
 
 Rule names follow Schemantics' own checks where one exists (duplicate_tag, missing_tag, unconnected_nozzle,
-open_pipe_end, broken_reference, instrument_without_loop, unconfirmed, unpaired_offpage). Errors mean the model is
+open_pipe_end, broken_reference, instrument_without_loop, unconfirmed, unpaired_offpage). tag_format checks the
+plant's own tag rules from plant.yaml, when it has any. Errors mean the model is
 wrong; warnings mean something an engineer should look at; info is context (e.g. positions not on the drawing).
 """
 
 from __future__ import annotations
 
+import re
+
 from .plant import Plant, tag_key
+
+
+def _tag_kind(item: dict) -> str | None:
+    if item["kind"] == "piping_component":
+        return "valve" if item["class"].endswith("Valve") else None
+    return item["kind"]  # equipment, instrument
+
+
+def _tag_formats(plant: Plant) -> dict[str, list[re.Pattern]]:
+    """The plant's own tag rules from plant.yaml; a broken pattern is skipped here (validate reports it)."""
+    out: dict[str, list[re.Pattern]] = {}
+    for kind, patterns in (plant.index.get("tag_format") or {}).items():
+        for pat in patterns or []:
+            try:
+                out.setdefault(kind, []).append(re.compile(pat))
+            except (re.error, TypeError):
+                pass
+    return out
 
 
 def _problem(rule: str, severity: str, sheet: str, uid: str, name: str, message: str) -> dict:
@@ -32,6 +53,7 @@ def _union_area(boxes: list[list[float]]) -> float:
 
 def check_plant(plant: Plant) -> list[dict]:
     out: list[dict] = []
+    formats = _tag_formats(plant)
     drawings = {s["sheet"]["drawing_number"] for s in plant.sheets.values()}
     connectors_by_sheet = {s["sheet"]["drawing_number"]: s.get("connectors") or [] for s in plant.sheets.values()}
     for rel, sheet in plant.sheets.items():
@@ -159,6 +181,23 @@ def check_plant(plant: Plant) -> list[dict]:
                     )
                 )
 
+        # tag_format: a tag or line number that follows none of the plant's own patterns
+        if formats:
+            named = [(i["uid"], _tag_kind(i), i.get("tag")) for i in items.values()]
+            named += [(ln["uid"], "line", ln.get("line_number")) for ln in lines.values()]
+            for uid, kind, tag in named:
+                pats = formats.get(kind or "")
+                if tag and pats and not any(p.fullmatch(tag) for p in pats):
+                    out.append(
+                        _problem(
+                            "tag_format",
+                            "warning",
+                            dn,
+                            uid,
+                            tag,
+                            f"{tag} doesn't follow the plant's {kind} format ({' or '.join(p.pattern for p in pats)})",
+                        )
+                    )
         # review_progress / unreadable_area: what an engineer marked on the drawing
         marked = sheet.get("review_areas") or []
         reviewed = [a["bbox"] for a in marked if a["state"] == "reviewed"]

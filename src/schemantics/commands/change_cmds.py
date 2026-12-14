@@ -65,7 +65,11 @@ def _cfg(p):
     ma.add_argument("--sheet", help="drawing number, when the plant has more than one")
     ua = sub.add_parser("unmark-area", help="remove a marked area")
     ua.add_argument("uid")
-    for sp in (a, i, r, s, t, m, c, ma, ua):
+    f = sub.add_parser("tag-format", help="the plant's own tag rules for one kind of tag")
+    f.add_argument("tag_kind", choices=list(ops.TAG_KINDS))
+    f.add_argument("patterns", nargs="*", help="regular expressions; a tag must fully match one")
+    f.add_argument("--clear", action="store_true", help="stop checking this kind")
+    for sp in (a, i, r, s, t, m, c, ma, ua, f):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
@@ -113,6 +117,10 @@ def cmd_change(args) -> int:
             d = ops.remove(root, ref=args.ref)
         elif args.op == "add-signal":
             d = ops.add_signal(root, frm=args.frm, to=args.to, type=args.type, purpose=args.purpose)
+        elif args.op == "tag-format":
+            summary = ops.tag_format(root, kind=args.tag_kind, patterns=args.patterns, clear=args.clear)
+            print(say("changed", summary=summary))
+            return 0
         elif args.op in ("mark-area", "unmark-area"):
             summary = (
                 ops.mark_area(root, bbox=args.bbox, state=args.state, by=args.by, note=args.note, sheet=args.sheet)

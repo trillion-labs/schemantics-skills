@@ -7,6 +7,7 @@ saves through a ChangeSet (validated, all-or-nothing) and returns the change sin
 from __future__ import annotations
 
 import datetime as dt
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -370,3 +371,32 @@ def unmark_area(root: Path, *, uid: str) -> str:
                     cs.write(rel, dump_yaml(sheet).encode())
                 return f"removed the marked area {uid}"
     raise ChangeRefused(f"no marked area {uid}")
+
+
+TAG_KINDS = ("equipment", "valve", "instrument", "line")
+
+
+def tag_format(root: Path, *, kind: str, patterns: list[str], clear: bool = False) -> str:
+    """Set (or clear) the plant's own tag rules for one kind, in plant.yaml. Returns a one-line summary."""
+    root = Path(root)
+    if not clear and not patterns:
+        raise ChangeRefused("give at least one pattern, or --clear")
+    for pat in patterns:
+        try:
+            re.compile(pat)
+        except re.error as e:
+            raise ChangeRefused(f"{pat!r} is not a valid pattern ({e})") from None
+    with plant_lock(root):
+        plant = Plant.load(root)
+        formats = dict(plant.index.get("tag_format") or {})
+        if clear:
+            formats.pop(kind, None)
+        else:
+            formats[kind] = list(patterns)
+        if formats:
+            plant.index["tag_format"] = formats
+        else:
+            plant.index.pop("tag_format", None)
+        with ChangeSet(root) as cs:
+            cs.write("plant.yaml", dump_yaml(plant.index).encode())
+    return f"{kind} tags: no format" if clear else f"{kind} tags must match {' or '.join(patterns)}"

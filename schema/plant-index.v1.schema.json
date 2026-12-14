@@ -29,6 +29,19 @@
     "dexpi": {
       "type": "object", "additionalProperties": false,
       "properties": {"default_export": {"enum": ["1.4", "2.0.1"], "default": "2.0.1"}}
+    },
+    "tag_format": {
+      "description": "The plant's own tag rules. Each kind lists regular expressions; a tag must fully match one of them. Kinds left out are not checked.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "equipment": {"$ref": "#/$defs/patterns"},
+        "valve": {"$ref": "#/$defs/patterns"},
+        "instrument": {"$ref": "#/$defs/patterns"},
+        "line": {"$ref": "#/$defs/patterns"}
+      }
     }
+  },
+  "$defs": {
+    "patterns": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
   }
 }
