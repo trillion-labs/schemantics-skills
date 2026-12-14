@@ -20,7 +20,10 @@ def _cfg(p):
     a.add_argument("--class", dest="cls", required=True)
     a.add_argument("--kind", required=True, choices=["equipment", "piping_component", "instrument"])
     a.add_argument("--tag")
-    a.add_argument("--near", required=True, help="tag or id of an item to place it next to")
+    where = a.add_mutually_exclusive_group(required=True)
+    where.add_argument("--near", help="tag or id of an item to place it next to")
+    where.add_argument("--bbox", help="x0,y0,x1,y1 on the sheet (0..1): where the item is drawn")
+    a.add_argument("--sheet", help="drawing number, with --bbox when the plant has more than one sheet")
     a.add_argument("--location", choices=["field", "control-room", "local-panel", "dcs", "plc", "sis"])
     a.add_argument("--measures", help="tag or id of what an instrument measures")
     i = sub.add_parser("insert-in-line")
@@ -29,6 +32,7 @@ def _cfg(p):
     i.add_argument("--class", dest="cls", required=True)
     i.add_argument("--tag")
     i.add_argument("--actuator", choices=["manual", "pneumatic", "electric", "hydraulic", "solenoid"])
+    i.add_argument("--bbox", help="x0,y0,x1,y1 on the sheet (0..1): where the valve is drawn")
     r = sub.add_parser("remove")
     r.add_argument("ref")
     s = sub.add_parser("add-signal")
@@ -77,12 +81,20 @@ def cmd_change(args) -> int:
                 kind=args.kind,
                 tag=args.tag,
                 near=args.near,
+                bbox=args.bbox,
+                sheet=args.sheet,
                 location=args.location,
                 measures=args.measures,
             )
         elif args.op == "insert-in-line":
             d = ops.insert_in_line(
-                root, line=args.line, after=args.after, cls=args.cls, tag=args.tag, actuator=args.actuator
+                root,
+                line=args.line,
+                after=args.after,
+                cls=args.cls,
+                tag=args.tag,
+                actuator=args.actuator,
+                bbox=args.bbox,
             )
         elif args.op == "remove":
             d = ops.remove(root, ref=args.ref)
