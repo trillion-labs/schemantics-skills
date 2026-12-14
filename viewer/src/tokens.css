@@ -202,3 +202,26 @@ button.link{border:0;background:none;padding:0;color:var(--blue);text-decoration
 #checkBtn[data-errors]:not([data-errors="0"])::after{content:attr(data-errors);margin-left:6px;background:var(--rev);color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
 details summary{cursor:pointer;color:var(--muted);font-size:12px;margin:14px 0 6px}
 #statusForm{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+
+/* review mode */
+.rv-item{fill:transparent;stroke:#c9821a;stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;cursor:pointer;pointer-events:all}
+.rv-item.ok{stroke:#2f8a4f;stroke-dasharray:none;fill:color-mix(in srgb,#2f8a4f 8%,transparent)}
+.rv-item.cur{stroke:#2563eb;stroke-width:3;stroke-dasharray:none}
+.rv-area{pointer-events:none;vector-effect:non-scaling-stroke}
+.rv-area.reviewed{fill:color-mix(in srgb,#2f8a4f 14%,transparent);stroke:color-mix(in srgb,#2f8a4f 50%,transparent)}
+.rv-area.unreadable{fill:url(#rvHatch);stroke:color-mix(in srgb,var(--rev) 60%,transparent)}
+.rv-hatch{fill:color-mix(in srgb,var(--rev) 35%,transparent)}
+.rv-drawing{fill:color-mix(in srgb,#2563eb 8%,transparent);stroke:#2563eb;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+#wrap.panning{cursor:grab}
+.rvmenu{position:absolute;z-index:20;width:240px;background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r-panel);padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rvmenu .row{display:flex;gap:6px;flex-wrap:wrap}
+.rbar{height:6px;background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:3px;overflow:hidden;margin:4px 0}
+.rbar i{display:block;height:100%;background:#2f8a4f}
+.rby input{width:100%;margin-top:2px}
+.rlist{list-style:none;margin:6px 0;padding:0}
+.rrow{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--rule);cursor:pointer;font-size:13px}
+.rrow.cur{background:color-mix(in srgb,#2563eb 10%,transparent)}
+.rrow.done .rname{text-decoration:line-through;color:var(--muted)}
+.rrow .rname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.rrow .rname.unreadable{color:var(--rev)}.rrow .rname.reviewed{color:#2f8a4f}
+.rrow .rcls{flex:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
