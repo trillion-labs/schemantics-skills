@@ -241,6 +241,60 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
     }
 
 
+def review_change(root: Path, body: dict) -> str:
+    """Run one review operation sent by the viewer: confirm, fix, mark-area, unmark-area, add-item, insert-in-line."""
+    from .change import ops
+
+    op = body.get("op")
+    by = str(body.get("by") or "").strip()
+
+    def drawing() -> str | None:
+        uid = body.get("sheet")
+        if not uid:
+            return None
+        for s in Plant.load(root).sheets.values():
+            if s["sheet"]["uid"] == uid:
+                return s["sheet"]["drawing_number"]
+        raise ops.ChangeRefused("that drawing is no longer in this plant")
+
+    def box() -> str:
+        b = body.get("bbox")
+        if not (isinstance(b, list) and len(b) == 4 and all(isinstance(v, (int, float)) for v in b)):
+            raise ops.ChangeRefused("draw a box on the drawing first")
+        return ",".join(str(v) for v in b)
+
+    if op == "confirm":
+        return ops.confirm(root, refs=[str(r) for r in body.get("refs") or []], by=by)
+    if op == "fix":
+        if not by:
+            raise ops.ChangeRefused("say who confirms it: enter your name")
+        ref = str(body.get("ref") or "")
+        ops.set_attribute(root, ref=ref, key="tag", value=str(body.get("tag") or "").strip())
+        return ops.confirm(root, refs=[ref], by=by)
+    if op == "mark-area":
+        state = body.get("state")
+        if state not in ("reviewed", "unreadable"):
+            raise ops.ChangeRefused("mark the area reviewed or unreadable")
+        return ops.mark_area(root, bbox=box(), state=state, by=by, note=body.get("note") or None, sheet=drawing())
+    if op == "unmark-area":
+        return ops.unmark_area(root, uid=str(body.get("uid") or ""))
+    if op == "add-item":
+        kind = body.get("kind")
+        if kind not in ("instrument", "equipment"):
+            raise ops.ChangeRefused("add an instrument or equipment here; a valve goes on its pipe")
+        ops.add_item(
+            root, cls=str(body.get("cls") or ""), kind=kind, tag=body.get("tag") or None, bbox=box(), sheet=drawing()
+        )
+        return f"added {body.get('tag') or 'the item'}"
+    if op == "insert-in-line":
+        ops.insert_in_line(
+            root, line=str(body.get("line") or ""), after=None, cls=str(body.get("cls") or ""),
+            tag=body.get("tag") or None, bbox=box(),
+        )  # fmt: skip
+        return f"added {body.get('tag') or 'the valve'}"
+    raise ops.ChangeRefused("the viewer can't make that change")
+
+
 def _plant_mtimes(root: Path) -> tuple:
     files = [root / "plant.yaml", *sorted((root / "units").rglob("*.plant.yaml"))]
     return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.exists())
@@ -390,6 +444,13 @@ def _handler(srv_ref: list[Server]):
                     return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
                 try:
                     return self._set_status(body)
+                finally:
+                    self.srv.busy.release()
+            if path == "/api/change":
+                if not self.srv.busy.acquire(blocking=False):
+                    return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+                try:
+                    return self._change(body)
                 finally:
                     self.srv.busy.release()
             if path in ("/api/undo", "/api/revise"):
@@ -579,6 +640,14 @@ def _handler(srv_ref: list[Server]):
             except Exception as e:  # review I8/I9: always answer with a sentence
                 return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})
+
+        def _change(self, body: dict) -> None:
+            """The viewer's review tools. Each runs the same change operation the command line does."""
+            try:
+                message = review_change(self.srv.root, body)
+            except Exception as e:  # always answer with a sentence
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
+            self._json({"message": message})
 
         def _set_status(self, body: dict) -> None:
             from .model.repo import StatusRefused, set_status

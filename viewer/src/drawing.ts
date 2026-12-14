@@ -83,6 +83,8 @@ export function zoomToBox(b: Box, vw: number, vh: number, maxK = 8): { x: number
 export class PanZoom {
   x = 0; y = 0; k = 1;
   private drag: { x: number; y: number; moved: boolean } | null = null;
+  /** While this says so, a drag on the drawing is not a pan (review mode draws boxes instead). */
+  holdPan: () => boolean = () => false;
   constructor(private wrap: HTMLElement, private inner: HTMLElement, private size: () => { w: number; h: number }) {
     wrap.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -92,7 +94,7 @@ export class PanZoom {
       this.x = mx - (mx - this.x) * f; this.y = my - (my - this.y) * f; this.k *= f;
       this.apply();
     }, { passive: false });
-    wrap.addEventListener("pointerdown", (e) => { this.drag = { x: e.clientX, y: e.clientY, moved: false }; });
+    wrap.addEventListener("pointerdown", (e) => { if (this.holdPan()) return; this.drag = { x: e.clientX, y: e.clientY, moved: false }; });
     window.addEventListener("pointermove", (e) => {
       if (!this.drag) return;
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
