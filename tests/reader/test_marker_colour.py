@@ -1,8 +1,7 @@
 """Marked-up prints: highlighter and coloured pen must not hide the drawing."""
 
-import numpy as np
 import pytest
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import json
 
@@ -31,7 +30,7 @@ def marked_sheet(colour, size=(600, 200)):
     d.line([(0, 170), (600, 170)], fill=(128, 128, 128), width=4)
     marker = Image.new("RGB", size, "white")
     ImageDraw.Draw(marker).rectangle([20, 40, 330, 140], fill=colour)
-    return Image.fromarray(np.minimum(np.asarray(img), np.asarray(marker)))
+    return ImageChops.darker(img, marker)
 
 
 @pytest.mark.parametrize("name", HIGHLIGHTS)
@@ -41,7 +40,7 @@ def test_marker_becomes_white_and_ink_stays_dark(name):
     assert out.getpixel((400, 60)) == 255  # paper
     assert out.getpixel((300, 170)) == pytest.approx(128, abs=3)  # grey linework untouched
     # Ink under the highlight: the darkest pixels in the highlighted text stay dark.
-    assert int(np.asarray(out.crop((40, 60, 320, 130))).min()) < 80
+    assert out.crop((40, 60, 320, 130)).getextrema()[0] < 80
 
 
 def test_scanned_page_keeps_its_colour(tmp_path):
@@ -87,5 +86,15 @@ def test_drawing_inside_a_broad_highlight_is_not_blank():
         d.ellipse([600, y - 60, 720, y + 60], outline="black", width=3)
     marker = Image.new("RGB", tile.size, "white")
     ImageDraw.Draw(marker).rectangle([0, 0, 1400, 1300], fill=HIGHLIGHTS["green"])
-    marked = Image.fromarray(np.minimum(np.asarray(tile), np.asarray(marker)))
+    marked = ImageChops.darker(tile, marker)
     assert ink_fraction(marked) == pytest.approx(ink_fraction(tile), rel=0.2)
+
+
+def test_works_without_numpy(monkeypatch):
+    """numpy only comes with the optional OCR extra; rendering must not need it."""
+    from schemantics.reader.pdf import ink_fraction
+
+    monkeypatch.setitem(__import__("sys").modules, "numpy", None)
+    sheet = marked_sheet(HIGHLIGHTS["green"])
+    assert drop_marker_colour(sheet).convert("L").getpixel((25, 45)) >= 235
+    assert ink_fraction(sheet) > 0

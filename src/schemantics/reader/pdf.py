@@ -255,15 +255,21 @@ def drop_marker_colour(img, cell: int = 8):
     and darkness. What tint is left (the rim of a stroke) is whitened where it
     is clearly coloured and not dark. Plain black-on-white drawings are unchanged.
     """
-    import numpy as np
-    from PIL import Image, ImageFilter
+    from PIL import Image, ImageChops, ImageFilter, ImageMath
 
     rgb = img.convert("RGB")
     small = rgb.resize((max(1, rgb.width // cell), max(1, rgb.height // cell)), Image.BOX)
-    paper = small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
-    paper = np.asarray(paper.resize(rgb.size, Image.BILINEAR)).astype(np.float32)
-    flat = np.clip(np.asarray(rgb).astype(np.float32) / np.maximum(paper, 1.0) * 255.0, 0, 255)
-    hi, lo = flat.max(axis=2), flat.min(axis=2)
-    grey = flat @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
-    grey[(hi - lo > MARKER_CHROMA) & (hi > MARKER_MIN_VALUE)] = 255
-    return Image.fromarray(np.clip(grey, 0, 255).astype(np.uint8))
+    paper = small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2)).resize(rgb.size, Image.BILINEAR)
+    bands = [
+        ImageMath.lambda_eval(lambda e: e["min"](e["x"] * 255 / e["max"](e["p"], 1), 255), x=x, p=p).convert("L")
+        for x, p in zip(rgb.split(), paper.split())
+    ]
+    flat = Image.merge("RGB", bands)
+    r, g, b = bands
+    hi = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    lo = ImageChops.darker(ImageChops.darker(r, g), b)
+    tinted = ImageChops.subtract(hi, lo).point(lambda v: 255 if v > MARKER_CHROMA else 0)
+    light = hi.point(lambda v: 255 if v > MARKER_MIN_VALUE else 0)
+    grey = flat.convert("L")
+    grey.paste(255, mask=ImageChops.multiply(tinted, light))
+    return grey
