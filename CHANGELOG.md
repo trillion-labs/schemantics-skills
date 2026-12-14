@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Add what the read missed, where it is drawn.** `change add-item --bbox x0,y0,x1,y1` places an instrument or equipment exactly at a box on the scan, and `change insert-in-line --bbox` does the same for a valve on its pipe. Items added this way are marked as entered by hand, so Check never lists them as unconfirmed.
 - **Check catches broken trips and loops.** A change that leaves a trip reaching fewer valves or equipment than before is an error (`interlock_broken`), and so is a change that takes a loop's sensor, controller or final element away without a replacement (`loop_broken`).
 - A trip that stops a pump, motor or other equipment no longer warns `trip_without_target`.
 - `schemantics diff --layout-free` leaves out moved items, redrawn pipe routes and drawing files, so only changes to the plant itself show.

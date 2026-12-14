@@ -13,7 +13,7 @@ from ..dexpi.graphics.symbols import default_size
 from ..model.changeset import ChangeSet
 from ..model.diff import diff_worktree
 from ..model.lock import plant_lock
-from ..model.plant import Plant, dump_yaml
+from ..model.plant import Plant, dump_yaml, tag_key
 from ..model.sources import check_sources
 from ..model.ulid import new_uid
 
@@ -79,30 +79,58 @@ def add_item(
     cls: str,
     kind: str,
     tag: str | None,
-    near: str,
+    near: str | None = None,
+    bbox: str | None = None,
+    sheet: str | None = None,
     location: str | None = None,
     measures: str | None = None,
 ) -> dict:
+    """Add an item next to another one (--near), or exactly where it is drawn on the scan (--bbox)."""
+
     def fn(plant: Plant) -> set[str]:
-        rel, _, anchor = _locate(plant, near)
-        sheet = plant.sheets[rel]
-        w, h = default_size(cls, kind, location)
+        if bbox is not None:
+            rel, box, prov = _sheet_for(plant, sheet), _parse_box(bbox), {"source": "manual"}
+        else:
+            rel, _, anchor = _locate(plant, near)
+            w, h = default_size(cls, kind, location)
+            box, prov = _free_spot(plant.sheets[rel], anchor["position"]["bbox"], w, h), PROV
         item = {
             "uid": new_uid(),
             "kind": kind,
             "class": cls,
             "tag": tag,
-            "position": {"bbox": _free_spot(sheet, anchor["position"]["bbox"], w, h)},
-            "provenance": PROV,
+            "position": {"bbox": box},
+            "provenance": prov,
         }
         if kind == "instrument":
             item["location"] = location or "field"
             if measures:
                 item["measures"] = {"item": plant.resolve(measures)}
-        sheet["items"].append(item)
+        plant.sheets[rel]["items"].append(item)
         return {rel}
 
     return _edit(root, fn)
+
+
+def _parse_box(text: str) -> list[float]:
+    try:
+        b = [round(float(v), 5) for v in text.split(",")]
+    except ValueError:
+        b = []
+    if len(b) != 4 or not (0 <= b[0] < b[2] <= 1 and 0 <= b[1] < b[3] <= 1):
+        raise ChangeRefused(f"{text} is not a box on the sheet: give x0,y0,x1,y1 between 0 and 1, left/top first")
+    return b
+
+
+def _sheet_for(plant: Plant, drawing: str | None) -> str:
+    if drawing is None:
+        if len(plant.sheets) == 1:
+            return next(iter(plant.sheets))
+        raise ChangeRefused("this plant has more than one drawing: say which with --sheet <drawing number>")
+    for rel, s in plant.sheets.items():
+        if tag_key(s["sheet"]["drawing_number"]) == tag_key(drawing):
+            return rel
+    raise ChangeRefused(f"no drawing {drawing} in this plant")
 
 
 def _line_for(plant: Plant, ref: str) -> tuple[str, dict]:
@@ -117,8 +145,17 @@ def _line_for(plant: Plant, ref: str) -> tuple[str, dict]:
 
 
 def insert_in_line(
-    root: Path, *, line: str, after: str | None, cls: str, tag: str | None, actuator: str | None = None
+    root: Path,
+    *,
+    line: str,
+    after: str | None,
+    cls: str,
+    tag: str | None,
+    actuator: str | None = None,
+    bbox: str | None = None,
 ) -> dict:
+    """Put a valve or fitting into a line's path; with bbox, exactly where it is drawn on the scan."""
+
     def fn(plant: Plant) -> set[str]:
         rel, ln = _line_for(plant, line)
         sheet = plant.sheets[rel]
@@ -172,6 +209,10 @@ def insert_in_line(
             },
             "provenance": PROV,
         }
+        if bbox is not None:  # drawn by the engineer on the scan: their box, not ours
+            b = _parse_box(bbox)
+            new["position"]["bbox"], new["provenance"] = b, {"source": "manual"}
+            vertical = (b[3] - b[1]) > (b[2] - b[0])
         if vertical:
             new["position"]["rotation"] = 90
         if actuator:

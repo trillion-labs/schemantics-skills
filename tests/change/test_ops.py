@@ -189,3 +189,75 @@ def test_inserted_valve_goes_between_its_neighbours_without_covering_them(tmp_pa
 
     assert not overlaps(new, ft) and not overlaps(new, fv)
     assert ft[2] <= new[0] and new[2] <= fv[0]  # on the pipe, between the two
+
+
+def test_add_item_at_a_drawn_box(plant, capsys):
+    """An instrument the reader missed goes exactly where the engineer drew it."""
+    args = ["--class", "ProcessInstrumentationFunction", "--kind", "instrument", "--tag", "PI-901"]
+    assert main(["change", "add-item", *args, "--bbox", "0.40,0.40,0.42,0.42", "--root", str(plant)]) == 0
+    new = item(plant, "PI-901")
+    assert new["position"]["bbox"] == [0.40, 0.40, 0.42, 0.42]
+    assert new["provenance"]["source"] == "manual"  # drawn by an engineer, so never 'unconfirmed'
+
+
+def test_insert_a_missed_valve_at_a_drawn_box(plant, capsys):
+    """A missed valve goes into its pipe, at the box the engineer drew (taller than wide: turned)."""
+    args = ["--line", "HV4750.01", "--class", "GateValve", "--tag", "HV-901"]
+    assert main(["change", "insert-in-line", *args, "--bbox", "0.40,0.40,0.41,0.43", "--root", str(plant)]) == 0
+    new = item(plant, "HV-901")
+    assert new["position"] == {"bbox": [0.40, 0.40, 0.41, 0.43], "rotation": 90}
+    assert new["provenance"]["source"] == "manual"
+    assert new["uid"] in line_with(plant, "HV-901")["path"]
+
+
+def test_add_item_needs_exactly_one_of_near_or_bbox(plant, capsys):
+    base = ["change", "add-item", "--class", "GateValve", "--kind", "piping_component", "--root", str(plant)]
+    with pytest.raises(SystemExit) as both:
+        main([*base, "--near", "T4750", "--bbox", "0.4,0.4,0.42,0.42"])
+    with pytest.raises(SystemExit) as neither:
+        main(base)
+    assert both.value.code == neither.value.code == 2
+
+
+@pytest.mark.parametrize("box", ["0.4,0.4,0.42", "0.42,0.4,0.40,0.42", "0.9,0.9,1.2,0.95", "a,b,c,d"])
+def test_add_item_refuses_a_box_off_the_sheet_or_inside_out(plant, capsys, box):
+    before = Plant.load(plant).sheets
+    code = main(
+        [
+            "change",
+            "add-item",
+            "--class",
+            "GateValve",
+            "--kind",
+            "piping_component",
+            "--bbox",
+            box,
+            "--root",
+            str(plant),
+        ]
+    )
+    assert code != 0
+    assert Plant.load(plant).sheets == before
+
+
+def test_add_item_at_a_box_refuses_a_duplicate_tag(plant, capsys):
+    tag = next(i["tag"] for s in Plant.load(plant).sheets.values() for i in s["items"] if i.get("tag"))
+    assert (
+        main(
+            [
+                "change",
+                "add-item",
+                "--class",
+                "ProcessInstrumentationFunction",
+                "--kind",
+                "instrument",
+                "--tag",
+                tag,
+                "--bbox",
+                "0.40,0.40,0.42,0.42",
+                "--root",
+                str(plant),
+            ]
+        )
+        == 1
+    )

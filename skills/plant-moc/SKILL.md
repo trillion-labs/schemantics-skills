@@ -17,6 +17,7 @@ Change the plant **only** with `schemantics change …`. Run each `schemantics` 
 |---|---|
 | Put a valve or fitting into a pipe | `schemantics change insert-in-line --line <line no. or a tag on the line> --after <tag> --class <DEXPI class> --tag <new tag> [--actuator pneumatic]` |
 | Add equipment or an instrument | `schemantics change add-item --class <DEXPI class> --kind equipment\|piping_component\|instrument --tag <tag> --near <tag> [--location field\|control-room\|local-panel\|dcs\|plc\|sis] [--measures <tag>]` |
+| Add something the drawing shows but the read missed, where the user says it is drawn | add `--bbox x0,y0,x1,y1` (sheet fractions, 0..1) instead of `--near` to `add-item`, or to `insert-in-line` for a valve; `--sheet <drawing no.>` when the plant has several drawings |
 | Draw a signal (trip, control, alarm…) | `schemantics change add-signal --from <tag> --to <tag> --purpose trip\|control\|alarm\|measurement\|status [--type electrical]` |
 | Retag or set a value | `schemantics change set-attribute <tag> tag\|name\|size\|actuator\|fail_position\|normal_position\|location <value>` (or `attributes.<name>`) |
 | Remove something | `schemantics change remove <tag>` (remove pipes connected to equipment first) |
