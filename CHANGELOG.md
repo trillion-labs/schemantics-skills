@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Review in the viewer.** A Review button lists what was read from a scan, lowest confidence first, with how far the review has got. Confirm or fix items from the list or by clicking them on the drawing (J/K, C, F), drag on the drawing to mark an area reviewed or unreadable or to add a missed item there, and Space+drag to move around. Each confirmation records the reviewer's name.
+- **Mark what was checked.** `schemantics change mark-area --state reviewed|unreadable --by <name>` records areas of a drawing an engineer reviewed or couldn't read. Check notes how much of each drawing is marked reviewed and warns about every unreadable area.
+- **Confirm what was read.** `schemantics change confirm <tag>... --by <name>` (or `--all --sheet <drawing>`) records that an engineer checked items read from a drawing, with their name and the time; Check stops listing them as unconfirmed.
+- **Add what the read missed, where it is drawn.** `change add-item --bbox x0,y0,x1,y1` places an instrument or equipment exactly at a box on the scan, and `change insert-in-line --bbox` does the same for a valve on its pipe. Items added this way are marked as entered by hand, so Check never lists them as unconfirmed.
 - **Your plant's own tag format.** `schemantics change tag-format <kind> <pattern>...` records the plant's tag rules (equipment, valve, instrument, line) in `plant.yaml`; Check warns `tag_format` for tags and line numbers that follow none of them, and `validate` reports a pattern that doesn't compile.
 - **Check catches broken trips and loops.** A change that leaves a trip reaching fewer valves or equipment than before is an error (`interlock_broken`), and so is a change that takes a loop's sensor, controller or final element away without a replacement (`loop_broken`).
 - A trip that stops a pump, motor or other equipment no longer warns `trip_without_target`.

@@ -57,9 +57,29 @@
       "items": {
         "$ref": "#/$defs/boundary"
       }
+    },
+    "review_areas": {
+      "description": "Areas of the drawing an engineer marked as reviewed, or as unreadable.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/review_area"
+      }
     }
   },
   "$defs": {
+    "review_area": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "bbox", "state", "by", "at"],
+      "properties": {
+        "uid": {"$ref": "#/$defs/uid"},
+        "bbox": {"$ref": "#/$defs/bbox"},
+        "state": {"enum": ["reviewed", "unreadable"]},
+        "by": {"type": "string", "minLength": 1},
+        "at": {"type": "string", "minLength": 1},
+        "note": {"type": "string"}
+      }
+    },
     "uid": {
       "description": "ULID (Crockford base32, 26 chars). Minted once, never reused or renumbered.",
       "type": "string",
@@ -184,7 +204,9 @@
             "rejected"
           ],
           "description": "Review result from Schemantics (plantfile status), brought back by import-plantfile."
-        }
+        },
+        "reviewed_by": {"type": "string", "minLength": 1, "description": "The engineer who confirmed it (never Claude)."},
+        "reviewed_at": {"type": "string", "description": "When it was confirmed (ISO 8601)."}
       }
     },
     "ref": {

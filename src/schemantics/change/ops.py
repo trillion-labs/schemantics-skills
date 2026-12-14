@@ -6,8 +6,8 @@ saves through a ChangeSet (validated, all-or-nothing) and returns the change sin
 
 from __future__ import annotations
 
+import datetime as dt
 import re
-
 from pathlib import Path
 from typing import Callable
 
@@ -15,7 +15,7 @@ from ..dexpi.graphics.symbols import default_size
 from ..model.changeset import ChangeSet
 from ..model.diff import diff_worktree
 from ..model.lock import plant_lock
-from ..model.plant import Plant, dump_yaml
+from ..model.plant import Plant, dump_yaml, tag_key
 from ..model.sources import check_sources
 from ..model.ulid import new_uid
 
@@ -81,30 +81,58 @@ def add_item(
     cls: str,
     kind: str,
     tag: str | None,
-    near: str,
+    near: str | None = None,
+    bbox: str | None = None,
+    sheet: str | None = None,
     location: str | None = None,
     measures: str | None = None,
 ) -> dict:
+    """Add an item next to another one (--near), or exactly where it is drawn on the scan (--bbox)."""
+
     def fn(plant: Plant) -> set[str]:
-        rel, _, anchor = _locate(plant, near)
-        sheet = plant.sheets[rel]
-        w, h = default_size(cls, kind, location)
+        if bbox is not None:
+            rel, box, prov = _sheet_for(plant, sheet), _parse_box(bbox), {"source": "manual"}
+        else:
+            rel, _, anchor = _locate(plant, near)
+            w, h = default_size(cls, kind, location)
+            box, prov = _free_spot(plant.sheets[rel], anchor["position"]["bbox"], w, h), PROV
         item = {
             "uid": new_uid(),
             "kind": kind,
             "class": cls,
             "tag": tag,
-            "position": {"bbox": _free_spot(sheet, anchor["position"]["bbox"], w, h)},
-            "provenance": PROV,
+            "position": {"bbox": box},
+            "provenance": prov,
         }
         if kind == "instrument":
             item["location"] = location or "field"
             if measures:
                 item["measures"] = {"item": plant.resolve(measures)}
-        sheet["items"].append(item)
+        plant.sheets[rel]["items"].append(item)
         return {rel}
 
     return _edit(root, fn)
+
+
+def _parse_box(text: str) -> list[float]:
+    try:
+        b = [round(float(v), 5) for v in text.split(",")]
+    except ValueError:
+        b = []
+    if len(b) != 4 or not (0 <= b[0] < b[2] <= 1 and 0 <= b[1] < b[3] <= 1):
+        raise ChangeRefused(f"{text} is not a box on the sheet: give x0,y0,x1,y1 between 0 and 1, left/top first")
+    return b
+
+
+def _sheet_for(plant: Plant, drawing: str | None) -> str:
+    if drawing is None:
+        if len(plant.sheets) == 1:
+            return next(iter(plant.sheets))
+        raise ChangeRefused("this plant has more than one drawing: say which with --sheet <drawing number>")
+    for rel, s in plant.sheets.items():
+        if tag_key(s["sheet"]["drawing_number"]) == tag_key(drawing):
+            return rel
+    raise ChangeRefused(f"no drawing {drawing} in this plant")
 
 
 def _line_for(plant: Plant, ref: str) -> tuple[str, dict]:
@@ -119,8 +147,17 @@ def _line_for(plant: Plant, ref: str) -> tuple[str, dict]:
 
 
 def insert_in_line(
-    root: Path, *, line: str, after: str | None, cls: str, tag: str | None, actuator: str | None = None
+    root: Path,
+    *,
+    line: str,
+    after: str | None,
+    cls: str,
+    tag: str | None,
+    actuator: str | None = None,
+    bbox: str | None = None,
 ) -> dict:
+    """Put a valve or fitting into a line's path; with bbox, exactly where it is drawn on the scan."""
+
     def fn(plant: Plant) -> set[str]:
         rel, ln = _line_for(plant, line)
         sheet = plant.sheets[rel]
@@ -174,6 +211,10 @@ def insert_in_line(
             },
             "provenance": PROV,
         }
+        if bbox is not None:  # drawn by the engineer on the scan: their box, not ours
+            b = _parse_box(bbox)
+            new["position"]["bbox"], new["provenance"] = b, {"source": "manual"}
+            vertical = (b[3] - b[1]) > (b[2] - b[0])
         if vertical:
             new["position"]["rotation"] = 90
         if actuator:
@@ -255,6 +296,81 @@ def move(root: Path, *, ref: str, dx: float, dy: float) -> dict:
         return {rel}
 
     return _edit(root, fn)
+
+
+def confirm(root: Path, *, refs: list[str], by: str, sheet: str | None = None, all_on_sheet: bool = False) -> str:
+    """Mark items read from a drawing as confirmed by an engineer. Returns a one-line summary."""
+    by = by.strip()
+    if not by:
+        raise ChangeRefused("say who confirms with --by <name>")
+    if all_on_sheet == bool(refs):
+        raise ChangeRefused("name the items to confirm, or use --all with --sheet <drawing no.>")
+    if all_on_sheet and not sheet:
+        raise ChangeRefused("--all needs --sheet <drawing no.>")
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        if all_on_sheet:
+            rel = _sheet_for(plant, sheet)
+            targets = [(rel, i) for i in plant.sheets[rel]["items"]]
+        else:
+            targets = [(r, o) for r, _, o in (_locate(plant, ref) for ref in refs)]
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        touched, done = set(), []
+        for rel, item in targets:
+            prov = item.get("provenance") or {}
+            if prov.get("source") != "claude-vision" or prov.get("review") == "confirmed":
+                continue
+            item["provenance"] = {**prov, "review": "confirmed", "reviewed_by": by, "reviewed_at": now}
+            touched.add(rel)
+            done.append(item.get("tag") or item.get("name") or item["class"])
+        if touched:
+            with ChangeSet(root) as cs:
+                for rel in touched:
+                    cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    if not done:
+        return "nothing to confirm: those items were entered by hand or are already confirmed"
+    return f"confirmed {len(done)} item{'s' if len(done) != 1 else ''} ({', '.join(done[:10])}{', …' if len(done) > 10 else ''})"
+
+
+def mark_area(root: Path, *, bbox: str, state: str, by: str, note: str | None = None, sheet: str | None = None) -> str:
+    """Record that an engineer reviewed an area of the drawing, or found it unreadable."""
+    by = by.strip()
+    if not by:
+        raise ChangeRefused("say who marks it with --by <name>")
+    box = _parse_box(bbox)
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        rel = _sheet_for(plant, sheet)
+        area = {"uid": new_uid(), "bbox": box, "state": state, "by": by}
+        area["at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        if note:
+            area["note"] = note
+        plant.sheets[rel].setdefault("review_areas", []).append(area)
+        with ChangeSet(root) as cs:
+            cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    return f"marked an area {state} ({area['uid']})"
+
+
+def unmark_area(root: Path, *, uid: str) -> str:
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        for rel, sheet in plant.sheets.items():
+            kept = [a for a in sheet.get("review_areas") or [] if a["uid"] != uid]
+            if len(kept) != len(sheet.get("review_areas") or []):
+                if kept:
+                    sheet["review_areas"] = kept
+                else:
+                    sheet.pop("review_areas")
+                with ChangeSet(root) as cs:
+                    cs.write(rel, dump_yaml(sheet).encode())
+                return f"removed the marked area {uid}"
+    raise ChangeRefused(f"no marked area {uid}")
 
 
 TAG_KINDS = ("equipment", "valve", "instrument", "line")

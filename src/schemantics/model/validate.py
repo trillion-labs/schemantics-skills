@@ -180,6 +180,11 @@ def _rule4(plant: Plant) -> list[Issue]:
             x0, y0, x1, y1 = pos["bbox"]
             if not (x0 < x1 and y0 < y1):
                 out.append(Issue("R4", path, obj["uid"], f"position box of {obj.get('tag') or obj['uid']} is inverted"))
+    for path, sheet in plant.sheets.items():
+        for a in sheet.get("review_areas") or []:
+            x0, y0, x1, y1 = a["bbox"]
+            if not (x0 < x1 and y0 < y1):
+                out.append(Issue("R4", path, a["uid"], f"marked area {a['uid']} is inverted"))
     return out
 
 

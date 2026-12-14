@@ -1,5 +1,5 @@
 import "./tokens.css";
-import { ask, exportDexpi, getPlant, onPlantChanged, revise, setStatus, undo, type PlantData } from "./api";
+import { ask, change, exportDexpi, getPlant, onPlantChanged, revise, setStatus, undo, type PlantData } from "./api";
 import { chatReduce, initialChat, type ChatEvent, type ChatState } from "./chat";
 import { boxOf, changedUids, clusters, diffForSheet, PanZoom, selectionFromClick, type Box } from "./drawing";
 import { keepTyped } from "./keepTyped";
@@ -13,6 +13,8 @@ import { importDexpi, importKind, saveToInbox } from "./importer";
 import { compareRuns, runPlay, type PlayResult, type Scenario } from "./play";
 import { renderPlayPanel, type CompareState } from "./playPanel";
 import { renderCheckPanel, type Problem } from "./checkPanel";
+import { boxFromDrag, nextToReview, reviewItems, type ReviewItem } from "./review";
+import { addMenu, areaMenu, fixMenu, itemMenu, renderReviewPanel, type ReviewFilter } from "./reviewPanel";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -132,6 +134,7 @@ function show3d() {
 $("fit").textContent = S.fit;
 $("playBtn").textContent = S.play;
 $("checkBtn").textContent = S.check;
+$("reviewBtn").textContent = S.review;
 $("legend").innerHTML = `<span class="key cloudkey"></span>${esc(S.legendChanged)}<span class="key removedkey"></span>${esc(S.legendRemoved)}`;
 $("fit").onclick = () => pz.fit();
 const askBox = $<HTMLTextAreaElement>("ask");
@@ -217,11 +220,13 @@ function drawSheet(keepView: boolean) {
     for (const [uid, f] of playRun.lineFlow) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add(`flow-${f}`);
     for (const [uid, v] of playRun.valves) if (!v.open) svg.querySelector(`g[data-uid="${CSS.escape(uid)}"]`)?.classList.add("shut");
   }
+  if (reviewing && !revView) drawReviewMarks(svg, sheet, W, H);
   if (!keepView) requestAnimationFrame(() => pz.fit());
 }
 
 wrap.addEventListener("click", (e) => {
   if (pz.dragging) return;
+  if (reviewing && reviewClick(e)) return;
   const uid = selectionFromClick(e.target as Element);
   if (playing && uid && playRun?.valves.has(uid)) return toggleValve(uid);
   selection = uid ? (e.shiftKey ? [...new Set([...selection, uid])] : [uid]) : [];
@@ -276,7 +281,9 @@ function render(keepView = false) {
     ...revNums.map((n: string) => `<button data-rev-seg="${esc(n)}" aria-pressed="${viewing === n}">${esc(S.rev(n))}</button>`)].join("");
   // a reload can land while someone is typing into the panel: keep what they typed
   keepTyped($("right"), () => {
-    if (checking && checkData) {
+    if (reviewing) {
+      renderReviewPanel($("right"), revView ? revView.sheet : sheet, reviewFilter, reviewCur, reviewer());
+    } else if (checking && checkData) {
       renderCheckPanel($("right"), checkData.problems, checkData.counts, checkNewOnly);
     } else if (playing) {
       const against = previousRevision(); // worked out each time: the view may have changed since Play started
@@ -559,6 +566,7 @@ async function runCheck() {
 
 async function setChecking(on: boolean) {
   checking = on;
+  if (on && reviewing) stopReviewing();
   if (on && playing) setPlaying(false);
   $("checkBtn").setAttribute("aria-pressed", String(on));
   if (on) {
@@ -589,11 +597,320 @@ $("right").addEventListener("click", (e) => {
   }
 }, true);
 
+// ---------- review mode ----------
+// Go through what Claude read from a scan: confirm or fix items (list or drawing), mark areas reviewed or
+// unreadable, add what the read missed. Every change goes through the same operations as `schemantics change`.
+let reviewing = false;
+let reviewFilter: ReviewFilter = "open";
+let reviewCur: string | null = null;
+let spaceDown = false;
+let drawStart: { x: number; y: number } | null = null;
+let drawnBox: number[] | null = null; // the box dragged on the drawing while its menu is open; kept across reloads
+let justDrew = false;
+const REVIEWER_KEY = "schemantics.reviewer";
+const reviewer = () => localStorage.getItem(REVIEWER_KEY) || "";
+pz.holdPan = () => reviewing && tab === "drawing" && !spaceDown;
+$("reviewBtn").addEventListener("click", () => (reviewing ? stopReviewing() : startReviewing()));
+
+function startReviewing() {
+  if (playing) setPlaying(false);
+  if (checking) {
+    checking = false;
+    $("checkBtn").setAttribute("aria-pressed", "false");
+  }
+  reviewing = true;
+  $("reviewBtn").setAttribute("aria-pressed", "true");
+  setTab("drawing");
+  if (!panels.right) {
+    panels.right = true;
+    layoutPanels();
+  }
+  reviewCur = nextToReview(currentReview(), null);
+  render();
+}
+
+function stopReviewing() {
+  reviewing = false;
+  closeMenu();
+  $("reviewBtn").setAttribute("aria-pressed", "false");
+  render(true);
+}
+
+const currentReview = (): ReviewItem[] => reviewItems(data?.sheets[current]);
+const reviewItem = (uid: string | null) => currentReview().find((i) => i.uid === uid) || null;
+
+function drawReviewMarks(svg: SVGSVGElement, sheet: any, W: number, H: number) {
+  const layer = document.createElementNS(SVGNS, "g");
+  layer.setAttribute("class", "rv");
+  layer.innerHTML = `<defs><pattern id="rvHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="3" height="8" class="rv-hatch"/></pattern></defs>`;
+  const rect = (b: number[], cls: string, attrs: Record<string, string> = {}) => {
+    const r = document.createElementNS(SVGNS, "rect");
+    const x = boxOf(b, W, H);
+    r.setAttribute("x", String(x.x0)); r.setAttribute("y", String(x.y0));
+    r.setAttribute("width", String(x.x1 - x.x0)); r.setAttribute("height", String(x.y1 - x.y0));
+    r.setAttribute("class", cls);
+    for (const [k, v] of Object.entries(attrs)) r.setAttribute(k, v);
+    layer.appendChild(r);
+  };
+  for (const a of sheet.review_areas || []) rect(a.bbox, `rv-area ${a.state}`, { "data-testid": "review-area" });
+  for (const i of reviewItems(sheet))
+    rect(i.bbox, `rv-item ${i.confirmed ? "ok" : "open"}${i.uid === reviewCur ? " cur" : ""}`, { "data-review-item": i.uid, "data-testid": "review-item" });
+  if (drawnBox) rect(drawnBox, "rv-drawing");
+  svg.appendChild(layer);
+}
+
+/** Where a pointer is, in drawing units. */
+function drawingPoint(e: { clientX: number; clientY: number }) {
+  const r = wrap.getBoundingClientRect();
+  return { x: (e.clientX - r.left - pz.x) / pz.k, y: (e.clientY - r.top - pz.y) / pz.k };
+}
+
+wrap.addEventListener("pointerdown", (e) => {
+  if (!pz.holdPan() || e.button !== 0 || (e.target as Element).closest("#rvMenu")) return;
+  drawStart = drawingPoint(e);
+});
+window.addEventListener("pointermove", (e) => {
+  if (!drawStart) return;
+  const p = drawingPoint(e);
+  let r = inner.querySelector<SVGRectElement>("rect.rv-drawing");
+  if (!r) {
+    r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("class", "rv-drawing");
+    inner.querySelector("svg")?.appendChild(r);
+  }
+  r.setAttribute("x", String(Math.min(p.x, drawStart.x))); r.setAttribute("y", String(Math.min(p.y, drawStart.y)));
+  r.setAttribute("width", String(Math.abs(p.x - drawStart.x))); r.setAttribute("height", String(Math.abs(p.y - drawStart.y)));
+});
+window.addEventListener("pointerup", (e) => {
+  if (!drawStart) return;
+  const box = boxFromDrag(drawStart, drawingPoint(e), sheetSize.w, sheetSize.h);
+  drawStart = null;
+  if (!box) return inner.querySelector("rect.rv-drawing")?.remove();
+  justDrew = true;
+  drawnBox = box;
+  render(true); // draws the box from drawnBox, so a reload can't lose it
+  openMenu(box, areaMenu(), (what) => areaAction(what, box));
+});
+
+/** A click on the drawing in review mode. Returns true when it was handled here. */
+function reviewClick(e: MouseEvent): boolean {
+  if (justDrew) {
+    justDrew = false;
+    return true;
+  }
+  if ((e.target as Element).closest("#rvMenu")) return true;
+  const hit = (e.target as Element).closest<SVGElement>("[data-review-item]");
+  if (!hit) {
+    closeMenu();
+    return false;
+  }
+  reviewCur = hit.dataset.reviewItem!;
+  render(true);
+  openItemMenu();
+  return true;
+}
+
+function openItemMenu() {
+  const i = reviewItem(reviewCur);
+  const el = i && inner.querySelector<SVGElement>(`[data-review-item="${CSS.escape(i.uid)}"]`);
+  if (!i || !el) return;
+  openMenu(el, itemMenu(i), async (what) => {
+    if (what === "confirm") await confirmItem(i.uid);
+    if (what === "fix") openFixMenu();
+  });
+}
+
+function openFixMenu() {
+  const i = reviewItem(reviewCur);
+  const el = i && inner.querySelector<SVGElement>(`[data-review-item="${CSS.escape(i.uid)}"]`);
+  if (!i || !el) return;
+  const save = async () => {
+    const by = needReviewer();
+    if (!by) return;
+    const tag = $<HTMLInputElement>("fixTag").value.trim();
+    if (await reviewChange({ op: "fix", ref: i.uid, tag, by })) moveOn(i.uid);
+  };
+  const menu = openMenu(el, fixMenu(i), (what) => (what === "fix-save" ? save() : undefined));
+  const input = menu.querySelector<HTMLInputElement>("#fixTag")!;
+  input.focus();
+  input.select();
+  input.addEventListener("keydown", (k) => { if (k.key === "Enter") save(); });
+}
+
+async function areaAction(what: string, box: number[]) {
+  if (what === "reviewed" || what === "unreadable") {
+    const by = needReviewer();
+    if (!by) return;
+    const note = $<HTMLInputElement>("areaNote").value.trim();
+    await reviewChange({ op: "mark-area", sheet: current, bbox: box, state: what, by, note });
+  }
+  if (what === "add") showAddMenu("instrument", box);
+}
+
+function showAddMenu(kind: string, box: number[]) {
+  const lines = (data?.sheets[current]?.lines || []).map((l: any) => l.line_number).filter(Boolean);
+  const menu = openMenu(box, addMenu(kind, lines), async (what) => {
+    if (what !== "add-save") return;
+    const k = $<HTMLSelectElement>("addKind").value;
+    const tag = $<HTMLInputElement>("addTag").value.trim();
+    const cls = $<HTMLSelectElement>("addClass")?.value;
+    const body = k === "valve"
+      ? { op: "insert-in-line", line: $<HTMLSelectElement>("addLine")?.value || "", cls, tag, bbox: box }
+      : { op: "add-item", sheet: current, kind: k, cls: k === "instrument" ? "ProcessInstrumentationFunction" : cls, tag, bbox: box };
+    await reviewChange(body);
+  });
+  menu.querySelector<HTMLSelectElement>("#addKind")!.addEventListener("change", (e) => showAddMenu((e.target as HTMLSelectElement).value, box));
+  menu.querySelector<HTMLInputElement>("#addTag")!.focus();
+}
+
+/** A small menu next to `anchor` (an element, or a box on the sheet). `act` gets the data-menu value pressed. */
+function openMenu(anchor: Element | number[], html: string, act: (what: string) => unknown): HTMLElement {
+  const keepDrawn = Array.isArray(anchor);
+  closeMenu(keepDrawn);
+  const menu = document.createElement("div");
+  menu.id = "rvMenu";
+  menu.className = "rvmenu";
+  menu.setAttribute("data-testid", "review-menu");
+  menu.innerHTML = html;
+  const stage = wrap.parentElement!.getBoundingClientRect();
+  const a = Array.isArray(anchor) ? sheetBoxOnScreen(anchor) : anchor.getBoundingClientRect();
+  menu.style.left = `${Math.min(a.right - stage.left + 10, stage.width - 260)}px`;
+  menu.style.top = `${Math.max(8, a.top - stage.top)}px`;
+  menu.addEventListener("pointerdown", (e) => e.stopPropagation());
+  menu.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-menu]");
+    if (!b) return;
+    if (b.dataset.menu === "close") return closeMenu();
+    act(b.dataset.menu!);
+  });
+  wrap.parentElement!.appendChild(menu);
+  return menu;
+}
+
+/** Where a box on the sheet (fractions) is on screen right now. */
+function sheetBoxOnScreen(b: number[]) {
+  const r = wrap.getBoundingClientRect(), x = boxOf(b, sheetSize.w, sheetSize.h);
+  return { right: r.left + pz.x + x.x1 * pz.k, top: r.top + pz.y + x.y0 * pz.k };
+}
+
+function closeMenu(keepDrawn = false) {
+  document.getElementById("rvMenu")?.remove();
+  if (keepDrawn) return;
+  drawnBox = null;
+  inner.querySelector("rect.rv-drawing")?.remove();
+}
+
+function needReviewer(): string | null {
+  const by = reviewer().trim();
+  if (by) return by;
+  toast(S.reviewNeedName);
+  document.getElementById("reviewBy")?.focus();
+  return null;
+}
+
+async function reviewChange(body: Record<string, unknown>): Promise<boolean> {
+  const r = await change(body);
+  toast(r.data.message || (r.ok ? "" : `HTTP ${r.status}`));
+  if (!r.ok) return false;
+  closeMenu();
+  await refresh();
+  return true;
+}
+
+
+async function confirmItem(uid: string) {
+  const by = needReviewer();
+  if (by && (await reviewChange({ op: "confirm", refs: [uid], by }))) moveOn(uid);
+}
+
+/** After confirming, go to the next item still to confirm. */
+function moveOn(from: string) {
+  reviewCur = nextToReview(currentReview(), from);
+  render(true);
+  focusReviewItem();
+}
+
+function focusReviewItem() {
+  const i = reviewItem(reviewCur);
+  if (i) pz.zoomTo(boxOf(i.bbox, sheetSize.w, sheetSize.h));
+}
+
+$("right").addEventListener("input", (e) => {
+  if ((e.target as HTMLElement).id === "reviewBy") localStorage.setItem(REVIEWER_KEY, (e.target as HTMLInputElement).value);
+});
+$("right").addEventListener("submit", (e) => {
+  if ((e.target as HTMLElement).id === "reviewByForm") e.preventDefault();
+});
+$("right").addEventListener("click", async (e) => {
+  if (!reviewing) return;
+  const t = e.target as HTMLElement;
+  if (t.id === "reviewClose") return stopReviewing();
+  const f = t.closest<HTMLElement>("[data-review-filter]");
+  if (f) {
+    reviewFilter = f.dataset.reviewFilter as ReviewFilter;
+    return render(true);
+  }
+  const c = t.closest<HTMLElement>("[data-review-confirm]");
+  if (c) return confirmItem(c.dataset.reviewConfirm!);
+  const u = t.closest<HTMLElement>("[data-review-unmark]");
+  if (u) return void reviewChange({ op: "unmark-area", uid: u.dataset.reviewUnmark });
+  const a = t.closest<HTMLElement>("[data-review-area]");
+  if (a) {
+    const area = (data?.sheets[current]?.review_areas || []).find((x: any) => x.uid === a.dataset.reviewArea);
+    if (area) pz.zoomTo(boxOf(area.bbox, sheetSize.w, sheetSize.h));
+    return;
+  }
+  const row = t.closest<HTMLElement>("[data-review-row]");
+  if (row) {
+    closeMenu();
+    reviewCur = row.dataset.reviewRow!;
+    render(true);
+    focusReviewItem();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!reviewing || tab !== "drawing") return;
+  const typing = (e.target as HTMLElement).closest("input, textarea, select");
+  if (e.key === "Escape") return closeMenu();
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === " ") {
+    e.preventDefault();
+    spaceDown = true;
+    wrap.classList.add("panning");
+    return;
+  }
+  const list = reviewFilter === "open" ? currentReview().filter((i) => !i.confirmed || i.uid === reviewCur) : currentReview();
+  const at = list.findIndex((i) => i.uid === reviewCur);
+  if (e.key === "j" || e.key === "k") {
+    const next = list[Math.max(0, Math.min(list.length - 1, at + (e.key === "j" ? 1 : -1)))];
+    if (!next) return;
+    closeMenu();
+    reviewCur = next.uid;
+    render(true);
+    focusReviewItem();
+  } else if (e.key === "c" && reviewCur) {
+    closeMenu();
+    confirmItem(reviewCur);
+  } else if (e.key === "f" && reviewCur) {
+    e.preventDefault();
+    openFixMenu();
+  }
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key === " ") {
+    spaceDown = false;
+    wrap.classList.remove("panning");
+  }
+});
+
 // ---------- play mode ----------
 $("playBtn").addEventListener("click", () => setPlaying(!playing));
 
 function setPlaying(on: boolean) {
   playing = on;
+  if (on && reviewing) stopReviewing();
   if (on && checking) {
     checking = false;
     $("checkBtn").setAttribute("aria-pressed", "false");
