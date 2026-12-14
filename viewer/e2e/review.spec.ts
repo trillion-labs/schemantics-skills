@@ -92,8 +92,10 @@ test("review a drawing read from a scan", async ({ page }) => {
   // the area is listed and can be removed
   await page.getByRole("button", { name: "Marked areas" }).click();
   // (a reload right after the last change can redraw the panel under the click, so try again until it lands)
+  const row = page.getByTestId("review-area-row");
   await expect(async () => {
-    await page.getByTestId("review-area-row").getByRole("button", { name: "Remove" }).click({ timeout: 1000 });
-    await expect(page.getByTestId("review-area")).toHaveCount(0, { timeout: 1000 });
-  }).toPass();
+    if (await row.count()) await row.getByRole("button", { name: "Remove" }).click({ timeout: 1000 });
+    await expect(row).toHaveCount(0, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.getByTestId("review-area")).toHaveCount(0, { timeout: 10_000 });
 });
