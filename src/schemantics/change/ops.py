@@ -6,6 +6,7 @@ saves through a ChangeSet (validated, all-or-nothing) and returns the change sin
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 from typing import Callable
 
@@ -294,3 +295,39 @@ def move(root: Path, *, ref: str, dx: float, dy: float) -> dict:
         return {rel}
 
     return _edit(root, fn)
+
+
+def confirm(root: Path, *, refs: list[str], by: str, sheet: str | None = None, all_on_sheet: bool = False) -> str:
+    """Mark items read from a drawing as confirmed by an engineer. Returns a one-line summary."""
+    by = by.strip()
+    if not by:
+        raise ChangeRefused("say who confirms with --by <name>")
+    if all_on_sheet == bool(refs):
+        raise ChangeRefused("name the items to confirm, or use --all with --sheet <drawing no.>")
+    if all_on_sheet and not sheet:
+        raise ChangeRefused("--all needs --sheet <drawing no.>")
+    root = Path(root)
+    with plant_lock(root):
+        check_sources(root)
+        plant = Plant.load(root)
+        if all_on_sheet:
+            rel = _sheet_for(plant, sheet)
+            targets = [(rel, i) for i in plant.sheets[rel]["items"]]
+        else:
+            targets = [(r, o) for r, _, o in (_locate(plant, ref) for ref in refs)]
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        touched, done = set(), []
+        for rel, item in targets:
+            prov = item.get("provenance") or {}
+            if prov.get("source") != "claude-vision" or prov.get("review") == "confirmed":
+                continue
+            item["provenance"] = {**prov, "review": "confirmed", "reviewed_by": by, "reviewed_at": now}
+            touched.add(rel)
+            done.append(item.get("tag") or item.get("name") or item["class"])
+        if touched:
+            with ChangeSet(root) as cs:
+                for rel in touched:
+                    cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    if not done:
+        return "nothing to confirm: those items were entered by hand or are already confirmed"
+    return f"confirmed {len(done)} item{'s' if len(done) != 1 else ''} ({', '.join(done[:10])}{', …' if len(done) > 10 else ''})"
