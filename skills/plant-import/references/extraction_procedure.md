@@ -44,6 +44,7 @@ Record each tile you read in `tiles_reviewed`. QA checks the list against the no
 | `signals` | Every instrument/control signal line | `from`, `to`, `type` (from the line style), `purpose` |
 | `off_page_connectors` | Arrows/flags where lines continue on another drawing | `id`, `direction`, `other_drawing`, `other_item`, `line_number`, `name` (the flag text) |
 | `boundaries` | Where a line starts or ends at something not drawn as equipment on any sheet: "FROM LIFT STATION", "TO POND A-19", "TREATED WATER", "PLANT AIR", chemical feed labels. Also rooms and areas that area instruments monitor (gas detectors, flood switches) | `id`, `name`, `direction` (`source`, `sink`, or `area`) |
+| `annotations` | Text and boxes that are not plant items: spec breaks (`spec_break`), tie-in boxes (`tie_in`), set points and alarm limits (`set_point`), note references (`note_ref`), the notes block (`notes_block`), tables (`table`), the drawing border (`border`), stamps (`stamp`), anything else (`other`). Not the title block, which goes in `sheet` | `id`, `kind`, `text` (as printed; lines separated by `\n`), `bbox`, `rotation` (when turned), `attached_to` (the `id` of the item or line it belongs to, e.g. a set point beside a switch), `confidence` |
 
 Use the vocabulary in [kinds.md](kinds.md) for `kind`. If nothing fits, use the closest term or `other` and put the printed description in `name`.
 
@@ -156,6 +157,9 @@ The fragment shows a transfer pump with a discharge flowmeter, a local pressure 
      "line_number": "2\"-SG-660-007-SSB-ET", "bbox": [0.08, 0.38, 0.14, 0.42]}
   ],
   "boundaries": [],
+  "annotations": [
+    {"id": "N1", "kind": "set_point", "text": "H 80%", "bbox": [0.62, 0.30, 0.66, 0.32], "attached_to": "LSH-101"}
+  ],
   "tiles_reviewed": ["r1c1", "r1c2", "r2c1", "r2c2"],
   "unreadable": []
 }

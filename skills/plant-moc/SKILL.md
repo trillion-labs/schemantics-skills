@@ -42,6 +42,7 @@ If a command says an item is unknown or ambiguous, ask the user which one they m
 
 ## Schemantics
 
+- For an editable CAD drawing (AutoCAD, BricsCAD, LibreCAD): `schemantics export <drawing no.> --format dxf -o exports/<drawing no.>.dxf`. It writes the DXF, a check list (`.check.csv`) and, for a scan, the scan as `.scan.png` on layer SCAN (switched off). Tell the user what the summary line says is left to check, and that a drawing read from a scan is a redraw with standard symbols, not a copy of the sheet.
 - To move a drawing into Schemantics: `schemantics export <drawing no.> --format plantfile -o exports/<drawing no.>.plant.yaml`, then the user uploads that file in Schemantics (Plant models → Commit revision). Items Claude read from a scan arrive there as "proposed", for an engineer to confirm.
 - To bring Schemantics review results back (confirmed, rejected, renamed or reclassified items): `schemantics import-plantfile <downloaded>.plant.yaml --drawing <drawing no.>`. Objects Schemantics added without a drawing position are listed, not drawn; add them with a change. The results are unsaved until the user saves a revision.
 

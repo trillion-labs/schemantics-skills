@@ -270,6 +270,9 @@ def export_fresh(sheet: dict):
     if sheet.get("loops"):
         report.append(f"not exported yet: {len(sheet['loops'])} loop(s) on a sheet without an original DEXPI file")
 
+    _write_labels(root, groups, sheet, ids)
+    _write_annotations(groups, sheet, ids)
+
     import datetime as dt
 
     from ... import __version__
@@ -286,6 +289,89 @@ def export_fresh(sheet: dict):
     if not result.ok:
         raise ExportInvalid([*result.xsd_errors, *result.model_errors])
     return ExportResult(xml, report)
+
+
+LABEL_ATTRIBUTES = {
+    "tag": ("TagName",),
+    "letters": ("ProcessInstrumentationFunctionCategory", "ProcessInstrumentationFunctions"),
+    "number": ("ProcessInstrumentationFunctionNumber",),
+}
+
+
+def _write_labels(root, groups, sheet: dict, ids: dict[str, str]) -> None:
+    """Tags, line numbers, valve sizes and off-page connectors as Core/Diagram.Text in the drawing (see labels.py)."""
+    from ..geometry import read_sheet
+    from .emit import point, stroke, text_object
+    from .labels import plan_labels
+
+    dexpi_of = {uid: dexpi_id for dexpi_id, uid in ids.items()}
+    by_owner: dict[str, list] = {}
+    for lb in plan_labels(read_sheet(root), ids, sheet):
+        rep = dexpi_of[lb["uid"]]
+        els = by_owner.setdefault(rep, [])
+        attrs = LABEL_ATTRIBUTES.get(lb["part"], ())
+        els.append(text_object(lb["text"], lb["x"], lb["y"], round(lb["size"], 2), rep, attrs, lb["rotation"]))
+        if lb.get("box"):
+            x0, y0, x1, y1 = lb["box"]
+            pl = etree.Element("Object", type="Core/Diagram.PolyLine")
+            d = etree.SubElement(pl, "Data", property="Points")
+            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)):
+                d.append(point(x, y))
+            pl.append(stroke())
+            els.append(pl)
+    for rep, els in by_owner.items():
+        g = etree.SubElement(groups, "Object", type="Core/Diagram.RepresentationGroup")
+        static = etree.SubElement(_comp(g, "Groups"), "Object", type="Core/Diagram.Static")
+        comps = _comp(static, "Elements")
+        for el in els:
+            comps.append(el)
+        _ref(g, "Represents", rep)
+
+
+from ..geometry import ANNOTATION_GROUP  # noqa: E402
+
+BOXED = {"tie_in", "notes_block", "table", "border", "stamp"}
+
+
+def _write_annotations(groups, sheet: dict, ids: dict[str, str]) -> None:
+    """Notes, set points, spec breaks, tables and the border as plain text and boxes, one group each; a group
+    represents the item or line the annotation belongs to, when it is on this sheet."""
+    from .emit import point, stroke, text_object
+
+    dexpi_of = {uid: dexpi_id for dexpi_id, uid in ids.items()}
+    for a in sheet.get("annotations") or []:
+        (x0, y0), (x1, y1) = to_mm(*a["bbox"][:2]), to_mm(*a["bbox"][2:])
+        els = []
+        if a["kind"] in BOXED:
+            pl = etree.Element("Object", type="Core/Diagram.PolyLine")
+            d = etree.SubElement(pl, "Data", property="Points")
+            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)):
+                d.append(point(x, y))
+            pl.append(stroke())
+            els.append(pl)
+        rows = [r for r in (a.get("text") or "").split("\n") if r.strip()]
+        if rows:
+            turned = abs(a.get("rotation") or 0) % 180 == 90
+            across, down = (y1 - y0, x1 - x0) if turned else (x1 - x0, y1 - y0)
+            size = round(max(1.2, min(2.5, down / (len(rows) * 1.4), across / max(len(r) for r in rows) * 1.6)), 2)
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            for k, row in enumerate(rows):
+                off = (k - (len(rows) - 1) / 2) * size * 1.4
+                x, y = (cx - off, cy) if turned else (cx, cy + off)
+                els.append(text_object(row, x, y, size, "", (), a.get("rotation") or 0.0))
+        if not els:
+            continue
+        gid, rep = ANNOTATION_GROUP + a["uid"], dexpi_of.get(a.get("attached_to"))
+        if rep:  # belongs to an item or line: a group that represents it
+            g = etree.SubElement(groups, "Object", id=gid, type="Core/Diagram.RepresentationGroup")
+            static = etree.SubElement(_comp(g, "Groups"), "Object", type="Core/Diagram.Static")
+        else:  # free text on the sheet
+            static = etree.SubElement(groups, "Object", id=gid, type="Core/Diagram.Static")
+        comps = _comp(static, "Elements")
+        for el in els:
+            comps.append(el)
+        if rep:
+            _ref(g, "Represents", rep)
 
 
 def _centre(bbox) -> tuple[float, float]:

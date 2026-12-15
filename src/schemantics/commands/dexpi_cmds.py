@@ -118,9 +118,10 @@ def _cfg_export(p):
     p.add_argument("-o", "--output", required=True)
     p.add_argument(
         "--format",
-        choices=["dexpi", "plantfile"],
+        choices=["dexpi", "plantfile", "dxf"],
         default="dexpi",
-        help="dexpi: DEXPI 2.0.1 XML; plantfile: Schemantics plant.yaml (plantfile/0.1)",
+        help="dexpi: DEXPI 2.0.1 XML; plantfile: Schemantics plant.yaml (plantfile/0.1); "
+        "dxf: editable CAD drawing, with a check list beside it",
     )
     p.add_argument("--as-built", action="store_true", help="export the as-built revision (installed and verified)")
     p.add_argument("--root", default=".")
@@ -168,6 +169,60 @@ def _statuses(sheet: dict) -> dict[str, str]:
         if status:
             out[_ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], i["uid"]))] = status
     return out
+
+
+def _scan_png(root: Path, sheet: dict, out: Path) -> Path | None:
+    """The sheet's scan as a PNG beside the DXF, to lay underneath it. None if it can't be rendered."""
+    src = sheet["sheet"]["source"]
+    if src["kind"] == "dexpi":
+        return None
+    path, png = root / src["file"], out.with_suffix(".scan.png")
+    try:
+        if path.suffix.lower() == ".pdf":
+            import pypdfium2 as pdfium
+
+            pdf = pdfium.PdfDocument(str(path))
+            try:
+                page = pdf[(src.get("page") or 1) - 1]
+                img = page.render(scale=3000 / max(page.get_size())).to_pil()
+            finally:
+                pdf.close()
+        else:
+            from PIL import Image
+
+            img = Image.open(path)
+        img.convert("RGB").save(png)
+        return png
+    except Exception:  # a scan we can't render only loses the underlay
+        return None
+
+
+def _export_dxf(root: Path, sheet: dict, xml: bytes, out: Path) -> None:
+    import csv
+
+    from ..dexpi.graphics.dxf import FIELDS, to_dxf
+
+    scan = _scan_png(root, sheet, out)
+    doc, rows = to_dxf(sheet, xml, scan_image=scan)
+    doc.saveas(out)
+    check = out.with_suffix(".check.csv")
+    with check.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    drawing = sheet["sheet"]["drawing_number"]
+    unsure = sum(r["layer"] == "CHECK-UNSURE" for r in rows)
+    print(say("exported_dxf", sheet=drawing, file=out, check=check.name))
+    print(
+        say(
+            "dxf_summary",
+            sheet=drawing,
+            items=len(sheet.get("items") or []),
+            unsure=unsure,
+            areas=len(rows) - unsure,
+            scan="the scan is on layer SCAN (switched off)" if scan else "no scan underneath",
+        )
+    )
 
 
 PROTECTED = ("units", ".schemantics", ".git")
@@ -226,6 +281,8 @@ def cmd_export(args) -> int:
         )
         Path(args.output).write_text(dump_plantfile(pf))
         print(say("exported_plantfile", sheet=drawing, file=args.output))
+    elif args.format == "dxf":
+        _export_dxf(root, sheet, result.xml, Path(args.output))
     else:
         Path(args.output).write_bytes(result.xml)
         print(say("exported", sheet=drawing, file=args.output))

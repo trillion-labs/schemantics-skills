@@ -64,9 +64,29 @@
       "items": {
         "$ref": "#/$defs/review_area"
       }
+    },
+    "annotations": {
+      "description": "Notes, set points, spec breaks, tables and the border, kept as read from the drawing.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/annotation"}
     }
   },
   "$defs": {
+    "annotation": {
+      "description": "Text and boxes on the drawing that are not plant items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "kind", "bbox"],
+      "properties": {
+        "uid": {"$ref": "#/$defs/uid"},
+        "kind": {"enum": ["spec_break", "tie_in", "set_point", "note_ref", "notes_block", "table", "border", "stamp", "other"]},
+        "text": {"type": "string"},
+        "bbox": {"$ref": "#/$defs/bbox"},
+        "rotation": {"type": "number"},
+        "attached_to": {"type": "string", "description": "uid of the item or line it belongs to."},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
     "review_area": {
       "type": "object",
       "additionalProperties": false,
@@ -545,6 +565,13 @@
         },
         "size": {
           "type": "string"
+        },
+        "subsystem": {
+          "description": "Subsystem marked on the drawing (a coloured area, e.g. for commissioning) that the item sits in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["colour"],
+          "properties": {"colour": {"type": "string"}, "label": {"type": "string"}}
         },
         "location": {
           "description": "Instruments only (ISA-5.1 bubble location).",
