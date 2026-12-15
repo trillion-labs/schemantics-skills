@@ -10,6 +10,7 @@ For every page this writes, under <work>/pages/page_NN/:
     overview_grid.png  the overview with the tile grid and tile names drawn on
     tiles/rRcC.png     overlapping tiles (default 1400 px, 200 px overlap)
     tiles.json         tile positions in pixels and normalized page coordinates
+    tiles/             the tiles, each with a labelled grid in page coordinates 0-1000 (--no-grid: without)
 
 Vector pages are rendered from their vectors; raster pages at the scan's
 native resolution, upscaled (at most 2.5x) and contrast-enhanced. When OCR is
@@ -31,6 +32,8 @@ from pathlib import Path
 
 
 from schemantics.reader import ocr  # noqa: E402
+from schemantics.reader.grid import GRID_UNITS, grid_step  # noqa: E402
+from schemantics.reader.grid import draw_grid as draw_page_grid  # noqa: E402
 from schemantics.reader.pdf import ink_fraction, render_page, tile_grid  # noqa: E402
 
 OVERVIEW_LONG_EDGE = 1568
@@ -107,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         help="render long edge in px (default: chosen from measured text size; "
         f"{DEFAULT_VECTOR_EDGE} for vector pages without OCR)",
     )
+    ap.add_argument("--no-grid", action="store_true", help="tiles without the labelled page-coordinate grid")
     ap.add_argument("--tile", type=int, default=1400)
     ap.add_argument("--overlap", type=int, default=200)
     args = ap.parse_args(argv)
@@ -172,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
             crop = img.crop(tuple(t["px"]))
             t["ink"] = round(ink_fraction(crop), 5)
             t["blank"] = t["ink"] < BLANK_INK
+            if not args.no_grid:  # after the blank check: the grid is not ink
+                crop = draw_page_grid(crop, t["px"], img.width, img.height)
             crop.save(out / "tiles" / f"{t['name']}.png")
 
         scale = OVERVIEW_LONG_EDGE / max(img.size)
@@ -187,6 +193,9 @@ def main(argv: list[str] | None = None) -> int:
             "width": img.width,
             "height": img.height,
             "tile": args.tile,
+            "grid": None
+            if args.no_grid
+            else {"units": GRID_UNITS, "step": grid_step(args.tile / max(img.size) * GRID_UNITS)},
             "overlap": args.overlap,
             "tiles": tiles,
         }
