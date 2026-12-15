@@ -71,10 +71,11 @@ def main(argv: list[str] | None = None) -> int:
             runs += [dict(r, source="text_layer") for r in text_runs(manifest["source_pdf"], page_no, meta["rotation"])]
             sources.append("text_layer")
         if cls in OCR_CLASSES and use_ocr:
+            page_img = Image.open(page_dir / "page.png")  # the clean page: tiles carry a grid
             for t in meta["tiles"]:
                 if t.get("blank"):
                     continue
-                img = Image.open(page_dir / "tiles" / f"{t['name']}.png")
+                img = page_img.crop(tuple(t["px"]))
                 for r in ocr.ocr_image(img):
                     if r["conf"] < 0.5 or not r["text"]:
                         continue

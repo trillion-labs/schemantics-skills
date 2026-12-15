@@ -5,7 +5,8 @@
 
 The bbox is in normalized page coordinates (0..1, origin top-left), the same
 system used for tiles and for ``bbox`` in extractions. The crop is upscaled
-so its long edge is --size pixels.
+so its long edge is --size pixels, with a labelled grid in page coordinates
+(0-1000 across and down; bbox = value / 1000) unless --no-grid.
 
 Usage:
     python crop.py work/my-plant --page 5 --bbox 0.40 0.20 0.55 0.35
@@ -25,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bbox", type=float, nargs=4, required=True, metavar=("X0", "Y0", "X1", "Y1"))
     ap.add_argument("--size", type=int, default=1400, help="long edge of the output in px")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--no-grid", action="store_true", help="without the labelled page-coordinate grid")
     a = ap.parse_args(argv)
 
     from PIL import Image
@@ -45,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     crop = img.crop(box)
     scale = a.size / max(crop.size)
     crop = crop.resize((max(1, round(crop.width * scale)), max(1, round(crop.height * scale))), Image.LANCZOS)
+    if not a.no_grid:
+        from schemantics.reader.grid import draw_grid
+
+        crop = draw_grid(crop, list(box), img.width, img.height, scale)
     out = a.out or page_dir / "crops" / f"crop_{x0:.2f}_{y0:.2f}_{x1:.2f}_{y1:.2f}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     crop.save(out)

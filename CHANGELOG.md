@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Exact positions.** Tiles and crops carry a faint blue grid labelled in page coordinates (0-1000 across and down), so item boxes and pipe routes are read off the image instead of estimated. `page.png`, the blank-tile check and text hints use the clean image; `--no-grid` turns it off.
 - **Marked-up prints.** Scans keep their colour, and highlighter or coloured pen no longer makes parts of a drawing look blank. Before, a broad highlight could hide most of a sheet from reading (on a test sheet, 77 of 116 tags sat on tiles that were skipped).
 - **Review in the viewer.** A Review button lists what was read from a scan, lowest confidence first, with how far the review has got. Confirm or fix items from the list or by clicking them on the drawing (J/K, C, F), drag on the drawing to mark an area reviewed or unreadable or to add a missed item there, and Space+drag to move around. Each confirmation records the reviewer's name.
 - **Mark what was checked.** `schemantics change mark-area --state reviewed|unreadable --by <name>` records areas of a drawing an engineer reviewed or couldn't read. Check notes how much of each drawing is marked reviewed and warns about every unreadable area.
