@@ -546,6 +546,13 @@
         "size": {
           "type": "string"
         },
+        "subsystem": {
+          "description": "Subsystem marked on the drawing (a coloured area, e.g. for commissioning) that the item sits in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["colour"],
+          "properties": {"colour": {"type": "string"}, "label": {"type": "string"}}
+        },
         "location": {
           "description": "Instruments only (ISA-5.1 bubble location).",
           "enum": [

@@ -1,7 +1,7 @@
 // Review mode: the right panel (what is left to confirm, how far the review has got) and the small menus that open
 // on the drawing.
 import { esc } from "./panel";
-import { reviewItems, reviewProgress, type Area, type ReviewItem } from "./review";
+import { reviewItems, reviewProgress, subsystemText, type Area, type ReviewItem } from "./review";
 import { S } from "./strings";
 
 export type ReviewFilter = "open" | "all" | "areas";
@@ -40,7 +40,8 @@ export function renderReviewPanel(el: HTMLElement, sheet: any, filter: ReviewFil
 
 /** Menu for an item clicked on the drawing. */
 export function itemMenu(i: ReviewItem): string {
-  return `<b>${esc(i.name)}</b><span class="muted small">${esc(pretty(i.cls))} · ${esc(S.reviewReadWith(pct(i.confidence)))}</span>
+  const sub = subsystemText(i.subsystem);
+  return `<b>${esc(i.name)}</b><span class="muted small">${esc(pretty(i.cls))} · ${esc(S.reviewReadWith(pct(i.confidence)))}</span>${sub ? `<span class="small" data-testid="item-subsystem">${esc(sub)}</span>` : ""}
     <div class="row">${i.confirmed ? `<span class="small">${esc(S.reviewConfirmed)}</span>` : `<button class="primary" data-menu="confirm">${esc(S.reviewConfirm)}</button>`}
     <button data-menu="fix">${esc(S.reviewFix)}</button></div>`;
 }
