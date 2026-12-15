@@ -190,6 +190,8 @@ def from_pidkg(
     here = set(by_local) | connector_ids | boundary_ids | {ln["id"] for ln in extraction.get("lines") or []}
 
     def ref(r, side: str = "from") -> dict:
+        if isinstance(r, dict) and "item" in r:
+            return ref(r["item"], side)
         if isinstance(r, dict):
             out = {"line": u(r["line"])}
             if r.get("after"):
