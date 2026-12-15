@@ -1,7 +1,10 @@
 // Review of a drawing read from a scan: which items still need an engineer's confirmation, and how much of the
 // drawing has been marked reviewed. Pure functions, unit-tested.
 
-export type ReviewItem = { uid: string; name: string; cls: string; confidence: number; confirmed: boolean; bbox: number[] };
+import { S } from "./strings";
+
+export type Subsystem = { colour: string; label?: string };
+export type ReviewItem = { uid: string; name: string; cls: string; confidence: number; confirmed: boolean; bbox: number[]; subsystem?: Subsystem };
 export type Area = { uid: string; bbox: number[]; state: "reviewed" | "unreadable"; by?: string; note?: string };
 
 /** Items Claude read from the drawing, lowest confidence first (then top to bottom, left to right). */
@@ -15,8 +18,15 @@ export function reviewItems(sheet: any): ReviewItem[] {
       confidence: i.provenance.confidence ?? 0,
       confirmed: i.provenance.review === "confirmed",
       bbox: i.position?.bbox || [0, 0, 0, 0],
+      subsystem: i.subsystem,
     }))
     .sort((a: ReviewItem, b: ReviewItem) => a.confidence - b.confidence || a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+}
+
+/** The subsystem marked on the drawing that an item sits in, in words ("" when none). */
+export function subsystemText(s: Subsystem | undefined): string {
+  if (!s) return "";
+  return s.label ? S.subsystemNamed(s.label, s.colour) : S.subsystemColourOnly(s.colour);
 }
 
 /** The next unconfirmed item after `uid`, wrapping round; null when all are confirmed. */

@@ -87,6 +87,13 @@ def _merge_drawn_twice(items: list[tuple[str, dict]], uid: dict[str, str]) -> li
     return kept
 
 
+def _marked_area(bbox: list[float], areas: list[dict]) -> dict | None:
+    """The smallest marked area containing the middle of a box, or None."""
+    cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+    inside = [a for a in areas if a["bbox"][0] <= cx <= a["bbox"][2] and a["bbox"][1] <= cy <= a["bbox"][3]]
+    return min(inside, key=lambda a: (a["bbox"][2] - a["bbox"][0]) * (a["bbox"][3] - a["bbox"][1]), default=None)
+
+
 def from_pidkg(
     graph: dict | None,
     extraction: dict,
@@ -94,12 +101,14 @@ def from_pidkg(
     drawing_rel: str,
     routes: dict[str, list] | None = None,
     default_number: str | None = None,
+    markups: list[dict] | None = None,
 ) -> dict:
     """One page -> one sheet. Every sheet has its own ids; a pipe that runs to an item drawn on another sheet ends
     at a boundary named after that item (review I2: one id on two sheets breaks rule 1).
 
     routes: line id -> corner points, for routes kept beside the page file (pid-to-kg's page schema has no route).
-    default_number: drawing number for a sheet with no title block (a crop or a bare scan)."""
+    default_number: drawing number for a sheet with no title block (a crop or a bare scan).
+    markups: coloured areas marked on the page (pages/page_NN/markups.json); an item inside one gets its subsystem."""
     page = extraction.get("page", 1)
     if not (extraction.get("equipment") or extraction.get("components") or extraction.get("instruments")):
         raise ImportEmpty(f"Sheet {page} has no readable items")
@@ -163,6 +172,10 @@ def from_pidkg(
         if e.get("part_of"):
             next(i for i in items if i["uid"] == uid[e["id"]])["part_of"] = u(e["part_of"])
     items = _merge_drawn_twice(list(zip(locals_, items)), uid)
+    for it in items:
+        area = _marked_area(it["position"]["bbox"], markups or [])
+        if area:
+            it["subsystem"] = {**({"label": area["label"]} if area.get("label") else {}), "colour": area["colour"]}
 
     connectors = [
         {
