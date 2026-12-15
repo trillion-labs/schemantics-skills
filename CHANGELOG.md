@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Valves on no line.** A valve or fitting drawn on no pipe (a root valve, a future stub) now imports; Check warns `not_on_line` and names it by tag, printed name or type, never an internal id. Before, the import was refused.
+- A line end written as `{"item": id}` in a page extraction imports like a plain id instead of failing.
 - **Marked-up prints.** Scans keep their colour, and highlighter or coloured pen no longer makes parts of a drawing look blank. Before, a broad highlight could hide most of a sheet from reading (on a test sheet, 77 of 116 tags sat on tiles that were skipped).
 - **Review in the viewer.** A Review button lists what was read from a scan, lowest confidence first, with how far the review has got. Confirm or fix items from the list or by clicking them on the drawing (J/K, C, F), drag on the drawing to mark an area reviewed or unreadable or to add a missed item there, and Space+drag to move around. Each confirmation records the reviewer's name.
 - **Mark what was checked.** `schemantics change mark-area --state reviewed|unreadable --by <name>` records areas of a drawing an engineer reviewed or couldn't read. Check notes how much of each drawing is marked reviewed and warns about every unreadable area.

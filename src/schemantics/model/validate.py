@@ -136,21 +136,7 @@ def _rules_2_3(plant: Plant) -> list[Issue]:
     for comp, lines in in_paths.items():
         if len(lines) > 1:
             out.append(Issue("R3", idx[comp][0], comp, f"{comp} is in the path of {len(lines)} lines"))
-    for path, t, obj in plant.objects():
-        if (
-            t == "item"
-            and obj["kind"] == "piping_component"
-            and obj["uid"] not in in_paths
-            and not _is_line_end(plant, obj["uid"])
-        ):
-            out.append(Issue("R3", path, obj["uid"], f"{obj.get('tag') or obj['uid']} is not on any line"))
     return out
-
-
-def _is_line_end(plant: Plant, uid: str) -> bool:
-    return any(
-        t == "line" and (o["from"].get("item") == uid or o["to"].get("item") == uid) for _, t, o in plant.objects()
-    )
 
 
 def _check_end(end: dict, line_uid: str, path: str, kind, bad, plant: Plant) -> None:
