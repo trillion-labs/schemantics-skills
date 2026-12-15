@@ -198,6 +198,21 @@ def check_plant(plant: Plant) -> list[dict]:
                             f"{tag} doesn't follow the plant's {kind} format ({' or '.join(p.pattern for p in pats)})",
                         )
                     )
+        # subsystems: coloured areas marked on the print, and which items sit in them
+        marked_in = [i["subsystem"] for i in sheet["items"] if i.get("subsystem")]
+        if marked_in:
+            groups = {(s["colour"], s.get("label", "")) for s in marked_in}
+            out.append(
+                _problem(
+                    "subsystems",
+                    "info",
+                    dn,
+                    sheet["sheet"]["uid"],
+                    dn,
+                    f"{len(marked_in)} items in {len(groups)} marked subsystems, "
+                    f"{len(sheet['items']) - len(marked_in)} in none",
+                )
+            )
         # review_progress / unreadable_area: what an engineer marked on the drawing
         marked = sheet.get("review_areas") or []
         reviewed = [a["bbox"] for a in marked if a["state"] == "reviewed"]
