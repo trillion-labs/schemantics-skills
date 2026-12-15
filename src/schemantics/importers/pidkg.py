@@ -294,7 +294,7 @@ def from_pidkg(
     }
     if sh.get("title"):
         sheet["title"] = sh["title"]
-    return {
+    out = {
         "schema_version": 1,
         "sheet": sheet,
         "items": items,
@@ -304,3 +304,19 @@ def from_pidkg(
         "connectors": connectors,
         "boundaries": boundaries,
     }
+    annotations = [
+        {
+            "uid": new_uid(),
+            "kind": a["kind"],
+            **({"text": a["text"]} if a.get("text") else {}),
+            "bbox": _box(a["bbox"]),
+            **({"rotation": a["rotation"]} if a.get("rotation") else {}),
+            # an id read on this page becomes its uid; anything else is kept as read, and Check flags it
+            **({"attached_to": uid.get(a["attached_to"], a["attached_to"])} if a.get("attached_to") else {}),
+            "provenance": prov(a),
+        }
+        for a in extraction.get("annotations") or []
+    ]
+    if annotations:
+        out["annotations"] = annotations
+    return out

@@ -94,7 +94,7 @@ def to_dxf(sheet: dict, xml: bytes, scan_image: Path | None = None) -> tuple[ezd
     for p in geo.primitives:
         uid = owners.get(p.owner) if p.owner else None
         if p.kind == "polyline" and len(p.points) >= 2:
-            what = kind.get(uid, "DRAWING") if uid else "DRAWING"
+            what = "ANNOTATIONS" if p.extra.get("annotation") else kind.get(uid, "DRAWING") if uid else "DRAWING"
             msp.add_lwpolyline([mm(*q) for q in p.points], close=p.closed, dxfattribs={"layer": on(uid, what)})
         elif p.kind == "text" and p.text.strip():
             align = p.extra.get("align", "CenterCenter")
@@ -103,7 +103,7 @@ def to_dxf(sheet: dict, xml: bytes, scan_image: Path | None = None) -> tuple[ezd
             msp.add_mtext(
                 p.text,
                 dxfattribs={
-                    "layer": on(uid, "LABELS"),
+                    "layer": on(uid, "ANNOTATIONS" if p.extra.get("annotation") else "LABELS"),
                     "insert": mm(*p.points[0]),
                     "char_height": p.size,
                     "attachment_point": (v - 1) * 3 + h,

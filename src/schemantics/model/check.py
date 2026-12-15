@@ -237,6 +237,33 @@ def check_plant(plant: Plant) -> list[dict]:
                     )
                 )
 
+        # annotations / annotation_target: notes, set points and tables kept from the drawing
+        anns = sheet.get("annotations") or []
+        if anns:
+            kinds: dict[str, int] = {}
+            for a in anns:
+                kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
+            listed = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(kinds.items()))
+            out.append(
+                _problem(
+                    "annotations", "info", dn, sheet["sheet"]["uid"], dn, f"{len(anns)} notes and marks kept: {listed}"
+                )
+            )
+        targets = set(items) | set(lines) | ends
+        for a in anns:
+            if a.get("attached_to") and a["attached_to"] not in targets:
+                what = a.get("text") or a["kind"].replace("_", " ")
+                out.append(
+                    _problem(
+                        "annotation_target",
+                        "warning",
+                        dn,
+                        a["uid"],
+                        what,
+                        f"{what} belongs to {a['attached_to']}, which is not on {dn}",
+                    )
+                )
+
         # unconfirmed: read by Claude from a scan, not yet confirmed by an engineer
         for i in items.values():
             prov = i.get("provenance") or {}
