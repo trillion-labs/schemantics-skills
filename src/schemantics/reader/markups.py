@@ -90,3 +90,121 @@ def find_marker_areas(img) -> list[dict]:
     for k, a in enumerate(areas, 1):
         a["id"] = f"M{k}"
     return [{"id": a["id"], "colour": a["colour"], "bbox": a["bbox"], "label": a["label"]} for a in areas]
+
+
+ANNOT_SHAPES = {
+    "PolyLine": "polyline",
+    "Line": "polyline",
+    "Polygon": "polyline",
+    "Ink": "polyline",
+    "Circle": "circle",
+    "Square": "box",
+    "Highlight": "box",
+}
+
+
+def _rotate(x: float, y: float, rotation: int) -> tuple[float, float]:
+    """A normalized point on the unrotated page onto the page rotated clockwise (as reader.pdf.rotate_norm_bbox)."""
+    return {90: (1 - y, x), 180: (1 - x, 1 - y), 270: (y, 1 - x)}.get(rotation, (x, y))
+
+
+def find_annotation_marks(pdf_path: str, page_no: int, rotation: int = 0) -> list[dict]:
+    """Subsystem markup drawn in a PDF viewer: traced lines, circles and boxes from the page's annotations, each with
+    its colour name, and the text of a FreeText annotation of the same colour as its label.
+    Coordinates are normalized on the page as rendered (rotated clockwise by `rotation`), y down."""
+    import ctypes
+
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+
+    names = {getattr(raw, f"FPDF_ANNOT_{k.upper()}"): k for k in [*ANNOT_SHAPES, "FreeText"]}
+    pdf = pdfium.PdfDocument(pdf_path)
+    try:
+        page = pdf[page_no - 1]
+        w, h = page.get_size()
+        found, labels = [], {}
+        for i in range(raw.FPDFPage_GetAnnotCount(page.raw)):
+            a = raw.FPDFPage_GetAnnot(page.raw, i)
+            try:
+                kind = names.get(raw.FPDFAnnot_GetSubtype(a))
+                if kind is None:
+                    continue
+                rgb = _annot_colour(a, raw, ctypes, text_first=kind == "FreeText")
+                if rgb is None or max(rgb) - min(rgb) < MIN_CHROMA:
+                    continue
+                colour = _colour_name(*rgb)
+                if kind == "FreeText":
+                    text = _annot_string(a, b"Contents", raw, ctypes).strip()
+                    if text:
+                        labels.setdefault(colour, text)
+                    continue
+                rect = raw.FS_RECTF()
+                raw.FPDFAnnot_GetRect(a, ctypes.byref(rect))
+                pts = _annot_points(a, kind, raw, ctypes)
+                norm = lambda x, y: _rotate(x / w, 1 - y / h, rotation)  # noqa: E731
+                corners = [norm(rect.left, rect.top), norm(rect.right, rect.bottom)]
+                xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+                mark = {
+                    "shape": ANNOT_SHAPES[kind],
+                    "colour": colour,
+                    "bbox": [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)],
+                }
+                if mark["shape"] == "polyline" and len(pts) >= 2:
+                    mark["points"] = [[round(v, 4) for v in norm(x, y)] for x, y in pts]
+                found.append(mark)
+            finally:
+                raw.FPDFPage_CloseAnnot(a)
+    finally:
+        pdf.close()
+    return [
+        {"id": f"A{k}", **m, "label": labels.get(m["colour"], ""), "source": "annotation"}
+        for k, m in enumerate(found, start=1)
+    ]
+
+
+def _annot_colour(a, raw, ctypes, text_first: bool = False) -> tuple[int, int, int] | None:
+    """The annotation's colour; for FreeText the text colour from its appearance string (/DA) comes first."""
+    da = _annot_string(a, b"DA", raw, ctypes).split()
+    text = None
+    if "rg" in da:
+        k = da.index("rg")
+        try:
+            text = tuple(round(float(v) * 255) for v in da[k - 3 : k])
+        except ValueError:
+            text = None
+    if text_first and text:
+        return text
+    r, g, b, al = (ctypes.c_uint() for _ in range(4))
+    if raw.FPDFAnnot_GetColor(a, raw.FPDFANNOT_COLORTYPE_Color, *(ctypes.byref(v) for v in (r, g, b, al))):
+        return r.value, g.value, b.value
+    return text
+
+
+def _annot_string(a, key: bytes, raw, ctypes) -> str:
+    n = raw.FPDFAnnot_GetStringValue(a, key, None, 0)
+    if n <= 2:
+        return ""
+    buf = (ctypes.c_ushort * (n // 2))()
+    raw.FPDFAnnot_GetStringValue(a, key, buf, n)
+    return bytes(buf).decode("utf-16-le").rstrip("\x00")
+
+
+def _annot_points(a, kind: str, raw, ctypes) -> list[tuple[float, float]]:
+    if kind == "Ink":
+        if raw.FPDFAnnot_GetInkListCount(a) < 1:
+            return []
+        n = raw.FPDFAnnot_GetInkListPath(a, 0, None, 0)
+        pts = (raw.FS_POINTF * n)()
+        raw.FPDFAnnot_GetInkListPath(a, 0, pts, n)
+        return [(p.x, p.y) for p in pts]
+    if kind == "Line":
+        start, end = raw.FS_POINTF(), raw.FS_POINTF()
+        if raw.FPDFAnnot_GetLine(a, ctypes.byref(start), ctypes.byref(end)):
+            return [(start.x, start.y), (end.x, end.y)]
+        return []
+    n = raw.FPDFAnnot_GetVertices(a, None, 0)
+    if not n:
+        return []
+    pts = (raw.FS_POINTF * n)()
+    raw.FPDFAnnot_GetVertices(a, pts, n)
+    return [(p.x, p.y) for p in pts]

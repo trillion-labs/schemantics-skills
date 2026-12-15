@@ -10,7 +10,7 @@ For every page this writes, under <work>/pages/page_NN/:
     overview_grid.png  the overview with the tile grid and tile names drawn on
     tiles/rRcC.png     overlapping tiles (default 1400 px, 200 px overlap)
     tiles.json         tile positions in pixels and normalized page coordinates
-    markups.json       coloured areas marked on the print (only when there are some)
+    markups.json       coloured areas marked on the print, and markup drawn in a PDF viewer (annotations)
 
 Vector pages are rendered from their vectors; raster pages at the scan's
 native resolution, upscaled (at most 2.5x) and contrast-enhanced. When OCR is
@@ -32,7 +32,7 @@ from pathlib import Path
 
 
 from schemantics.reader import ocr  # noqa: E402
-from schemantics.reader.markups import find_marker_areas  # noqa: E402
+from schemantics.reader.markups import find_annotation_marks, find_marker_areas  # noqa: E402
 from schemantics.reader.pdf import ink_fraction, render_page, tile_grid  # noqa: E402
 
 OVERVIEW_LONG_EDGE = 1568
@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         (out / "tiles.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         # Coloured areas drawn on the print (e.g. commissioning subsystems); Claude fills in their labels.
         markups = out / "markups.json"
-        areas = find_marker_areas(img)
+        areas = find_marker_areas(img) + find_annotation_marks(pdf, page_no, rotation or 0)
         if areas:
             markups.write_text(json.dumps({"page": page_no, "areas": areas}, indent=2), encoding="utf-8")
         elif markups.exists():
