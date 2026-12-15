@@ -43,12 +43,10 @@ def test_dxf_audits_clean(page):
 def test_every_tag_is_editable_text_on_a_labels_layer(page):
     sheet = from_pidkg(None, page, drawing_rel="drawings/mini.pdf")
     doc, _ = _dxf(sheet)
-    texts = [t for layer, t in _texts(doc) if layer.endswith("LABELS")]
-    flat = [" ".join(t.split()) for t in texts]
+    shown = {t for layer, t in _texts(doc) if layer.endswith("LABELS")}
     for i in sheet["items"]:
-        if i.get("tag"):
-            letters_number = " ".join(i["tag"].replace("-", " ").split())
-            assert i["tag"] in flat or letters_number in flat, i["tag"]
+        if i.get("tag"):  # instrument bubbles show letters and number as two texts
+            assert i["tag"] in shown or set(i["tag"].replace("-", " ").split()) <= shown, i["tag"]
 
 
 def test_layers_by_kind_and_nothing_on_layer_0(page):
@@ -67,7 +65,7 @@ def test_top_of_the_page_is_top_of_the_drawing(page):
         for t in [e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text]
     }
     # LIC-200 is near the top of the page (y 0.10), P-101 near the middle (y 0.55)
-    lic = next(y for t, y in ys.items() if t.startswith("LIC"))
+    lic = ys["LIC"]
     assert lic > ys["P-101"]
 
 

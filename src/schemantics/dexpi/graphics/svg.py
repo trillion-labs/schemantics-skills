@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 from html import escape
 
 from ..geometry import Sheet, read_sheet
@@ -92,9 +90,6 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
                     f'dominant-baseline="{vy}"{rot}>{escape(p.text)}</text>'
                 )
 
-    if geo and (sheet.get("sheet") or {}).get("source", {}).get("kind") != "dexpi":
-        _tag_labels(geo, owners, sheet, xy, groups)
-
     for item in sheet.get("items") or []:
         if item["uid"] in drawn or item["class"] == "ProcessSignalGeneratingFunction" and geo:
             continue
@@ -154,63 +149,3 @@ def render_svg(source: bytes | None, sheet: dict, only_new: bool = False) -> str
 
 def kind_of(obj) -> str:
     return local(obj.get("type"))
-
-
-LABEL_SIZE = 7.0
-
-
-def tag_labels(geo: Sheet, owners: dict, sheet: dict, xy) -> list[dict]:
-    """Where to put each tag on a sheet drawn by export_fresh (its symbols carry no text), in the units `xy` returns.
-    Instrument bubbles show their letters and number inside, as on a P&ID (`part` letters / number); other tags go
-    beside their symbol, in the first spot that touches no other label or symbol (below, above, right, left).
-    Shared by the SVG and DXF writers."""
-    items = {i["uid"]: i for i in sheet.get("items") or []}
-    boxes: dict[str, list[float]] = {}
-    for p in geo.primitives:
-        uid = owners.get(p.owner) if p.owner else None
-        if uid not in items or p.kind != "polyline" or p.extra.get("connector"):
-            continue
-        for q in p.points:
-            x, y = xy(*q)
-            b = boxes.setdefault(uid, [x, y, x, y])
-            b[0], b[1], b[2], b[3] = min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)
-    taken = list(boxes.values())
-    out: list[dict] = []
-
-    def free(b) -> bool:
-        return not any(b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3] for o in taken)
-
-    for uid, b in boxes.items():
-        tag = items[uid].get("tag")
-        if not tag:
-            continue
-        cx, cy, w, h = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]
-        m = re.match(r"^([A-Z]{1,5})-?(\S+)$", tag)
-        if items[uid]["kind"] == "instrument" and m and w > 0:
-            letters, number = m.groups()
-            size = min(w * 0.9 / (max(len(letters), len(number)) * 0.6), h * 0.32)
-            out.append({"uid": uid, "x": cx, "y": cy - h * 0.18, "size": size, "text": letters, "part": "letters"})
-            out.append({"uid": uid, "x": cx, "y": cy + h * 0.2, "size": size, "text": number, "part": "number"})
-            continue
-        size = LABEL_SIZE
-        tw, gap = len(tag) * size * 0.6, 2.0
-        for x, y in (
-            (cx, b[3] + gap + size / 2),
-            (cx, b[1] - gap - size / 2),
-            (b[2] + gap + tw / 2, cy),
-            (b[0] - gap - tw / 2, cy),
-        ):
-            lb = [x - tw / 2, y - size / 2, x + tw / 2, y + size / 2]
-            if free(lb):
-                break
-        taken.append(lb)
-        out.append({"uid": uid, "x": x, "y": y, "size": size, "text": tag, "part": "tag"})
-    return out
-
-
-def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None:
-    for lb in tag_labels(geo, owners, sheet, xy):
-        groups.setdefault(lb["uid"], []).append(
-            f'<text x="{_fmt(lb["x"])}" y="{_fmt(lb["y"])}" font-size="{_fmt(lb["size"])}" text-anchor="middle" '
-            f'dominant-baseline="central">{escape(lb["text"])}</text>'
-        )

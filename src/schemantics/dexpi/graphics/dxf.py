@@ -1,7 +1,8 @@
 """Write a sheet as an editable DXF drawing (mm, y up), with what an engineer should check marked on it.
 
 Layers: one per kind (EQUIPMENT, PIPING, INSTRUMENTS, SIGNALS, LABELS, DRAWING), prefixed with the item's marked
-subsystem (`SS-01_FEED-EQUIPMENT`) when it has one. Tags are TEXT/MTEXT, never outlines. CHECK-UNSURE clouds go round
+subsystem (`SS-01_FEED-EQUIPMENT`) when it has one. Text (tags, line numbers, valve sizes, connectors) comes from the DEXPI export's
+graphics and is written as MTEXT, never outlines. CHECK-UNSURE clouds go round
 items read with low confidence and not yet confirmed; CHECK-NOT-REDRAWN clouds go over areas marked unreadable.
 The scan can go underneath on layer SCAN, switched off."""
 
@@ -14,7 +15,7 @@ import ezdxf
 
 from ..geometry import read_sheet
 from ..xml import parse
-from .svg import W, _owner_map, tag_labels
+from .svg import _owner_map
 
 UNSURE_BELOW = 0.8  # provenance.confidence under this, and not confirmed: worth a look
 KIND_LAYER = {"equipment": "EQUIPMENT", "piping_component": "PIPING", "instrument": "INSTRUMENTS"}
@@ -50,8 +51,6 @@ def to_dxf(sheet: dict, xml: bytes, scan_image: Path | None = None) -> tuple[ezd
     root = parse(xml)
     geo = read_sheet(root)
     wmm, hmm = geo.max_x - geo.min_x, geo.max_y - geo.min_y
-    H = W * hmm / wmm
-    k = W / wmm
     owners = _owner_map(root, sheet)
     items = {i["uid"]: i for i in sheet.get("items") or []}
     kind = {i["uid"]: KIND_LAYER.get(i["kind"], "EQUIPMENT") for i in items.values()}
@@ -83,9 +82,6 @@ def to_dxf(sheet: dict, xml: bytes, scan_image: Path | None = None) -> tuple[ezd
     def mm(x: float, y: float) -> tuple[float, float]:  # DEXPI mm, y down -> DXF mm, y up
         return x - geo.min_x, geo.max_y - y
 
-    def svg_mm(x: float, y: float) -> tuple[float, float]:  # svg units (labels) -> DXF mm
-        return x / k, (H - y) / k
-
     if scan_image is not None:
         from PIL import Image
 
@@ -116,29 +112,12 @@ def to_dxf(sheet: dict, xml: bytes, scan_image: Path | None = None) -> tuple[ezd
                 },
             )
 
-    if (sheet.get("sheet") or {}).get("source", {}).get("kind") != "dexpi":
-        labels = tag_labels(geo, owners, sheet, lambda x, y: ((x - geo.min_x) * k, (y - geo.min_y) * k))
-        bubbles: dict[str, list[dict]] = {}
-        for lb in labels:
-            if lb["part"] == "tag":
-                _mtext(msp, lb["text"], svg_mm(lb["x"], lb["y"]), lb["size"] / k, on(lb["uid"], "LABELS"))
-            else:
-                bubbles.setdefault(lb["uid"], []).append(lb)
-        for uid, parts in bubbles.items():  # one entity per instrument tag, letters over number
-            letters, number = sorted(parts, key=lambda lb: lb["y"])
-            mid = svg_mm(letters["x"], (letters["y"] + number["y"]) / 2)
-            height = letters["size"] / k * 0.85
-            spacing = (number["y"] - letters["y"]) / k / (height * 5 / 3)  # baselines as far apart as in the SVG
-            _mtext(msp, f"{letters['text']}\\P{number['text']}", mid, height, on(uid, "LABELS"), spacing)
-
     rows = _check_marks(sheet, msp, layer, wmm, hmm)
     return doc, rows
 
 
-def _mtext(msp, text: str, at: tuple[float, float], height: float, layer: str, spacing: float = 1.0) -> None:
+def _mtext(msp, text: str, at: tuple[float, float], height: float, layer: str) -> None:
     attribs = {"layer": layer, "insert": at, "char_height": height, "attachment_point": 5, "style": "SCHEMANTICS"}
-    if spacing != 1.0:
-        attribs |= {"line_spacing_factor": max(0.25, min(4.0, spacing)), "line_spacing_style": 2}
     msp.add_mtext(text, dxfattribs=attribs)
 
 
