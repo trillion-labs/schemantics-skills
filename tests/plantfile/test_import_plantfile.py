@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
-from schemantics.strings import BANNED
+from schemantics_skills.cli import main
+from schemantics_draw.model.plant import Plant
+from schemantics_draw.model.validate import validate
+from schemantics_draw.strings import BANNED
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -101,19 +101,19 @@ def test_unplaced_new_objects_are_listed_not_added(scan_plant, capsys):
 
 def test_unchanged_round_trip_changes_nothing(scan_plant, capsys):
     root, pf_path = scan_plant
-    before = (root / "units/feed/pid-100.plant.yaml").read_bytes()
+    before = (root / "plant.yaml").read_bytes()
     assert main(["import-plantfile", str(pf_path), "--drawing", "PID-100", "--root", str(root)]) == 0
-    assert (root / "units/feed/pid-100.plant.yaml").read_bytes() == before
+    assert (root / "plant.yaml").read_bytes() == before
 
 
 def test_not_a_plantfile_is_refused(scan_plant, tmp_path, capsys):
     root, _ = scan_plant
     bad = tmp_path / "bad.yaml"
     bad.write_text("schema: something-else\n")
-    before = (root / "units/feed/pid-100.plant.yaml").read_bytes()
+    before = (root / "plant.yaml").read_bytes()
     assert main(["import-plantfile", str(bad), "--drawing", "PID-100", "--root", str(root)]) == 1
     assert "plantfile/0.1" in capsys.readouterr().out
-    assert (root / "units/feed/pid-100.plant.yaml").read_bytes() == before
+    assert (root / "plant.yaml").read_bytes() == before
 
 
 def test_review_results_survive_the_next_export(scan_plant, tmp_path):

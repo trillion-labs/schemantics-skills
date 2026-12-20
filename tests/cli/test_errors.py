@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.strings import BANNED
+from schemantics_skills.cli import main
+from schemantics_draw.strings import BANNED
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -44,7 +44,7 @@ def test_expected_errors_are_plain(root, tmp_path, capsys, argv, expect):
 
 
 def test_busy_plant_is_plain(root, capsys):
-    from schemantics.model.lock import plant_lock
+    from schemantics_draw.model.lock import plant_lock
 
     main(["change", "set-attribute", "P4711", "name", "X", "--root", str(root)])
     with plant_lock(root):
@@ -58,7 +58,7 @@ def test_saving_with_nothing_changed_says_so(root, capsys):
 
 
 def test_unexpected_failure_is_plain(root, capsys, monkeypatch):
-    import schemantics.model.repo as repo
+    import schemantics_draw.model.repo as repo
 
     def boom(*a, **k):
         raise RuntimeError("fatal: could not commit: hook failed on branch main")

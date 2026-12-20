@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from schemantics.plantfile import dump_plantfile, to_plantfile
+from schemantics_skills.plantfile import dump_plantfile, to_plantfile
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "plantfile"
 SAMPLE_TEXT = (FIX / "pid100.schemantics.plant.yaml").read_text()
@@ -73,7 +73,7 @@ def test_duplicate_line_numbers_get_unique_ids():
 def test_cli_export_plantfile_marks_scan_items_proposed(tmp_path, capsys):
     import shutil
 
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     root = tmp_path / "plant"
     main(["init", "Mini", "--root", str(root)])
@@ -91,7 +91,7 @@ def test_cli_export_plantfile_marks_scan_items_proposed(tmp_path, capsys):
 
 
 def test_cli_export_plantfile_from_dexpi_is_confirmed(tmp_path, capsys):
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])

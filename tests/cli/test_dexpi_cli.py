@@ -4,9 +4,9 @@ from pathlib import Path
 
 from lxml import etree
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_draw.model.plant import Plant
+from schemantics_draw.model.validate import validate
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -64,6 +64,7 @@ def test_export_creates_output_folder(tmp_path, capsys):
 @pytest.mark.parametrize(
     "target",
     [
+        "plant.json",
         "plant.yaml",
         "units/area-47/123-a93.plant.yaml",
         "units/area-47/123-a93.dexpi-source.xml",

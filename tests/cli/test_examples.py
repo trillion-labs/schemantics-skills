@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
+from schemantics_skills.cli import main
+from schemantics_draw.model.plant import Plant
 
 ROOT = Path(__file__).resolve().parents[2]
 

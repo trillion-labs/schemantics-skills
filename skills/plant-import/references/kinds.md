@@ -1,6 +1,6 @@
 # Kinds for `kind`
 
-<!-- Generated from src/schemantics/reader/ontology.py (adapted from pid-to-kg, MIT). Do not edit by hand. -->
+<!-- Generated from src/schemantics_skills/reader/ontology.py (adapted from pid-to-kg, MIT). Do not edit by hand. -->
 
 Use one of these for an item's `kind`. Each maps to a DEXPI 2.0.1 class. If nothing fits, use the closest one or `other`, and put the printed description in `name`.
 

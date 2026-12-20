@@ -3,8 +3,8 @@ import re
 
 import yaml
 
-from schemantics.cli import main
-from schemantics.strings import BANNED, load_strings
+from schemantics_skills.cli import main
+from schemantics_draw.strings import BANNED, load_strings
 
 
 def test_validate_ok(plant_root, capsys):
@@ -28,8 +28,7 @@ def test_diff_two_folders(plant_root, tmp_path, capsys):
     p.write_text(p.read_text().replace("XV-117", "XV-118"))
     assert main(["diff", "--base-dir", str(plant_root), "--head-dir", str(other)]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert set(out) == {"added", "removed", "changed"}
-    assert out["changed"][0]["fields"] == {"tag": ["XV-117", "XV-118"]}
+    assert any(change.get("field") == "tag" and change.get("before") == "XV-117" and change.get("after") == "XV-118" for change in out)
 
 
 def test_strings_have_no_git_words():

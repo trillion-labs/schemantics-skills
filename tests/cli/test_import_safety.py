@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
+from schemantics_skills.cli import main
+from schemantics_draw.model.plant import Plant
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -47,12 +47,11 @@ def test_korean_only_drawing_number_imports(root):
 def test_importing_the_same_drawing_again_is_refused(root, capsys):
     imp(root, "123/A93")
     main(["change", "set-attribute", "P4711", "name", "Feed pump", "--root", str(root)])
-    sheet = next((root / "units").rglob("*.plant.yaml"))
-    before = sheet.read_bytes()
+    before = (root / "plant.yaml").read_bytes()
     capsys.readouterr()
     assert imp(root, "123/A93") == 1
     assert "already in this plant" in capsys.readouterr().out
-    assert sheet.read_bytes() == before
+    assert (root / "plant.yaml").read_bytes() == before
 
 
 def test_drawing_numbers_that_collide_are_refused_before_saving(root, capsys):
