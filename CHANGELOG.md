@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Size, service and class from line numbers.** A line numbered `8"-GNL-3-BB` now gets size 8", service GNL and class BB on import, unless the drawing gives them itself. A plant with another form names the parts once with `schemantics change tag-format line`, and its lines are read again. Check notes `line_number_format` list numbers that can't be read, often misreads on a scan.
 - **Who approved it, in the plant file too.** `schemantics export --format plantfile` now carries the revision's status, approvals, installation date, installer and verifier. An export with unsaved changes is marked `unsaved` and names no approver, in the file and in the export report.
 - **DEXPI files without a drawing.** Importing a DEXPI file that holds only plant data now says so and what to do, instead of "Something went wrong". A file with an empty drawing is refused too; before, all its items landed in one corner.
 - **Exact positions.** Tiles and crops carry a faint blue grid labelled in page coordinates (0-1000 across and down), so item boxes and pipe routes are read off the image instead of estimated. `page.png`, the blank-tile check and text hints use the clean image; `--no-grid` turns it off.
