@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Exact positions.** Tiles and crops carry a faint blue grid labelled in page coordinates (0-1000 across and down), so item boxes and pipe routes are read off the image instead of estimated. `page.png`, the blank-tile check and text hints use the clean image; `--no-grid` turns it off.
 - **Markup drawn in a PDF viewer.** Traced lines, circles and boxes added as PDF annotations are read straight from the file with their exact shape and colour, and a text note of the same colour becomes the subsystem's name. On import, items inside a circle or box, or on a traced line, get that subsystem.
 - **Marked subsystems.** Coloured areas drawn on a print (for example one colour per commissioning subsystem) are found when the drawing is rendered. Each item inside one is imported with that subsystem's colour and the label written next to it; Check says how many items are in marked subsystems and how many in none, and the item card in review shows it.
 - **Valves on no line.** A valve or fitting drawn on no pipe (a root valve, a future stub) now imports; Check warns `not_on_line` and names it by tag, printed name or type, never an internal id. Before, the import was refused.
