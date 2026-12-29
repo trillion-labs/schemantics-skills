@@ -67,3 +67,41 @@ def test_unexpected_failure_is_plain(root, capsys, monkeypatch):
     monkeypatch.setattr(repo, "_save", boom)
     code, out = run(capsys, ["revise", "x", "--root", str(root)])
     assert code == 1 and "nothing was saved" in out and not BANNED.search(out)
+
+
+def _without(xml: bytes, case: str) -> bytes:
+    """The reference drawing as a tool that writes only the plant data (or only a drawing) would send it."""
+    from lxml import etree
+
+    root = etree.fromstring(xml)
+    for obj in list(root.iter("Object")):
+        if case == "no diagram" and obj.get("type") == "Core/Diagram.Diagram":
+            holder = obj.getparent()
+            holder.getparent().remove(holder)
+        elif case == "empty diagram" and obj.get("type") == "Core/Diagram.Diagram":
+            for child in obj.findall("Components"):
+                obj.remove(child)
+        elif case == "no plant" and obj.get("type") == "Plant/PlantModel":
+            holder = obj.getparent()
+            holder.getparent().remove(holder)
+    return etree.tostring(root)
+
+
+@pytest.mark.parametrize(
+    "case,expect",
+    [
+        ("no diagram", "has no drawing in it"),
+        ("empty diagram", "has no drawing in it"),
+        ("no plant", "has no plant items in it"),
+    ],
+)
+def test_dexpi_file_that_cannot_be_drawn_says_why(tmp_path, capsys, case, expect):
+    plant = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(plant)])
+    before = {p: p.read_bytes() for p in plant.rglob("*") if p.is_file() and ".git" not in p.parts}
+    src = tmp_path / "data-only.xml"
+    src.write_bytes(_without(REF.read_bytes(), case))
+    code, out = run(capsys, ["import-dexpi", str(src), "--unit", "a", "--root", str(plant)])
+    assert code == 1 and expect in out and "nothing was imported" in out
+    assert "Something went wrong" not in out and not BANNED.search(out)
+    assert {p: p.read_bytes() for p in plant.rglob("*") if p.is_file() and ".git" not in p.parts} == before
