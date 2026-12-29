@@ -154,6 +154,7 @@ COMPONENT_DEXPI = {
     "strainer": "Strainer",
     "filter": UNCLASSIFIED_COMPONENT,  # DEXPI Filter is equipment, not an in-line component
     "reducer": "PipeReducer",
+    "spec_break": "PropertyBreak",
     "blind": "BlindFlange",
     "spectacle_blind": "LineBlind",
     "flexible_hose": "Hose",
