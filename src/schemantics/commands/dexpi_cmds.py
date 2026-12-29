@@ -128,7 +128,12 @@ def _cfg_export(p):
     p.add_argument("--root", default=".")
 
 
-def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
+RECORDED = ("status", "approvals", "installed_date", "installed_by", "verified_by")
+
+
+def _plantfile_header(plant: Plant, sheet: dict, record: dict, unsaved: bool) -> tuple[dict, dict]:
+    """The plant and revision blocks. `record` is the revision as it stands now: its status, approver and verifier are
+    recorded after it was saved, so the saved sheet doesn't hold them. Unsaved changes were approved by no one."""
     revs = sheet["sheet"].get("revisions") or [{"rev": "0", "date": ""}]
     last = revs[-1]
     number = int(last["rev"]) if str(last["rev"]).isdigit() else len(revs) - 1
@@ -141,12 +146,15 @@ def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
             "parent": number - 1 if number > 0 else None,
             "mode": "replace",
             "created_at": f"{last['date']}T00:00:00+00:00" if last.get("date") else None,
+            **({"status": "unsaved"} if unsaved else {k: record[k] for k in RECORDED if record.get(k)}),
         },
     )
 
 
-def revision_line(rev: dict) -> str:
+def revision_line(rev: dict, unsaved: bool = False) -> str:
     """One line for the export report: which revision, its status, and who approved, installed and verified it."""
+    if unsaved:
+        return say("revision_unsaved", rev=rev["rev"])
     parts = [f"revision {rev['rev']}: {rev.get('status', '')}"]
     for a in rev.get("approvals") or []:
         parts.append(f"approved by {a['by']} on {a['date']}")
@@ -195,17 +203,19 @@ def cmd_export(args) -> int:
     rel = find_sheet(plant, args.sheet)
     sheet = plant.sheets[rel]
     record = (sheet["sheet"].get("revisions") or [{}])[-1]
+    unsaved = rel in unsaved_sheets(root)
     if args.as_built:
         built = [r for r in sheet["sheet"].get("revisions") or [] if r.get("status") == "as-built"]
         if not built:
             print(say("no_as_built", sheet=sheet["sheet"]["drawing_number"]))
             return 1
         record = built[-1]
-        if record is not sheet["sheet"]["revisions"][-1] or rel in unsaved_sheets(root):
+        if record is not sheet["sheet"]["revisions"][-1] or unsaved:
             from ..model.diff import load_at_ref
             from ..model.repo import rev_tag
 
             sheet = load_at_ref(root, rev_tag(sheet["sheet"]["drawing_number"], record["rev"])).sheets[rel]
+            unsaved = False
     src_rel = sheet["sheet"]["source"].get("file") if sheet["sheet"]["source"]["kind"] == "dexpi" else None
     source = (root / src_rel).read_bytes() if src_rel else None
     try:
@@ -218,7 +228,7 @@ def cmd_export(args) -> int:
     if args.format == "plantfile":
         from ..plantfile import dump_plantfile, to_plantfile
 
-        plant_info, revision = _plantfile_header(plant, sheet)
+        plant_info, revision = _plantfile_header(plant, sheet, record, unsaved)
         pf = to_plantfile(
             result.xml,
             doc_name=f"{slug(drawing).upper()}.dexpi.xml",
@@ -232,7 +242,7 @@ def cmd_export(args) -> int:
         Path(args.output).write_bytes(result.xml)
         print(say("exported", sheet=drawing, file=args.output))
     if record.get("rev") is not None:  # which revision this is, and who approved and verified it (not a warning)
-        line = revision_line(record)
+        line = revision_line(record, unsaved)
         print("  " + line[:1].upper() + line[1:])
     for line in result.report:
         print("  note:", line)
