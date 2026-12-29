@@ -8,6 +8,7 @@ change_rejected: "The change was not saved because it would break the plant: {re
 revised: "Saved as revision {rev} of {sheet}."
 status_set: "Revision {rev} of {sheet} is now {status} (recorded by {by})."
 status_refused: "Not changed: {reason}"
+revision_unsaved: "revision {rev} with unsaved changes, which nobody has approved or verified"
 no_as_built: "{sheet} has no as-built revision yet."
 undone: "Undid the last change ({n} file(s) restored)."
 nothing_to_undo: "There is no unsaved change to undo."
