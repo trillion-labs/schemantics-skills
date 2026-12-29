@@ -225,3 +225,6 @@ details summary{cursor:pointer;color:var(--muted);font-size:12px;margin:14px 0 6
 .rrow .rname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
 .rrow .rname.unreadable{color:var(--rev)}.rrow .rname.reviewed{color:#2f8a4f}
 .rrow .rcls{flex:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.newerrors{border-color:var(--rev)}
+.newerrors>b{color:var(--rev)}
+.newerrors p{margin:8px 0}
