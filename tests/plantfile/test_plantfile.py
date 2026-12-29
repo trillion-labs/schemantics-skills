@@ -110,3 +110,67 @@ def test_cli_export_plantfile_from_dexpi_is_confirmed(tmp_path, capsys):
     pf = yaml.safe_load(out.read_text())
     assert {o["status"] for o in pf["objects"]} == {"confirmed"}
     assert "plantfile" in capsys.readouterr().out
+
+
+def _approved_plant(tmp_path):
+    """Rev 0 as imported (as-built); Rev 1 adds V-120 and is approved, not yet installed."""
+    from schemantics.change import ops
+    from schemantics.cli import main
+    from schemantics.model.repo import revise, set_status, unsaved_sheets
+
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    ref = FIX.parents[2] / "examples" / "dexpi-reference-pid.xml"
+    main(["import-dexpi", str(ref), "--unit", "a", "--root", str(root)])
+    ops.insert_in_line(root, line="HV4750.01", after="HV4750.01", cls="BallValve", tag="V-120")
+    revise(root, unsaved_sheets(root), "Add V-120")
+    set_status(root, "123/A93", "1", "approved", by="J. Lee", date="2026-12-10")
+    return root
+
+
+def _export_revision(root, out, *extra):
+    from schemantics.cli import main
+
+    assert main(["export", "123/A93", "-o", str(out), "--format", "plantfile", "--root", str(root), *extra]) == 0
+    return yaml.safe_load(out.read_text())["revision"]
+
+
+def test_plantfile_says_who_approved_and_verified_the_revision(tmp_path):
+    from schemantics.model.repo import set_status
+
+    root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
+    rev = _export_revision(root, out)
+    assert rev["number"] == 1 and rev["status"] == "approved"
+    assert rev["approvals"] == [{"by": "J. Lee", "date": "2026-12-10"}]
+    assert not {"installed_date", "installed_by", "verified_by"} & set(rev)  # not installed yet: say nothing
+
+    set_status(root, "123/A93", "1", "as-built", by="S. Park", date="2026-12-20", installed_by="Crew B")
+    rev = _export_revision(root, out)
+    assert rev["status"] == "as-built" and rev["approvals"][0]["by"] == "J. Lee"
+    assert (rev["installed_date"], rev["installed_by"], rev["verified_by"]) == ("2026-12-20", "Crew B", "S. Park")
+
+
+def test_as_built_plantfile_carries_what_was_recorded_after_the_revision_was_saved(tmp_path):
+    """The status is set after saving, and Rev 2 is newer: the as-built file still names Rev 1's verifier."""
+    from schemantics.change import ops
+    from schemantics.model.repo import revise, set_status, unsaved_sheets
+
+    root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
+    set_status(root, "123/A93", "1", "as-built", by="S. Park", date="2026-12-20")
+    ops.remove(root, ref="V-120")
+    revise(root, unsaved_sheets(root), "Remove V-120")
+    rev = _export_revision(root, out, "--as-built")
+    assert (rev["number"], rev["status"], rev["verified_by"]) == (1, "as-built", "S. Park")
+    assert "V-120" in out.read_text()
+
+
+def test_unsaved_changes_are_not_exported_as_approved(tmp_path, capsys):
+    from schemantics.change import ops
+
+    root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
+    ops.remove(root, ref="V-120")
+    capsys.readouterr()
+    rev = _export_revision(root, out)
+    assert rev["status"] == "unsaved" and "J. Lee" not in out.read_text()
+    printed = capsys.readouterr().out
+    assert "unsaved changes" in printed and "J. Lee" not in printed

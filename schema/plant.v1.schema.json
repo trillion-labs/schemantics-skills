@@ -206,7 +206,7 @@
           "description": "Review result from Schemantics (plantfile status), brought back by import-plantfile."
         },
         "reviewed_by": {"type": "string", "minLength": 1, "description": "The engineer who confirmed it (never Claude)."},
-        "reviewed_at": {"type": "string", "description": "When it was confirmed (ISO 8601)."}
+        "from_number": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["size", "service", "spec"]}, "description": "Fields of a line that were read from its line number, not given by the drawing."}, "reviewed_at": {"type": "string", "description": "When it was confirmed (ISO 8601)."}
       }
     },
     "ref": {
