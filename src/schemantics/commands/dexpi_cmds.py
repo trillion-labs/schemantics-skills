@@ -13,6 +13,7 @@ from ..dexpi.overlay import ExportInvalid, export_sheet
 from ..dexpi.project import NotDrawable, WrongDexpiVersion, check_drawable, check_version, project
 from ..dexpi.xml import data_str, parse
 from ..model.changeset import ChangeSet
+from ..model.line_numbers import fill_from_numbers
 from ..model.lock import plant_lock
 from ..model.paths import inside_plant
 from ..model.plant import Plant, UnknownRef, dump_yaml, normalize_tag
@@ -73,6 +74,7 @@ def import_dexpi(root: Path, data: bytes, *, unit: str, drawing: str | None = No
         index = yaml.safe_load((root / "plant.yaml").read_text())
         if import_clash(root, index, [rel_sheet], [drawing]):
             raise DrawingExists(drawing)
+        fill_from_numbers(sheet, index)
         units = index.setdefault("units", [])
         entry = next((u for u in units if u["id"] == uid_unit), None)
         if entry is None:

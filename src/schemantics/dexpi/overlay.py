@@ -16,6 +16,7 @@ from lxml import etree
 from schemantics._vendor.pidkg.validate import validate_bytes
 
 from ..model.diff import diff_plants
+from ..model.line_numbers import without_parsed
 from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
@@ -49,6 +50,7 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
         from .graphics.fresh import export_fresh  # scan sheets: built from scratch (Task 5)
 
         return export_fresh(sheet)
+    sheet = without_parsed(sheet)  # read from line numbers by us, not said by the file
     baseline = project(source, drawing_number=sheet["sheet"]["drawing_number"], existing=sheet)
     baseline["sheet"] = sheet["sheet"]  # title-block data lives in plant.yaml; only drawn objects are overlaid
     d = diff_plants(_single(baseline), _single(sheet))

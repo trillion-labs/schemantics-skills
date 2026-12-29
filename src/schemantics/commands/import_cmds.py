@@ -10,6 +10,7 @@ import yaml
 from ..cli import register
 from ..importers.pidkg import ImportEmpty, from_pidkg
 from ..model.changeset import ChangeSet
+from ..model.line_numbers import fill_from_numbers
 from ..model.lock import plant_lock
 from ..model.plant import dump_yaml
 from ..model.repo import record_revision
@@ -92,6 +93,8 @@ def cmd_import_pidkg(args) -> int:
         if entry is None:
             entry = {"id": unit, "name": args.unit, "sheets": []}
             index["units"].append(entry)
+        for sheet in sheets.values():
+            fill_from_numbers(sheet, index)
         for rel in sheets:
             if rel not in entry["sheets"]:
                 entry["sheets"].append(rel)
