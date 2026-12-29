@@ -1186,7 +1186,7 @@ wheels = [
 ]
 
 [[package]]
-name = "schemantics"
+name = "schemantics-skills"
 version = "0.2.1"
 source = { editable = "." }
 dependencies = [

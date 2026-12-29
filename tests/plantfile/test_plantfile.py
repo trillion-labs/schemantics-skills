@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from schemantics.plantfile import dump_plantfile, to_plantfile
+from schemantics_skills.plantfile import dump_plantfile, to_plantfile
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "plantfile"
 SAMPLE_TEXT = (FIX / "pid100.schemantics.plant.yaml").read_text()
@@ -73,7 +73,7 @@ def test_duplicate_line_numbers_get_unique_ids():
 def test_cli_export_plantfile_marks_scan_items_proposed(tmp_path, capsys):
     import shutil
 
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     root = tmp_path / "plant"
     main(["init", "Mini", "--root", str(root)])
@@ -91,7 +91,7 @@ def test_cli_export_plantfile_marks_scan_items_proposed(tmp_path, capsys):
 
 
 def test_cli_export_plantfile_from_dexpi_is_confirmed(tmp_path, capsys):
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])
@@ -114,9 +114,9 @@ def test_cli_export_plantfile_from_dexpi_is_confirmed(tmp_path, capsys):
 
 def _approved_plant(tmp_path):
     """Rev 0 as imported (as-built); Rev 1 adds V-120 and is approved, not yet installed."""
-    from schemantics.change import ops
-    from schemantics.cli import main
-    from schemantics.model.repo import revise, set_status, unsaved_sheets
+    from schemantics_skills.change import ops
+    from schemantics_skills.cli import main
+    from schemantics_skills.model.repo import revise, set_status, unsaved_sheets
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])
@@ -129,14 +129,14 @@ def _approved_plant(tmp_path):
 
 
 def _export_revision(root, out, *extra):
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     assert main(["export", "123/A93", "-o", str(out), "--format", "plantfile", "--root", str(root), *extra]) == 0
     return yaml.safe_load(out.read_text())["revision"]
 
 
 def test_plantfile_says_who_approved_and_verified_the_revision(tmp_path):
-    from schemantics.model.repo import set_status
+    from schemantics_skills.model.repo import set_status
 
     root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
     rev = _export_revision(root, out)
@@ -152,8 +152,8 @@ def test_plantfile_says_who_approved_and_verified_the_revision(tmp_path):
 
 def test_as_built_plantfile_carries_what_was_recorded_after_the_revision_was_saved(tmp_path):
     """The status is set after saving, and Rev 2 is newer: the as-built file still names Rev 1's verifier."""
-    from schemantics.change import ops
-    from schemantics.model.repo import revise, set_status, unsaved_sheets
+    from schemantics_skills.change import ops
+    from schemantics_skills.model.repo import revise, set_status, unsaved_sheets
 
     root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
     set_status(root, "123/A93", "1", "as-built", by="S. Park", date="2026-12-20")
@@ -165,7 +165,7 @@ def test_as_built_plantfile_carries_what_was_recorded_after_the_revision_was_sav
 
 
 def test_unsaved_changes_are_not_exported_as_approved(tmp_path, capsys):
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     root, out = _approved_plant(tmp_path), tmp_path / "x.plant.yaml"
     ops.remove(root, ref="V-120")

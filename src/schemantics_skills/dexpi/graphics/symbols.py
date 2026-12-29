@@ -33,7 +33,7 @@ class Placement:
 
 @lru_cache(maxsize=1)
 def library() -> dict[str, Symbol]:
-    raw = json.loads((resources.files("schemantics.symbols") / "library.json").read_text())
+    raw = json.loads((resources.files("schemantics_skills.symbols") / "library.json").read_text())
     return {
         s["name"]: Symbol(s["name"], tuple(s["size"]), tuple(s["match"]), tuple(map(json.dumps, s["primitives"])))
         for s in raw["symbols"]

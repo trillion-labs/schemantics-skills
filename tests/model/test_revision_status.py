@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.change import ops
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.repo import StatusRefused, revise, set_status, unsaved_sheets
+from schemantics_skills.change import ops
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.repo import StatusRefused, revise, set_status, unsaved_sheets
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -81,7 +81,7 @@ def test_cli_set_status(plant, capsys):
 
 
 def test_check_lists_approved_but_not_installed(plant):
-    from schemantics.model.check import check_plant
+    from schemantics_skills.model.check import check_plant
 
     set_status(plant, "123/A93", "1", "approved", by="J. Kim")
     notes = [p for p in check_plant(Plant.load(plant)) if p["rule"] == "not_installed"]

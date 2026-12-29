@@ -4,9 +4,9 @@ import copy
 
 import pytest
 
-from schemantics.model.check import check_plant
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 from tests.conftest import U, minimal_sheet
 
 FORMAT = {
@@ -80,7 +80,7 @@ def test_validate_accepts_a_good_format(sheet):
 def test_change_tag_format_sets_and_clears_the_plant_rules(plant_root, capsys):
     import yaml
 
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     assert main(["change", "tag-format", "instrument", r"[A-Z]{2}-\d{3}", "--root", str(plant_root)]) == 0
     assert yaml.safe_load((plant_root / "plant.yaml").read_text())["tag_format"] == {"instrument": [r"[A-Z]{2}-\d{3}"]}
@@ -89,7 +89,7 @@ def test_change_tag_format_sets_and_clears_the_plant_rules(plant_root, capsys):
 
 
 def test_change_tag_format_refuses_a_broken_pattern(plant_root, capsys):
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     before = (plant_root / "plant.yaml").read_text()
     assert main(["change", "tag-format", "line", "[0-9", "--root", str(plant_root)]) == 1

@@ -4,9 +4,9 @@ import time
 import pytest
 import yaml
 
-from schemantics.model.changeset import ChangeRejected, ChangeSet
-from schemantics.model.lock import PlantBusy, plant_lock
-from schemantics.model.sources import SourceModified, check_sources, record_source
+from schemantics_skills.model.changeset import ChangeRejected, ChangeSet
+from schemantics_skills.model.lock import PlantBusy, plant_lock
+from schemantics_skills.model.sources import SourceModified, check_sources, record_source
 
 REL = "units/u/a.plant.yaml"
 

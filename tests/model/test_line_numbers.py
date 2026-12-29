@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from schemantics.cli import main
-from schemantics.model.check import check_plant
-from schemantics.model.line_numbers import fill_from_numbers, number_parts
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.line_numbers import fill_from_numbers, number_parts
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 from tests.conftest import U, minimal_sheet
 
 ROOT = Path(__file__).resolve().parents[2]

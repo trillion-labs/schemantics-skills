@@ -3,8 +3,8 @@ import re
 
 import yaml
 
-from schemantics.cli import main
-from schemantics.strings import BANNED, load_strings
+from schemantics_skills.cli import main
+from schemantics_skills.strings import BANNED, load_strings
 
 
 def test_validate_ok(plant_root, capsys):

@@ -2,8 +2,8 @@
 
 import pytest
 
-from schemantics.commands.dexpi_cmds import import_clash
-from schemantics.model.paths import inside_plant
+from schemantics_skills.commands.dexpi_cmds import import_clash
+from schemantics_skills.model.paths import inside_plant
 
 
 def test_a_name_with_dots_and_slashes_stays_inside(tmp_path):

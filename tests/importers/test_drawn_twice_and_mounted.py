@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from schemantics._vendor.pidkg.validate import validate_bytes
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.importers.pidkg import from_pidkg
-from schemantics.model.check import check_plant
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.importers.pidkg import from_pidkg
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 
@@ -86,8 +86,8 @@ def test_both_export_as_valid_dexpi(page):
     check = validate_bytes(result.xml)
     assert check.ok, [*check.xsd_errors, *check.model_errors][:3]
     assert b"Plant/Piping.DirectPipingConnection" in result.xml
-    from schemantics.dexpi.graphics.fresh import _ident
-    from schemantics.dexpi.ids import mint_dexpi_id
+    from schemantics_skills.dexpi.graphics.fresh import _ident
+    from schemantics_skills.dexpi.ids import mint_dexpi_id
 
     inst = next(i for i in sheet["items"] if i.get("tag") == first["tag"])
     dexpi_id = _ident(mint_dexpi_id(inst["class"], inst["uid"]))
@@ -95,7 +95,7 @@ def test_both_export_as_valid_dexpi(page):
 
 
 def test_direct_connection_survives_a_round_trip(page):
-    from schemantics.dexpi.project import project
+    from schemantics_skills.dexpi.project import project
 
     p = copy.deepcopy(page)
     tank = next(e for e in p["equipment"] if e.get("tag") == "TK-100")

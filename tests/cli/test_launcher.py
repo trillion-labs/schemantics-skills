@@ -38,3 +38,14 @@ def test_manifest_has_what_the_plugin_directory_asks_for():
     assert icon.is_relative_to(ROOT) and icon.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert {"pypi.org", "files.pythonhosted.org"} <= set(manifest["network"]["hosts"])
     assert "cloud" not in manifest["description"].lower()  # changes are marked in red now
+
+
+def test_package_does_not_take_the_schemantics_name():
+    """Another package named `schemantics` can be installed beside this one: we ship no such module, distribution or
+    console script. People still type `schemantics`, through the plugin's own launcher."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert project["name"] == "schemantics-skills"
+    assert project["scripts"] == {"schemantics-skills": "schemantics_skills.cli:main"}
+    assert not (ROOT / "src" / "schemantics").exists()
+    for launcher in ("schemantics", "schemantics.cmd"):
+        assert " schemantics-skills " in (ROOT / "bin" / launcher).read_text()

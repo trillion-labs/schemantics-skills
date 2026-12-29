@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from schemantics.dexpi.geometry import read_sheet
-from schemantics.dexpi.graphics.fresh import fresh_object_ids
-from schemantics.dexpi.graphics.svg import render_svg
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.importers.pidkg import from_pidkg
+from schemantics_skills.dexpi.geometry import read_sheet
+from schemantics_skills.dexpi.graphics.fresh import fresh_object_ids
+from schemantics_skills.dexpi.graphics.svg import render_svg
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.importers.pidkg import from_pidkg
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 

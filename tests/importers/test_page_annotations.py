@@ -8,13 +8,13 @@ import ezdxf  # noqa: F401
 import pytest
 from pydantic import ValidationError
 
-from schemantics.dexpi.graphics.dxf import to_dxf
-from schemantics.dexpi.graphics.svg import render_svg
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.importers.pidkg import from_pidkg
-from schemantics.model.check import check_plant
-from schemantics.model.validate import _validator
-from schemantics.reader.models import PageExtraction
+from schemantics_skills.dexpi.graphics.dxf import to_dxf
+from schemantics_skills.dexpi.graphics.svg import render_svg
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.importers.pidkg import from_pidkg
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.validate import _validator
+from schemantics_skills.reader.models import PageExtraction
 from tests.model.test_check import plant_of
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"

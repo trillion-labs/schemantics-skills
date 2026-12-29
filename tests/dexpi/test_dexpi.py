@@ -4,13 +4,13 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from schemantics.dexpi.ids import mint_dexpi_id
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.dexpi.project import WrongDexpiVersion, project
-from schemantics.model.diff import diff_plants
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
-from schemantics._vendor.pidkg.validate import validate_bytes
+from schemantics_skills.dexpi.ids import mint_dexpi_id
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.dexpi.project import WrongDexpiVersion, project
+from schemantics_skills.model.diff import diff_plants
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 REL = "units/u/c01.plant.yaml"

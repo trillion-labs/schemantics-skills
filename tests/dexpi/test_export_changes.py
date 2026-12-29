@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from schemantics._vendor.pidkg.validate import validate_bytes
-from schemantics.change import ops
-from schemantics.cli import main
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.model.plant import Plant
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
+from schemantics_skills.change import ops
+from schemantics_skills.cli import main
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.model.plant import Plant
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 REL = "units/area-47/123-a93.plant.yaml"
@@ -99,21 +99,21 @@ def test_scan_sheet_local_panel_instrument_exports_valid():
 
 
 def reproject(root, xml_bytes):
-    from schemantics.dexpi.project import project
+    from schemantics_skills.dexpi.project import project
 
     sheet = Plant.load(root).sheets[REL]
     return project(xml_bytes, drawing_number="123/A93", existing=sheet)
 
 
 def signal_pairs(sheet):
-    from schemantics.model.plant import tag_key
+    from schemantics_skills.model.plant import tag_key
 
     tag = {i["uid"]: tag_key(i.get("tag") or "") for i in sheet["items"]}
     return {(tag.get(s["from"]), tag.get(s["to"])) for s in sheet["signals"]}
 
 
 def pair(a, b):
-    from schemantics.model.plant import tag_key
+    from schemantics_skills.model.plant import tag_key
 
     return (tag_key(a), tag_key(b))
 
@@ -169,8 +169,8 @@ def test_removed_signal_leaves_the_file(plant):
 def test_scanned_sheet_exports_its_signals():
     import json
 
-    from schemantics.dexpi.project import project
-    from schemantics.importers.pidkg import from_pidkg
+    from schemantics_skills.dexpi.project import project
+    from schemantics_skills.importers.pidkg import from_pidkg
 
     fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
     sheet = from_pidkg(
@@ -191,8 +191,8 @@ def test_new_instrument_shows_its_tag_in_the_bubble(plant):
     instruments already on the sheet, both in the exported file and in the viewer."""
     import re
 
-    from schemantics.dexpi.graphics.svg import render_svg
-    from schemantics.dexpi.ids import mint_dexpi_id
+    from schemantics_skills.dexpi.graphics.svg import render_svg
+    from schemantics_skills.dexpi.ids import mint_dexpi_id
 
     ops.add_item(
         plant, cls="ProcessInstrumentationFunction", kind="instrument", tag="PI-120", near="T4750", location="field"

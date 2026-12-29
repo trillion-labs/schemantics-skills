@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.model.check import check_change, check_plant
-from schemantics.model.plant import Plant
+from schemantics_skills.cli import main
+from schemantics_skills.model.check import check_change, check_plant
+from schemantics_skills.model.plant import Plant
 from tests.conftest import U, minimal_sheet
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"

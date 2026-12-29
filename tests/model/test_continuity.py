@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.model.check import check_plant
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 from tests.conftest import U, minimal_sheet
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
@@ -257,8 +257,8 @@ def test_a_marker_in_a_dexpi_file_is_kept_and_counts(tmp_path, marked, capsys):
 
 
 def test_a_plant_imported_before_markers_were_kept_does_not_lose_them(marked):
-    from schemantics.dexpi.overlay import export_sheet
-    from schemantics.dexpi.project import project
+    from schemantics_skills.dexpi.overlay import export_sheet
+    from schemantics_skills.dexpi.project import project
 
     old = project(marked.read_bytes(), drawing_number="123/A93")
     (mark,) = [i["uid"] for i in old["items"] if i["class"] == "PropertyBreak"]
@@ -284,6 +284,6 @@ def test_an_engineer_can_add_the_marker(tmp_path, capsys):
 
 
 def test_a_marker_read_from_a_scan():
-    from schemantics.reader.ontology import COMPONENT_DEXPI
+    from schemantics_skills.reader.ontology import COMPONENT_DEXPI
 
     assert COMPONENT_DEXPI["spec_break"] == "PropertyBreak"

@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
-from schemantics.strings import BANNED
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
+from schemantics_skills.strings import BANNED
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
 

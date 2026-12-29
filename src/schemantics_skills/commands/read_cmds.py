@@ -7,10 +7,10 @@ import argparse
 from ..cli import register
 
 STEPS = {
-    "probe": "schemantics.reader._cli_probe_pdf",
-    "render": "schemantics.reader._cli_render_pages",
-    "hints": "schemantics.reader._cli_make_hints",
-    "crop": "schemantics.reader._cli_crop",
+    "probe": "schemantics_skills.reader._cli_probe_pdf",
+    "render": "schemantics_skills.reader._cli_render_pages",
+    "hints": "schemantics_skills.reader._cli_make_hints",
+    "crop": "schemantics_skills.reader._cli_crop",
 }
 
 

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from schemantics.model.plant import Plant
-from schemantics.serve import serve
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.serve import serve
 from tests.conftest import U, minimal_sheet, write_plant
 from tests.serve.test_server import req
 

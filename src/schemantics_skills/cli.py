@@ -58,7 +58,7 @@ def _explain(e: Exception) -> int:
 
 def _load_commands() -> None:
     """Import modules that register subcommands (added by later tasks)."""
-    for mod in ("schemantics.commands",):
+    for mod in ("schemantics_skills.commands",):
         try:
             __import__(mod)
         except ModuleNotFoundError as e:

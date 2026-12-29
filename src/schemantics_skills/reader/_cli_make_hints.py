@@ -26,9 +26,9 @@ import sys
 from pathlib import Path
 
 
-from schemantics.reader import ocr  # noqa: E402
-from schemantics.reader.pdf import text_runs  # noqa: E402
-from schemantics.reader._cli_render_pages import parse_pages  # noqa: E402
+from schemantics_skills.reader import ocr  # noqa: E402
+from schemantics_skills.reader.pdf import text_runs  # noqa: E402
+from schemantics_skills.reader._cli_render_pages import parse_pages  # noqa: E402
 
 TEXT_LAYER_CLASSES = {"vector_text", "raster_with_text", "hybrid"}
 OCR_CLASSES = {"vector_outlined", "raster", "hybrid"}

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from lxml import etree
 
-from schemantics._vendor.pidkg.validate import validate_bytes
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
 
 from ..model.diff import diff_plants
 from ..model.line_numbers import without_parsed

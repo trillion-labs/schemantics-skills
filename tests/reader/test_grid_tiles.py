@@ -5,8 +5,8 @@ import json
 import pytest
 from PIL import Image, ImageChops, ImageDraw
 
-from schemantics.cli import main
-from schemantics.reader.grid import GRID_UNITS, grid_marks, grid_step
+from schemantics_skills.cli import main
+from schemantics_skills.reader.grid import GRID_UNITS, grid_marks, grid_step
 
 
 @pytest.mark.parametrize("span", [20, 70, 140, 300, 700, 1000])

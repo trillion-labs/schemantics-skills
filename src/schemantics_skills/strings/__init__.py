@@ -13,7 +13,7 @@ BANNED = re.compile(r"\b(branch(es)?|commit(s|ted)?|merge[sd]?|pull request|PR|Y
 
 @lru_cache(maxsize=None)
 def load_strings(lang: str = "en") -> dict[str, str]:
-    return yaml.safe_load((resources.files("schemantics.strings") / f"{lang}.yaml").read_text())
+    return yaml.safe_load((resources.files("schemantics_skills.strings") / f"{lang}.yaml").read_text())
 
 
 def say(key: str, **kw) -> str:

@@ -1,5 +1,5 @@
 [project]
-name = "schemantics"
+name = "schemantics-skills"
 version = "0.2.1"
 description = "Version control and visualisation for MOC on P&IDs (DEXPI 2.0.1)"
 readme = "README.md"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-schemantics = "schemantics.cli:main"
+schemantics-skills = "schemantics_skills.cli:main"
 
 [project.optional-dependencies]
 ocr = [
@@ -32,10 +32,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/schemantics"]
+packages = ["src/schemantics_skills"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"schema" = "schemantics/_schema"
+"schema" = "schemantics_skills/_schema"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -45,4 +45,4 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint.per-file-ignores]
-"src/schemantics/commands/__init__.py" = ["F401"]  # imported to register the subcommands
+"src/schemantics_skills/commands/__init__.py" = ["F401"]  # imported to register the subcommands

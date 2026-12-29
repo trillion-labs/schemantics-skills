@@ -1,5 +1,5 @@
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 from tests.conftest import U, minimal_sheet, write_plant
 
 

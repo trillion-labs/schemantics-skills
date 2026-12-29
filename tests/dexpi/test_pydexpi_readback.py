@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.dexpi.project import project
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.dexpi.project import project
 
 pydexpi_loaders = pytest.importorskip("pydexpi.loaders")
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"

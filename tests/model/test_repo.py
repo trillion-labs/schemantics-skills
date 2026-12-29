@@ -4,11 +4,11 @@ import subprocess
 import pytest
 import yaml
 
-from schemantics.cli import main
-from schemantics.model.changeset import ChangeSet
-from schemantics.model.plant import Plant
-from schemantics.model.repo import NothingToUndo, init_repo, revise, undo
-from schemantics.strings import BANNED
+from schemantics_skills.cli import main
+from schemantics_skills.model.changeset import ChangeSet
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.repo import NothingToUndo, init_repo, revise, undo
+from schemantics_skills.strings import BANNED
 from tests.conftest import minimal_sheet
 
 REL = "units/u/a.plant.yaml"
@@ -127,7 +127,7 @@ def test_revise_refuses_a_modified_original_dexpi_file(tmp_path):
     """Review I9."""
     from pathlib import Path
 
-    from schemantics.model.sources import SourceModified
+    from schemantics_skills.model.sources import SourceModified
 
     root = tmp_path / "plant"
     main(["init", "Demo", "--root", str(root)])

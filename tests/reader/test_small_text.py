@@ -5,8 +5,8 @@ import json
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from schemantics.cli import main
-from schemantics.reader import ocr
+from schemantics_skills.cli import main
+from schemantics_skills.reader import ocr
 
 pytestmark = pytest.mark.skipif(not ocr.available(), reason="OCR extra not installed")
 

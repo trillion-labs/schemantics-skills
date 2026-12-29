@@ -5,9 +5,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import json
 
-from schemantics.cli import main
-from schemantics.reader import ocr
-from schemantics.reader.pdf import drop_marker_colour, probe_pdf, render_page
+from schemantics_skills.cli import main
+from schemantics_skills.reader import ocr
+from schemantics_skills.reader.pdf import drop_marker_colour, probe_pdf, render_page
 
 HIGHLIGHTS = {
     "yellow": (255, 240, 60),
@@ -68,7 +68,7 @@ def test_read_steps_find_a_highlighted_tag_on_a_scan(tmp_path):
 
 
 def test_a_tile_with_only_highlight_on_it_is_blank():
-    from schemantics.reader.pdf import ink_fraction
+    from schemantics_skills.reader.pdf import ink_fraction
 
     tile = Image.new("RGB", (400, 400), "white")
     ImageDraw.Draw(tile).rectangle([150, 150, 250, 250], fill=HIGHLIGHTS["green"])
@@ -77,7 +77,7 @@ def test_a_tile_with_only_highlight_on_it_is_blank():
 
 def test_drawing_inside_a_broad_highlight_is_not_blank():
     """A subsystem highlight across most of a tile must not hide the drawing in it."""
-    from schemantics.reader.pdf import ink_fraction
+    from schemantics_skills.reader.pdf import ink_fraction
 
     tile = Image.new("RGB", (1400, 1400), "white")
     d = ImageDraw.Draw(tile)
@@ -92,7 +92,7 @@ def test_drawing_inside_a_broad_highlight_is_not_blank():
 
 def test_works_without_numpy(monkeypatch):
     """numpy only comes with the optional OCR extra; rendering must not need it."""
-    from schemantics.reader.pdf import ink_fraction
+    from schemantics_skills.reader.pdf import ink_fraction
 
     monkeypatch.setitem(__import__("sys").modules, "numpy", None)
     sheet = marked_sheet(HIGHLIGHTS["green"])
@@ -112,7 +112,7 @@ CAD_COLOURS = {
 @pytest.mark.parametrize("name", CAD_COLOURS)
 def test_coloured_linework_is_drawing_not_marker(name):
     """Coloured CAD lines and text are thin: they are part of the drawing."""
-    from schemantics.reader.pdf import ink_fraction
+    from schemantics_skills.reader.pdf import ink_fraction
 
     tile = Image.new("RGB", (1400, 1400), "white")
     d = ImageDraw.Draw(tile)

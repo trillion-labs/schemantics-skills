@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.importers.pidkg import from_pidkg
-from schemantics.reader.markups import find_annotation_marks
+from schemantics_skills.cli import main
+from schemantics_skills.importers.pidkg import from_pidkg
+from schemantics_skills.reader.markups import find_annotation_marks
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 W, H = 595.0, 842.0

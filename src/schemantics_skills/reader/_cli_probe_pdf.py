@@ -21,8 +21,8 @@ import sys
 from pathlib import Path
 
 
-from schemantics.reader.pdf import probe_pdf  # noqa: E402
-from schemantics.reader._cli_render_pages import parse_pages  # noqa: E402
+from schemantics_skills.reader.pdf import probe_pdf  # noqa: E402
+from schemantics_skills.reader._cli_render_pages import parse_pages  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
