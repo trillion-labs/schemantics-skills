@@ -98,3 +98,33 @@ def test_works_without_numpy(monkeypatch):
     sheet = marked_sheet(HIGHLIGHTS["green"])
     assert drop_marker_colour(sheet).convert("L").getpixel((25, 45)) >= 235
     assert ink_fraction(sheet) > 0
+
+
+CAD_COLOURS = {
+    "dark red": (112, 0, 0),
+    "red": (255, 0, 0),
+    "blue": (0, 0, 255),
+    "magenta": (255, 0, 255),
+    "green": (0, 160, 0),
+}
+
+
+@pytest.mark.parametrize("name", CAD_COLOURS)
+def test_coloured_linework_is_drawing_not_marker(name):
+    """Coloured CAD lines and text are thin: they are part of the drawing."""
+    from schemantics.reader.pdf import ink_fraction
+
+    tile = Image.new("RGB", (1400, 1400), "white")
+    d = ImageDraw.Draw(tile)
+    colour = CAD_COLOURS[name]
+    d.rectangle([100, 1000, 700, 1300], outline=colour, width=2)  # a title-block frame
+    d.line([(200, 400), (1200, 400)], fill=colour, width=4)
+    try:
+        font = ImageFont.truetype("Arial.ttf", 40)
+    except OSError:
+        font = ImageFont.load_default(size=40)
+    d.text((300, 600), "33-PV-3010A", fill=colour, font=font)
+    out = drop_marker_colour(tile).convert("L")
+    assert out.getpixel((700, 400)) < 200  # the line stays visible
+    assert out.crop((300, 600, 700, 660)).getextrema()[0] < 200  # so does the text
+    assert ink_fraction(tile) > 0.0002  # the tile is not blank

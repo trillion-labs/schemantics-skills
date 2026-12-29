@@ -136,6 +136,14 @@ def check_plant(plant: Plant) -> list[dict]:
             if not i.get("tag") and (i["kind"] in ("equipment", "instrument") or i["class"].endswith("Valve")):
                 out.append(_problem("missing_tag", "warning", dn, i["uid"], i["class"], f"A {i['class']} has no tag"))
 
+        # not_on_line: a fitting drawn on no pipe (root valve, future stub); kept, but worth a look
+        on_line = {u for ln in lines.values() for u in ln.get("path") or []}
+        on_line |= {ln[side].get("item") for ln in lines.values() for side in ("from", "to")}
+        for i in items.values():
+            if i["kind"] == "piping_component" and i["uid"] not in on_line:
+                label = i.get("tag") or i.get("name") or i["class"]
+                out.append(_problem("not_on_line", "warning", dn, i["uid"], label, f"{label} is not on any line"))
+
         # unconnected_nozzle
         used = {ln[side].get("nozzle") for ln in lines.values() for side in ("from", "to")}
         for nz_uid, owner in nozzles.items():
