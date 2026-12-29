@@ -12,10 +12,12 @@ For every page this writes, under <work>/pages/page_NN/:
     tiles.json         tile positions in pixels and normalized page coordinates
 
 Vector pages are rendered from their vectors; raster pages at the scan's
-native resolution, upscaled (at most 2.5x) and contrast-enhanced. When OCR is
+native resolution, upscaled (at most 2.5x, long edge up to 16000 px) and contrast-enhanced. When OCR is
 available it detects the page orientation (--rotation overrides it) and
-measures the text size, and the resolution is chosen so small text is
-comfortably legible in each tile (--long-edge overrides it). Tiles with
+measures the text size (on full-resolution crops for scans, since a preview
+only sees the larger text), and the resolution is chosen so small text is
+comfortably legible in each tile (--long-edge overrides it). Pages whose
+text is small even on the scan are reported. Tiles with
 almost no ink are marked blank and need not be read.
 
 Usage:
@@ -40,6 +42,10 @@ PREVIEW_EDGE = 2400
 # tile. Claude downsamples a 1400 px tile to ~1090 px, leaving ~16 px text.
 TARGET_TEXT_BOX = 32
 MIN_EDGE, MAX_EDGE = 3000, 8000
+# Scans with small text (several drawings on one page) may be zoomed further.
+RASTER_MAX_EDGE = 16000
+# OCR box height on the scan itself below which text is hard to read even zoomed in.
+SMALL_TEXT_PX = 20
 DEFAULT_VECTOR_EDGE, DEFAULT_RASTER_EDGE = 5000, 4000
 
 
@@ -90,6 +96,38 @@ def draw_grid(overview, tiles, scale, width, height):
     return img
 
 
+def native_long_edge(info: dict) -> float | None:
+    """Long edge in pixels of a raster page at the scan's own resolution."""
+    dpi = info.get("effective_image_dpi")
+    return dpi * max(info["width_pt"], info["height_pt"]) / 72 if dpi else None
+
+
+def measure_on_scan(pdf, page_no, cls, rotation, auto_rotate):
+    """Text size and orientation from full-resolution crops, for text too small for the preview.
+
+    Returns (rotation or None, text box height as a fraction of the long edge, or None).
+    """
+    rots = (0, 90, 180, 270) if auto_rotate else (rotation or 0,)
+    img = render_page(pdf, page_no, cls, 0, raster_long_edge=0)
+    tiles = tile_grid(img.width, img.height)
+    for t in tiles:
+        t["ink"] = ink_fraction(img.crop(tuple(t["px"])))
+    scores, heights = {r: 0.0 for r in rots}, []
+    for t in sorted(tiles, key=lambda t: -t["ink"])[:3]:
+        _, sc, _ = ocr.detect_rotation(img.crop(tuple(t["px"])), rotations=rots)
+        for r in rots:
+            scores[r] += sc[r]
+    best = max(scores, key=scores.get)
+    if not scores[best]:
+        return None, None
+    for t in sorted(tiles, key=lambda t: -t["ink"])[:3]:
+        _, _, h = ocr.detect_rotation(img.crop(tuple(t["px"])), rotations=(best,))
+        if h:
+            heights.append(h)
+    box = sorted(heights)[len(heights) // 2] / max(img.size) if heights else None
+    return best, box
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("work", type=Path)
@@ -135,7 +173,8 @@ def main(argv: list[str] | None = None) -> int:
             rotation, info["rotation_source"] = args.rotation, "user"
         if can_ocr and (rotation is None and not args.no_auto_rotate or args.long_edge is None):
             preview = render_page(pdf, page_no, cls, 0, vector_long_edge=PREVIEW_EDGE, raster_long_edge=PREVIEW_EDGE)
-            if rotation is None and not args.no_auto_rotate:
+            auto = rotation is None and not args.no_auto_rotate
+            if auto:
                 rotation, scores, text_box = ocr.detect_rotation(preview)
                 info["rotation_source"], info["rotation_scores"] = "ocr", scores
             else:
@@ -143,6 +182,16 @@ def main(argv: list[str] | None = None) -> int:
             if text_box:
                 # Text box height at the long edge the render will use.
                 text_box = text_box / max(preview.size)
+            if cls.startswith("raster"):
+                # A preview only sees the larger text on a scan; measure the small text on
+                # the scan itself. If the preview read nothing, its orientation guess is
+                # noise too, so find that again as well.
+                redo = auto and not text_box
+                found, scan_box = measure_on_scan(pdf, page_no, cls, None if redo else rotation, redo)
+                if redo and found is not None:
+                    rotation = found
+                    info["rotation_source"] = "ocr (full resolution)"
+                text_box = scan_box or text_box
         if rotation is None:
             rotation, info["rotation_source"] = 0, "default (unverified)"
         info["rotation"] = rotation
@@ -150,9 +199,13 @@ def main(argv: list[str] | None = None) -> int:
         long_edge = args.long_edge
         if long_edge is None and text_box:
             long_edge = round(TARGET_TEXT_BOX / text_box)
-            lo, hi = (MIN_EDGE, MAX_EDGE)
+            lo, hi = (MIN_EDGE, RASTER_MAX_EDGE if cls.startswith("raster") else MAX_EDGE)
             long_edge = max(lo, min(hi, long_edge))
             info["text_box_fraction"] = round(text_box, 5)
+            scan_edge = native_long_edge(info) if cls.startswith("raster") else None
+            if scan_edge:
+                info["text_height_px"] = round(text_box * scan_edge, 1)
+                info["small_text"] = info["text_height_px"] < SMALL_TEXT_PX
         img = render_page(
             pdf,
             page_no,
@@ -198,6 +251,11 @@ def main(argv: list[str] | None = None) -> int:
             "non_blank_tiles": sum(not t["blank"] for t in tiles),
         }
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        if info.get("small_text"):
+            print(
+                f"page {page_no}: small text (about {info['text_height_px']:.0f} px on the scan); "
+                "zoomed in, but read slowly and mark unsure tags low confidence"
+            )
         print(
             f"page {page_no}: {cls}, rotation {rotation} ({info.get('rotation_source')}), "
             f"{img.width}x{img.height}, {info['rendered']['non_blank_tiles']}/{len(tiles)} "
