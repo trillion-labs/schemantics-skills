@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **DEXPI files without a drawing.** Importing a DEXPI file that holds only plant data now says so and what to do, instead of "Something went wrong". A file with an empty drawing is refused too; before, all its items landed in one corner.
 - **Export to CAD.** `schemantics export <drawing> --format dxf` writes an editable DXF (mm): one layer per kind (equipment, piping, instruments, signals, labels), prefixed with the item's marked subsystem; tags as text. What to check is marked on it: numbered clouds on `CHECK-UNSURE` round items read with low confidence and not yet confirmed, and on `CHECK-NOT-REDRAWN` over areas marked unreadable, with the same numbers in a `.check.csv` beside it and a summary line per sheet. A scanned sheet's scan goes underneath on layer `SCAN`, switched off.
 - **Exact positions.** Tiles and crops carry a faint blue grid labelled in page coordinates (0-1000 across and down), so item boxes and pipe routes are read off the image instead of estimated. `page.png`, the blank-tile check and text hints use the clean image; `--no-grid` turns it off.
 - **Markup drawn in a PDF viewer.** Traced lines, circles and boxes added as PDF annotations are read straight from the file with their exact shape and colour, and a text note of the same colour becomes the subsystem's name. On import, items inside a circle or box, or on a traced line, get that subsystem.
