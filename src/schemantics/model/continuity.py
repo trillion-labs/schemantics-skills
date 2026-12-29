@@ -71,6 +71,8 @@ class _Sheet:
     def __init__(self, sheet: dict):
         self.items = {i["uid"]: i for i in sheet.get("items") or []}
         self.lines = {ln["uid"]: ln for ln in sheet.get("lines") or []}
+        # spec breaks kept as notes on the page, by the pipe or item they belong to
+        self.noted = {a.get("attached_to") for a in sheet.get("annotations") or [] if a["kind"] == "spec_break"}
         self.ending: dict[str, list[dict]] = defaultdict(list)  # item -> the lines that start or end at it
         for ln in self.lines.values():
             for uid in {ln[side].get("item") for side in ("from", "to")} - {None}:
@@ -93,6 +95,8 @@ class _Sheet:
 
     def marked(self, line: dict) -> bool:
         ends = [line[side].get("item") for side in ("from", "to")]
+        if self.noted & ({line["uid"], *(line.get("path") or []), *ends} - {None}):
+            return True
         for uid in [*(line.get("path") or []), *ends]:
             item = self.items.get(uid) or {}
             kinds = (item.get("attributes") or {}).get("breaks")
