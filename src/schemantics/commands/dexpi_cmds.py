@@ -10,7 +10,7 @@ import yaml
 from ..cli import register
 from ..model.repo import unsaved_sheets
 from ..dexpi.overlay import ExportInvalid, export_sheet
-from ..dexpi.project import WrongDexpiVersion, project
+from ..dexpi.project import NotDrawable, WrongDexpiVersion, check_drawable, check_version, project
 from ..dexpi.xml import data_str, parse
 from ..model.changeset import ChangeSet
 from ..model.lock import plant_lock
@@ -58,9 +58,11 @@ class DrawingExists(Exception):
 
 def import_dexpi(root: Path, data: bytes, *, unit: str, drawing: str | None = None, stem: str = "drawing") -> dict:
     """Import one DEXPI 2.0.1 file as Rev 0 of a new drawing. Shared by the CLI and the viewer.
-    Raises WrongDexpiVersion, lxml XMLSyntaxError (not XML) or DrawingExists; writes nothing in those cases."""
+    Raises WrongDexpiVersion, NotDrawable, lxml XMLSyntaxError (not XML) or DrawingExists; writes nothing then."""
     root = Path(root)
     xml = parse(data)
+    check_version(xml)
+    check_drawable(xml)
     meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
     drawing = (drawing or "").strip() or (data_str(meta, "DrawingNumber") if meta is not None else None) or stem
     uid_unit = unit_id(unit)
@@ -92,7 +94,7 @@ def cmd_import(args) -> int:
     src = Path(args.file)
     try:
         done = import_dexpi(Path(args.root), src.read_bytes(), unit=args.unit, drawing=args.drawing, stem=src.stem)
-    except WrongDexpiVersion as e:
+    except (WrongDexpiVersion, NotDrawable) as e:
         print(str(e))
         return 1
     except DrawingExists as e:

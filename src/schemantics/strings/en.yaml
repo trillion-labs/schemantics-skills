@@ -30,6 +30,8 @@ plantfile_unplaced: "Not added, because the file has no drawing positions for th
 drawing_exists: "{sheet} is already in this plant (or another drawing has the same number), so nothing was changed. Importing a newer issue of a drawing is not supported yet; make the changes with change commands instead."
 drawing_file_exists: "A different drawing file named {file} is already in this plant, so nothing was changed. Rename the file and import again."
 export_protected: "{file} is one of the plant's own files, so nothing was written. Export into the plant's exports folder or anywhere outside the plant."
+no_drawing: "This DEXPI file has no drawing in it, only plant data, so nothing was imported. Export it again with the drawing (graphics) included, or import a PDF of the P&ID instead."
+no_plant_items: "This DEXPI file has no plant items in it, so nothing was imported. Export the P&ID itself, not only a process model or a picture."
 not_dexpi: "This file is not a DEXPI file (it is not readable XML), so nothing was changed."
 no_file: "Could not find {file}, so nothing was changed."
 unexpected: "Something went wrong and nothing was saved. The details are in the error output."
