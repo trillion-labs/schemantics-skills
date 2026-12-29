@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Valves on no line.** A valve or fitting drawn on no pipe (a root valve, a future stub) now imports; Check warns `not_on_line` and names it by tag, printed name or type, never an internal id. Before, the import was refused.
+- A line end written as `{"item": id}` in a page extraction imports like a plain id instead of failing.
 - **Small text on scans.** Text size is now measured on the scan itself, not only on a small preview, so pages with small text (for example several drawings placed on one page) are rendered larger, up to 16000 px, and render says when a page has small text. Before, such a page could stay at its original size with text a few pixels tall.
 - **Marked-up prints.** Scans keep their colour, and highlighter or coloured pen no longer makes parts of a drawing look blank. Before, a broad highlight could hide most of a sheet from reading (on a test sheet, 77 of 116 tags sat on tiles that were skipped).
 - **Coloured linework.** Thin coloured lines and text (red title blocks, blue or green CAD layers, pen redlines) count as drawing again. Only broad marker strokes are set aside, so a sheet drawn in colour no longer loses tiles as blank.
