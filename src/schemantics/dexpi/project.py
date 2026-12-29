@@ -7,7 +7,7 @@ import re
 
 from ..model.ulid import new_uid
 from ..strings import say
-from .classes import is_a
+from .classes import is_a, on_pipe
 from .geometry import owner_bboxes, read_sheet
 from .xml import components, data_str, index_ids, local, package, parse, refs
 
@@ -17,6 +17,9 @@ MIN_BOX = 0.004
 
 class WrongDexpiVersion(ValueError):
     pass
+
+
+BREAKS = ("PipingClassBreak", "NominalDiameterBreak", "InsulationBreak", "CompositionBreak")
 
 
 def check_version(root) -> None:
@@ -144,6 +147,9 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
     def component_item(c) -> dict:
         cid = c.get("id")
         attrs = {k: v for k in ("PipingComponentName", "PipingClassCode", "FluidCode") if (v := data_str(c, k))}
+        breaks = [p for p in BREAKS if data_str(c, p) == p]  # which properties a break marker is for
+        if breaks:
+            attrs["breaks"] = ", ".join(breaks)
         tag = (
             actuated[cid][1]
             if cid in actuated
@@ -203,7 +209,7 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
                         "position": {"bbox": _box(boxes, cid)},
                     }
                 )
-            elif is_a(t, "Plant/Piping.PipingComponent"):
+            elif on_pipe(t):
                 items.append(component_item(c))
         # path order: follow pipes from the segment's source
         pipes = components(seg, "Connections")
@@ -218,11 +224,7 @@ def project(xml: bytes, *, drawing_number: str, existing: dict | None = None, so
             if cur is not None:
                 order.append(cur)
         order += [i for i in seg_items if i not in order and i != (refs(seg, "SourceItem") or [None])[0]]
-        path = [
-            uid(i)
-            for i in order
-            if i in seg_items and is_a(local(seg_items[i].get("type")), "Plant/Piping.PipingComponent")
-        ]
+        path = [uid(i) for i in order if i in seg_items and on_pipe(local(seg_items[i].get("type")))]
         line = {
             "uid": uid(seg.get("id")),
             "dexpi_id": seg.get("id"),

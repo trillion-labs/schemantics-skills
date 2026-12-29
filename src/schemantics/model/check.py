@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from .continuity import continuity
 from .line_numbers import number_parts
 from .plant import Plant, tag_key
 
@@ -231,6 +232,9 @@ def check_plant(plant: Plant) -> list[dict]:
                         f"{', '.join(shown[:10])}{more}. Check them for misreads, or set the plant's own line format",
                     )
                 )
+
+        # class_break_unmarked, valve_larger_than_line, reducer_mismatch, branch_larger_than_header
+        out += [_problem(rule, "warning", dn, uid, label, msg) for rule, uid, label, msg in continuity(sheet)]
 
         # subsystems: coloured areas marked on the print, and which items sit in them
         marked_in = [i["subsystem"] for i in sheet["items"] if i.get("subsystem")]
