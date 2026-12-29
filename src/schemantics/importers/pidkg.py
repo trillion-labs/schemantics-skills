@@ -87,11 +87,31 @@ def _merge_drawn_twice(items: list[tuple[str, dict]], uid: dict[str, str]) -> li
     return kept
 
 
+TRACE_NEAR = 0.015  # of the page: an item this close to a traced line is on it
+
+
+def _to_segment(px: float, py: float, a, b) -> float:
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return ((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2) ** 0.5
+
+
 def _marked_area(bbox: list[float], areas: list[dict]) -> dict | None:
-    """The smallest marked area containing the middle of a box, or None."""
+    """The marked area an item is in: the smallest box, circle or highlight containing its middle, else the nearest
+    traced line within TRACE_NEAR of it, else None."""
     cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
-    inside = [a for a in areas if a["bbox"][0] <= cx <= a["bbox"][2] and a["bbox"][1] <= cy <= a["bbox"][3]]
-    return min(inside, key=lambda a: (a["bbox"][2] - a["bbox"][0]) * (a["bbox"][3] - a["bbox"][1]), default=None)
+    shapes = [a for a in areas if a.get("shape", "box") != "polyline"]
+    inside = [a for a in shapes if a["bbox"][0] <= cx <= a["bbox"][2] and a["bbox"][1] <= cy <= a["bbox"][3]]
+    if inside:
+        return min(inside, key=lambda a: (a["bbox"][2] - a["bbox"][0]) * (a["bbox"][3] - a["bbox"][1]))
+    near = [
+        (min(_to_segment(cx, cy, p, q) for p, q in zip(a["points"], a["points"][1:])), k)
+        for k, a in enumerate(areas)
+        if a.get("shape") == "polyline" and len(a.get("points") or []) >= 2
+    ]
+    best = min(near, default=None)
+    return areas[best[1]] if best and best[0] <= TRACE_NEAR else None
 
 
 def from_pidkg(
