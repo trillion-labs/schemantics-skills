@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from schemantics._vendor.pidkg.validate import validate_bytes
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "real_sheets" / "ara3"
 DRAWING = "880-AREA/GCRE-608-P9"

@@ -5,9 +5,9 @@ import json
 import pytest
 import yaml
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 from tests.conftest import minimal_sheet, write_plant
 
 

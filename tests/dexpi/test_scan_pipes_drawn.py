@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from schemantics.dexpi.geometry import read_sheet
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.importers.pidkg import from_pidkg
+from schemantics_skills.dexpi.geometry import read_sheet
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.importers.pidkg import from_pidkg
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 
@@ -49,7 +49,7 @@ def test_a_read_route_is_drawn_as_read(page):
 
 def test_drawing_uses_the_exported_symbols_not_stand_ins(page):
     """Every item and pipe in the drawing view comes from the DEXPI export, so shapes, sizes and pipes match it."""
-    from schemantics.dexpi.graphics.svg import render_svg
+    from schemantics_skills.dexpi.graphics.svg import render_svg
 
     sheet = from_pidkg(None, page, drawing_rel="drawings/mini.pdf")
     svg = render_svg(export_sheet(sheet, None).xml, sheet)
@@ -69,7 +69,7 @@ def _texts(svg: str) -> list[tuple[str, float, float, float]]:
 
 def test_tags_are_drawn_and_do_not_collide_in_a_dense_row(page):
     """P-201's SCADA row: bubbles side by side, each a different tag. Every tag shows; no two labels overlap."""
-    from schemantics.dexpi.graphics.svg import render_svg
+    from schemantics_skills.dexpi.graphics.svg import render_svg
 
     p = copy.deepcopy(page)
     row = [f"YI-04011{n}" for n in range(6)]

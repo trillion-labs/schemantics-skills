@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     scale = a.size / max(crop.size)
     crop = crop.resize((max(1, round(crop.width * scale)), max(1, round(crop.height * scale))), Image.LANCZOS)
     if not a.no_grid:
-        from schemantics.reader.grid import draw_grid
+        from schemantics_skills.reader.grid import draw_grid
 
         crop = draw_grid(crop, list(box), img.width, img.height, scale)
     out = a.out or page_dir / "crops" / f"crop_{x0:.2f}_{y0:.2f}_{x1:.2f}_{y1:.2f}.png"

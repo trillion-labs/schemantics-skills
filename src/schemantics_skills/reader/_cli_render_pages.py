@@ -34,11 +34,11 @@ import sys
 from pathlib import Path
 
 
-from schemantics.reader import ocr  # noqa: E402
-from schemantics.reader.grid import GRID_UNITS, grid_step  # noqa: E402
-from schemantics.reader.grid import draw_grid as draw_page_grid  # noqa: E402
-from schemantics.reader.markups import find_annotation_marks, find_marker_areas  # noqa: E402
-from schemantics.reader.pdf import ink_fraction, render_page, tile_grid  # noqa: E402
+from schemantics_skills.reader import ocr  # noqa: E402
+from schemantics_skills.reader.grid import GRID_UNITS, grid_step  # noqa: E402
+from schemantics_skills.reader.grid import draw_grid as draw_page_grid  # noqa: E402
+from schemantics_skills.reader.markups import find_annotation_marks, find_marker_areas  # noqa: E402
+from schemantics_skills.reader.pdf import ink_fraction, render_page, tile_grid  # noqa: E402
 
 OVERVIEW_LONG_EDGE = 1568
 BLANK_INK = 0.0002  # a lone instrument bubble is ~0.0003 of a tile

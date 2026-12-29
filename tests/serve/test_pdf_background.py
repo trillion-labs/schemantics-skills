@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from schemantics.cli import main
-from schemantics.serve import serve
+from schemantics_skills.cli import main
+from schemantics_skills.serve import serve
 
 
 def req(srv, method, path):

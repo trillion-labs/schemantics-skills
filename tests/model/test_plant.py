@@ -1,7 +1,7 @@
 import pytest
 
-from schemantics.model.plant import AmbiguousRef, Plant, UnknownRef, normalize_tag
-from schemantics.model.ulid import new_uid
+from schemantics_skills.model.plant import AmbiguousRef, Plant, UnknownRef, normalize_tag
+from schemantics_skills.model.ulid import new_uid
 from tests.conftest import U, minimal_sheet, write_plant
 
 ULID_RE = r"^[0-9A-HJKMNP-TV-Z]{26}$"

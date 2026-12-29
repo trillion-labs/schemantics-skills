@@ -1,7 +1,7 @@
 import subprocess
 
-from schemantics.model.diff import diff_plants, diff_worktree, load_at_ref
-from schemantics.model.plant import Plant
+from schemantics_skills.model.diff import diff_plants, diff_worktree, load_at_ref
+from schemantics_skills.model.plant import Plant
 from tests.conftest import U, minimal_sheet, write_plant
 
 
@@ -122,7 +122,7 @@ def test_layout_free_diff_still_shows_real_changes(tmp_path, sheet, clone):
 def test_cli_diff_layout_free(tmp_path, sheet, clone, capsys):
     import json
 
-    from schemantics.cli import main
+    from schemantics_skills.cli import main
 
     head = clone(sheet)
     head["items"][1]["position"] = {"bbox": [0.6, 0.6, 0.62, 0.62]}

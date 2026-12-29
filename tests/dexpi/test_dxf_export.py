@@ -10,10 +10,10 @@ import ezdxf
 import pytest
 from PIL import Image
 
-from schemantics.cli import main
-from schemantics.dexpi.graphics.dxf import to_dxf
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.importers.pidkg import from_pidkg
+from schemantics_skills.cli import main
+from schemantics_skills.dexpi.graphics.dxf import to_dxf
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.importers.pidkg import from_pidkg
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 

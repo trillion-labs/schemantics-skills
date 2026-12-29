@@ -24,7 +24,7 @@ class Issue:
 
 
 def _schema_dir() -> Path:
-    packaged = resources.files("schemantics") / "_schema"
+    packaged = resources.files("schemantics_skills") / "_schema"
     if packaged.is_dir():
         return Path(str(packaged))
     return Path(__file__).resolve().parents[3] / "schema"
@@ -38,7 +38,7 @@ def _validator(name: str) -> Draft202012Validator:
 def _class_rule():
     """Rule 5 checker; available once the DEXPI metamodel is vendored (Task 4)."""
     try:
-        from schemantics.dexpi.classes import class_kind_ok
+        from schemantics_skills.dexpi.classes import class_kind_ok
     except ModuleNotFoundError:
         return None
     return class_kind_ok

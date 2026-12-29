@@ -210,7 +210,7 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   const file = join(root, "..", "export.xml");
   await (await download).saveAs(file);
   execFileSync("uv", ["run", "--quiet", "--project", REPO, "python", "-c",
-    "import sys; from schemantics._vendor.pidkg.validate import validate_bytes as v; " +
+    "import sys; from schemantics_skills._vendor.pidkg.validate import validate_bytes as v; " +
     "r = v(open(sys.argv[1], 'rb').read()); sys.exit(0 if r.ok else 1)", file]);
 
   // import a second drawing from the viewer

@@ -4,9 +4,9 @@ from pathlib import Path
 
 from lxml import etree
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 

@@ -5,8 +5,8 @@ import json
 import pytest
 from PIL import Image, ImageChops, ImageDraw
 
-from schemantics.cli import main
-from schemantics.reader.markups import find_marker_areas
+from schemantics_skills.cli import main
+from schemantics_skills.reader.markups import find_marker_areas
 
 GREEN, PINK = (90, 200, 90), (255, 120, 200)
 GREEN_BOX, PINK_BOX = (200, 200, 900, 700), (1300, 800, 2100, 1400)

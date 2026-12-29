@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from schemantics._vendor.pidkg.metamodel import Metamodel
+from schemantics_skills._vendor.pidkg.metamodel import Metamodel
 
 UNCLASSIFIED = {"UnclassifiedEquipment": "equipment", "UnclassifiedPipingComponent": "piping_component"}
 # The DEXPI base each placeholder is declared under when a file is written (a local ConcreteClass).

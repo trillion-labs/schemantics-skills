@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from schemantics.dexpi.graphics.route import auto_route
-from schemantics.dexpi.graphics.svg import render_svg
-from schemantics.dexpi.graphics.symbols import place_symbol, symbol_for
-from schemantics.dexpi.overlay import export_sheet
-from schemantics.dexpi.project import project
-from schemantics._vendor.pidkg.validate import validate_bytes
+from schemantics_skills.dexpi.graphics.route import auto_route
+from schemantics_skills.dexpi.graphics.svg import render_svg
+from schemantics_skills.dexpi.graphics.symbols import place_symbol, symbol_for
+from schemantics_skills.dexpi.overlay import export_sheet
+from schemantics_skills.dexpi.project import project
+from schemantics_skills._vendor.pidkg.validate import validate_bytes
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 NEW_UID = "01JF3KA0000000007Q2M9XK4BD"
@@ -138,7 +138,7 @@ def test_new_items_marked(ref, sheet):
 def test_scan_sheet_with_inline_instrument_exports_valid_dexpi():
     import json
 
-    from schemantics.importers.pidkg import from_pidkg
+    from schemantics_skills.importers.pidkg import from_pidkg
 
     fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
     sheet = from_pidkg(
@@ -163,7 +163,7 @@ def test_svg_escapes_ids(sheet):
 def _mini_scan_sheet():
     import json
 
-    from schemantics.importers.pidkg import from_pidkg
+    from schemantics_skills.importers.pidkg import from_pidkg
 
     fix = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
     return from_pidkg(

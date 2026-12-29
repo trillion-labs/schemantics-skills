@@ -4,10 +4,10 @@ import json
 import shutil
 from pathlib import Path
 
-from schemantics.cli import main
-from schemantics.model.check import check_plant
-from schemantics.model.plant import Plant
-from schemantics.model.validate import validate
+from schemantics_skills.cli import main
+from schemantics_skills.model.check import check_plant
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.model.validate import validate
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 AREAS = [

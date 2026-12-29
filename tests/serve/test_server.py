@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.cli import main
-from schemantics.model.plant import Plant
-from schemantics.serve import serve
+from schemantics_skills.cli import main
+from schemantics_skills.model.plant import Plant
+from schemantics_skills.serve import serve
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -126,7 +126,7 @@ def test_ask_runs_agent_with_allow_list(plant, tmp_path):
     assert argv[:-1] == cmd[1:]  # sys.argv omits the interpreter
     assert prompt.startswith("Use the plant-moc skill. Plant repo: Demo. Selected: nothing.")
     assert prompt.endswith("add a valve")
-    from schemantics.serve import DEFAULT_AGENT
+    from schemantics_skills.serve import DEFAULT_AGENT
 
     allowed = DEFAULT_AGENT[DEFAULT_AGENT.index("--allowedTools") + 1]
     assert allowed == "Read,Bash(schemantics:*)" and "Edit" not in allowed and "Write" not in allowed
@@ -225,7 +225,7 @@ def test_large_drawing_streams(plant, tmp_path):
 
 
 def test_undo_endpoint(server, plant):
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
     r = req(server, "POST", "/api/undo", body={})
@@ -235,7 +235,7 @@ def test_undo_endpoint(server, plant):
 
 
 def test_revise_endpoint(server, plant):
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
     r = req(server, "POST", "/api/revise", body={"description": "Add spare pump"})
@@ -244,7 +244,7 @@ def test_revise_endpoint(server, plant):
 
 def test_set_status_endpoint(server, plant):
     """R7: the viewer records a revision's next step with a person's name."""
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.set_attribute(plant, ref="P4711", key="tag", value="P4711A")
     assert req(server, "POST", "/api/revise", body={"description": "Spare pump"}).status == 200
@@ -265,7 +265,7 @@ def test_export_endpoint(server, plant):
 
 
 def test_progress_hides_non_schemantics_commands():
-    from schemantics.serve import _progress_text
+    from schemantics_skills.serve import _progress_text
 
     def tool(cmd):
         return {"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": cmd}}]}}
@@ -284,7 +284,7 @@ def test_progress_hides_non_schemantics_commands():
 
 
 def test_default_agent_loads_plugin_and_blocks_file_edits():
-    from schemantics.serve import DEFAULT_AGENT, PLUGIN_ROOT
+    from schemantics_skills.serve import DEFAULT_AGENT, PLUGIN_ROOT
 
     assert DEFAULT_AGENT[DEFAULT_AGENT.index("--plugin-dir") + 1] == str(PLUGIN_ROOT)
     blocked = DEFAULT_AGENT[DEFAULT_AGENT.index("--disallowedTools") + 1].split(",")
@@ -295,7 +295,7 @@ def test_default_agent_loads_plugin_and_blocks_file_edits():
 
 def test_agent_runs_fenced():
     """acceptEdits auto-approves rm/mv/sed; dontAsk refuses everything not on the allow list (review C1)."""
-    from schemantics.serve import DEFAULT_AGENT
+    from schemantics_skills.serve import DEFAULT_AGENT
 
     assert DEFAULT_AGENT[DEFAULT_AGENT.index("--permission-mode") + 1] == "dontAsk"
     assert "acceptEdits" not in DEFAULT_AGENT and "bypassPermissions" not in DEFAULT_AGENT
@@ -385,7 +385,7 @@ def test_agent_that_writes_lots_of_errors_does_not_hang(plant, tmp_path):
 
 def test_export_warns_about_changes_left_out(server, plant):
     """Review I7: the viewer download must say when DEXPI could not carry a change."""
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.add_signal(plant, frm="P4711", to="HV4750.01", type="electrical", purpose="trip")
     uid = next(iter(Plant.load(plant).sheets.values()))["sheet"]["uid"]
@@ -396,7 +396,7 @@ def test_export_warns_about_changes_left_out(server, plant):
 
 def test_revise_errors_come_back_as_messages(server, plant):
     """Review I8/I9: Save as revision with an altered original DEXPI file answers with a message."""
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.set_attribute(plant, ref="P4711", key="name", value="Feed")
     src = plant / "units/area-47/123-a93.dexpi-source.xml"
@@ -421,8 +421,8 @@ def test_page_is_protected_against_injected_markup(server, plant):
 
 def test_revision_shows_what_it_changed(server, plant):
     """Click a revision: its drawing, and what changed since the revision before it."""
-    from schemantics.change import ops
-    from schemantics.model.repo import revise, unsaved_sheets
+    from schemantics_skills.change import ops
+    from schemantics_skills.model.repo import revise, unsaved_sheets
 
     ops.insert_in_line(plant, line="HV4750.01", after="HV4750.01", cls="BallValve", tag="V-120")
     revise(plant, unsaved_sheets(plant), "Add V-120")
@@ -444,8 +444,8 @@ def test_revision_shows_what_it_changed(server, plant):
 
 
 def test_revision_lists_removed_items_with_their_place(server, plant):
-    from schemantics.change import ops
-    from schemantics.model.repo import revise, unsaved_sheets
+    from schemantics_skills.change import ops
+    from schemantics_skills.model.repo import revise, unsaved_sheets
 
     ops.insert_in_line(plant, line="HV4750.01", after="HV4750.01", cls="BallValve", tag="V-120")
     revise(plant, unsaved_sheets(plant), "Add V-120")
@@ -509,7 +509,7 @@ def test_scans_are_saved_to_the_inbox_for_claude(server, plant):
 
 
 def test_check_endpoint_marks_new_problems(server, plant):
-    from schemantics.change import ops
+    from schemantics_skills.change import ops
 
     ops.add_item(plant, cls="Tank", kind="equipment", tag=None, near="T4750")
     data = json.loads(req(server, "GET", "/api/check").read())

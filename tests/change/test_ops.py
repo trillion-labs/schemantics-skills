@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from schemantics.change import ops
-from schemantics.cli import main
-from schemantics.model.lock import PlantBusy, plant_lock
-from schemantics.model.plant import Plant, UnknownRef
-from schemantics.model.sources import SourceModified
-from schemantics.strings import BANNED
+from schemantics_skills.change import ops
+from schemantics_skills.cli import main
+from schemantics_skills.model.lock import PlantBusy, plant_lock
+from schemantics_skills.model.plant import Plant, UnknownRef
+from schemantics_skills.model.sources import SourceModified
+from schemantics_skills.strings import BANNED
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
 
@@ -118,7 +118,7 @@ def test_move_regenerates_graphics_on_export(plant, tmp_path):
     ops.move(plant, ref="HV4750.01", dx=0.05, dy=0.0)
     out = tmp_path / "out.xml"
     assert main(["export", "123/A93", "-o", str(out), "--root", str(plant)]) == 0
-    from schemantics.dexpi.project import project
+    from schemantics_skills.dexpi.project import project
 
     again = project(
         out.read_bytes(),
