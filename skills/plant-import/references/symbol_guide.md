@@ -50,7 +50,8 @@ This guide maps common P&ID symbols (ISO 10628, ISA and typical company practice
 | Valve with an impulse line and no controller | `pressure_regulator` |
 | Dish or curved line across the pipe, "RD" | `rupture_disc` |
 | Y-shape or basket on the line | `strainer` |
-| Trapezoid / cone on the line, "6x4" | `reducer` |
+| Trapezoid / cone on the line, "6x4" | `reducer` (put "6x4" in `size`) |
+| Short line or flag across the pipe with a piping class on each side ("A1 \| B2") | a `spec_break` in `annotations`, not a component |
 | Figure-8 shape | `spectacle_blind`; a single plate is `blind` |
 | Wavy section, "hose" | `flexible_hose`; a bellows is `expansion_joint` |
 | Small circle with window marks | `sight_glass` |

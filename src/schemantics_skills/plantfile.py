@@ -223,6 +223,54 @@ def to_plantfile(
     }
 
 
+def drop_rejected(pf: dict) -> tuple[list[str], int]:
+    """Take rejected objects out of a plantfile, as a review in Schemantics does: the format has no `rejected`, and a
+    file holding one is refused. Their parts (nozzles) and the connections that end on them go too, and references to
+    them. Returns (the rejected tags, how many connections went)."""
+    rejected = [o for o in pf["objects"] if o["status"] == "rejected"]
+    if not rejected:
+        return [], 0
+    gone, size = {o["id"] for o in rejected}, 0
+    while len(gone) != size:  # parts of parts
+        size = len(gone)
+        gone |= {o["id"] for o in pf["objects"] if o.get("parent") in gone}
+
+    def points_at(target: str | None) -> bool:
+        return (target or "").partition("#")[0] in gone
+
+    pf["objects"] = [o for o in pf["objects"] if o["id"] not in gone]
+    kept = [
+        c
+        for c in pf["connections"]
+        if not (
+            points_at(c.get("parent")) or any(points_at((c.get(side) or {}).get("object")) for side in ("from", "to"))
+        )
+    ]
+    dropped, pf["connections"] = len(pf["connections"]) - len(kept), kept
+    for o in pf["objects"]:
+        if "references" in o:
+            refs = {k: [t for t in v if not points_at(t)] for k, v in o["references"].items()}
+            o["references"] = {k: v for k, v in refs.items() if v}
+            if not o["references"]:
+                del o["references"]
+    return [_local_tag(o) or o["id"] for o in rejected], dropped
+
+
+def missing_items(pf: dict, sheet: dict) -> list[dict]:
+    """Items of the drawing that the plantfile doesn't have: rejecting an item in Schemantics deletes it there. An
+    item added to the plant after the export looks the same, so these are listed for an engineer, never removed."""
+    from .dexpi.graphics.fresh import _ident
+    from .dexpi.ids import mint_dexpi_id
+
+    there = {o.get("dexpi_id") for o in pf.get("objects") or []}
+    return [
+        i
+        for i in sheet.get("items") or []
+        if (i.get("provenance") or {}).get("review") != "rejected"  # our own export leaves these out
+        and _ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], i["uid"])) not in there
+    ]
+
+
 # ---------- text, in Schemantics's own layout (double-quoted strings, block style, indentless lists) ----------
 
 

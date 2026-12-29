@@ -73,11 +73,10 @@ def test_check_finds_no_errors_on_the_real_sheet(root, capsys):
         "missing_tag",
         "unpaired_offpage",
         "no_signals_read",
-        "no_line_sizes_read",
     }
-    assert {"unconfirmed", "no_signals_read", "no_line_sizes_read"} <= warned  # signals and sizes weren't read
+    assert {"unconfirmed", "no_signals_read"} <= warned  # signals weren't read; sizes come from the line numbers
     (cov,) = [p for p in data["problems"] if p["rule"] == "read_coverage"]
-    assert "102 instruments, 3 valves, 8 lines (0 with a size), 0 signal lines" in cov["message"]
+    assert "102 instruments, 3 valves, 8 lines (6 with a size), 0 signal lines" in cov["message"]
 
 
 def test_rev1_change_on_the_real_sheet(root, capsys):

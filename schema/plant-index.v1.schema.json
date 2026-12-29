@@ -31,7 +31,7 @@
       "properties": {"default_export": {"enum": ["1.4", "2.0.1"], "default": "2.0.1"}}
     },
     "tag_format": {
-      "description": "The plant's own tag rules. Each kind lists regular expressions; a tag must fully match one of them. Kinds left out are not checked.",
+      "description": "The plant's own tag rules. Each kind lists regular expressions; a tag must fully match one of them. Kinds left out are not checked. A line format may name its parts, (?P<size>…), (?P<service>…), (?P<number>…), (?P<class>…); the pipe's size, service and piping class are then read from its number. Without one, size-service-number-class is read.",
       "type": "object", "additionalProperties": false,
       "properties": {
         "equipment": {"$ref": "#/$defs/patterns"},
