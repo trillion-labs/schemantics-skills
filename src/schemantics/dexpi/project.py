@@ -6,6 +6,7 @@ import datetime as dt
 import re
 
 from ..model.ulid import new_uid
+from ..strings import say
 from .classes import is_a
 from .geometry import owner_bboxes, read_sheet
 from .xml import components, data_str, index_ids, local, package, parse, refs
@@ -27,6 +28,17 @@ def check_version(root) -> None:
     found = m.group(1) if m else "unknown"
     if found != "2.0.1":
         raise WrongDexpiVersion(f"This file is DEXPI {found}; only 2.0.1 is supported for now.")
+
+
+class NotDrawable(ValueError):
+    """A DEXPI file with nothing to show: it holds plant data without a drawing, or a drawing without plant items."""
+
+
+def check_drawable(root) -> None:
+    if not any(o.get("type") == "Plant/PlantModel" for o in root.iter("Object")):
+        raise NotDrawable(say("no_plant_items"))
+    if not any(o.get("type") == "Core/Diagram.Diagram" for o in root.iter("Object")) or not read_sheet(root).primitives:
+        raise NotDrawable(say("no_drawing"))
 
 
 class _Ids:

@@ -477,7 +477,7 @@ def _handler(srv_ref: list[Server]):
                 return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
             try:
                 from .commands.dexpi_cmds import DrawingExists, import_dexpi
-                from .dexpi.project import WrongDexpiVersion
+                from .dexpi.project import NotDrawable, WrongDexpiVersion
 
                 try:
                     done = import_dexpi(
@@ -489,7 +489,7 @@ def _handler(srv_ref: list[Server]):
                     )
                 except DrawingExists as e:
                     return self._json({"message": say("drawing_exists", sheet=e.drawing)}, HTTPStatus.CONFLICT)
-                except WrongDexpiVersion as e:
+                except (WrongDexpiVersion, NotDrawable) as e:
                     return self._json({"message": str(e)}, HTTPStatus.UNPROCESSABLE_ENTITY)
                 except Exception as e:
                     status = (
