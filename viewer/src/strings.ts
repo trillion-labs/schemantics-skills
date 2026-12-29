@@ -143,6 +143,8 @@ export const S = {
   reviewTagPlaceholder: "Tag, like PT-130",
   reviewSaveConfirm: "Save and confirm",
   reviewReadWith: (p: string) => `read with ${p} confidence`,
+  subsystemNamed: (label: string, colour: string) => `Subsystem ${label} (${colour})`,
+  subsystemColourOnly: (colour: string) => `In the ${colour} marked area`,
   reviewThisArea: "This area",
   reviewReviewed: "Reviewed",
   reviewUnreadable: "Unreadable",

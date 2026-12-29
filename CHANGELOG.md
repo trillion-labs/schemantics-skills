@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Marked subsystems.** Coloured areas drawn on a print (for example one colour per commissioning subsystem) are found when the drawing is rendered. Each item inside one is imported with that subsystem's colour and the label written next to it; Check says how many items are in marked subsystems and how many in none, and the item card in review shows it.
 - **Valves on no line.** A valve or fitting drawn on no pipe (a root valve, a future stub) now imports; Check warns `not_on_line` and names it by tag, printed name or type, never an internal id. Before, the import was refused.
 - A line end written as `{"item": id}` in a page extraction imports like a plain id instead of failing.
 - **Small text on scans.** Text size is now measured on the scan itself, not only on a small preview, so pages with small text (for example several drawings placed on one page) are rendered larger, up to 16000 px, and render says when a page has small text. Before, such a page could stay at its original size with text a few pixels tall.
