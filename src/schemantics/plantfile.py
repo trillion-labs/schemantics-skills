@@ -256,6 +256,21 @@ def drop_rejected(pf: dict) -> tuple[list[str], int]:
     return [_local_tag(o) or o["id"] for o in rejected], dropped
 
 
+def missing_items(pf: dict, sheet: dict) -> list[dict]:
+    """Items of the drawing that the plantfile doesn't have: rejecting an item in Schemantics deletes it there. An
+    item added to the plant after the export looks the same, so these are listed for an engineer, never removed."""
+    from .dexpi.graphics.fresh import _ident
+    from .dexpi.ids import mint_dexpi_id
+
+    there = {o.get("dexpi_id") for o in pf.get("objects") or []}
+    return [
+        i
+        for i in sheet.get("items") or []
+        if (i.get("provenance") or {}).get("review") != "rejected"  # our own export leaves these out
+        and _ident(i.get("dexpi_id") or mint_dexpi_id(i["class"], i["uid"])) not in there
+    ]
+
+
 # ---------- text, in Schemantics's own layout (double-quoted strings, block style, indentless lists) ----------
 
 

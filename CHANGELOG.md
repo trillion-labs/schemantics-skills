@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Items deleted in Schemantics no longer go unnoticed.** `schemantics import-plantfile` lists the drawing's items that are not in the file, so an engineer can decide which to remove. Nothing is removed by the import.
 - **Fixed: a plant file with rejected items was refused by Schemantics.** `schemantics export --format plantfile` now leaves rejected items out, with their nozzles and the pipe connections that ended on them, and says which. The plant itself is unchanged.
 - **Size and piping class along a pipe.** Check warns when connected pipes change class with no spec break marked, when a valve is larger than its pipe, when a reducer's sizes don't match the pipes beside it, and when a branch is larger than the pipe it comes off. Sizes in inches and DN are compared; missing or unclear ones are skipped. Spec-break markers are now read from DEXPI files and scans.
 - **Size, service and class from line numbers.** A line numbered `8"-GNL-3-BB` now gets size 8", service GNL and class BB on import, unless the drawing gives them itself. A plant with another form names the parts once with `schemantics change tag-format line`, and its lines are read again. Check notes `line_number_format` list numbers that can't be read, often misreads on a scan.
