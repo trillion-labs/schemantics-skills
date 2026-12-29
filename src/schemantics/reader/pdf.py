@@ -243,6 +243,22 @@ def text_runs(pdf_path: str, page_no: int, rotation: int = 0) -> list[dict]:
 
 MARKER_CHROMA = 40  # max - min channel; black, grey and white ink stay below it
 MARKER_MIN_VALUE = 90  # darker than this is ink, whatever its tint
+MARKER_MIN_WIDTH = 9  # px; a marker stroke is broad, coloured CAD lines and text are thin
+
+
+def _broad_colour(rgb):
+    """Mask of coloured areas at least MARKER_MIN_WIDTH wide, grown a little to cover their rim."""
+    from PIL import Image, ImageChops, ImageFilter
+
+    r, g, b = rgb.split()
+    chroma = ImageChops.subtract(
+        ImageChops.lighter(ImageChops.lighter(r, g), b), ImageChops.darker(ImageChops.darker(r, g), b)
+    )
+    # Work at a third of the size: a 3x3 filter there spans MARKER_MIN_WIDTH px, and it is fast.
+    small = chroma.resize((max(1, rgb.width // 3), max(1, rgb.height // 3)), Image.BOX)
+    coloured = small.point(lambda v: 255 if v > MARKER_CHROMA else 0)
+    core = coloured.filter(ImageFilter.MinFilter(MARKER_MIN_WIDTH // 3))
+    return core.filter(ImageFilter.MaxFilter(MARKER_MIN_WIDTH // 3 + 2)).resize(rgb.size, Image.NEAREST)
 
 
 def drop_marker_colour(img, cell: int = 8):
@@ -253,7 +269,9 @@ def drop_marker_colour(img, cell: int = 8):
     by the local paper colour (the brightest value nearby), so a highlighted
     area turns back to white while text and lines under it keep their shape
     and darkness. What tint is left (the rim of a stroke) is whitened where it
-    is clearly coloured and not dark. Plain black-on-white drawings are unchanged.
+    is clearly coloured, not dark, and part of a broad stroke. Thin coloured
+    lines and text (red title blocks, blue CAD layers, pen redlines) are drawing
+    and stay. Plain black-on-white drawings are unchanged.
     """
     from PIL import Image, ImageChops, ImageFilter, ImageMath
 
@@ -271,5 +289,5 @@ def drop_marker_colour(img, cell: int = 8):
     tinted = ImageChops.subtract(hi, lo).point(lambda v: 255 if v > MARKER_CHROMA else 0)
     light = hi.point(lambda v: 255 if v > MARKER_MIN_VALUE else 0)
     grey = flat.convert("L")
-    grey.paste(255, mask=ImageChops.multiply(tinted, light))
+    grey.paste(255, mask=ImageChops.multiply(ImageChops.multiply(tinted, light), _broad_colour(rgb)))
     return grey
