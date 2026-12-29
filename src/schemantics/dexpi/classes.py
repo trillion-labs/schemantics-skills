@@ -32,6 +32,11 @@ def is_a(cls: str, target: str) -> bool:
     return bool(q) and metamodel().is_a(q, target)
 
 
+def on_pipe(cls: str) -> bool:
+    """Drawn on a pipe: a valve or fitting, or a marker where the pipe's class changes (a spec break)."""
+    return cls == "PropertyBreak" or is_a(cls, "Plant/Piping.PipingComponent")
+
+
 @lru_cache(maxsize=None)
 def class_kind_ok(cls: str, kind: str) -> bool:
     if cls in UNCLASSIFIED:
@@ -42,7 +47,7 @@ def class_kind_ok(cls: str, kind: str) -> bool:
     if kind == "equipment":
         return is_a(cls, "Plant/ProcessEquipment.TaggedPlantItem") or q.startswith("Plant/Equipment.")
     if kind == "piping_component":
-        return is_a(cls, "Plant/Piping.PipingComponent")
+        return on_pipe(cls)
     if kind == "instrument":
         return q.startswith("Plant/Instrumentation.") or is_a(cls, "Plant/Piping.InlineMeasuringElement")
     return False

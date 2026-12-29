@@ -16,6 +16,7 @@ from lxml import etree
 from schemantics._vendor.pidkg.validate import validate_bytes
 
 from ..model.diff import diff_plants
+from ..model.line_numbers import without_parsed
 from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
@@ -49,11 +50,13 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
         from .graphics.fresh import export_fresh  # scan sheets: built from scratch (Task 5)
 
         return export_fresh(sheet)
+    sheet = without_parsed(sheet)  # read from line numbers by us, not said by the file
     baseline = project(source, drawing_number=sheet["sheet"]["drawing_number"], existing=sheet)
     baseline["sheet"] = sheet["sheet"]  # title-block data lives in plant.yaml; only drawn objects are overlaid
+    kept = _keep_breaks(baseline, sheet)
     d = diff_plants(_single(baseline), _single(sheet))
     if not (any(d["added"].values()) or any(d["removed"].values()) or d["changed"]):
-        return ExportResult(source, [])
+        return ExportResult(source, kept)
     root = parse(source)
     ov = _Overlay(root, sheet, baseline)
     ov.apply(d)
@@ -61,7 +64,18 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
     result = validate_bytes(xml)
     if not result.ok:
         raise ExportInvalid([*result.xsd_errors, *result.model_errors])
-    return ExportResult(xml, ov.report)
+    return ExportResult(xml, kept + ov.report)
+
+
+def _keep_breaks(baseline: dict, sheet: dict) -> list[str]:
+    """Spec breaks in the file that the plant doesn't have stay in the file: a plant imported before they were read
+    never had them, so their absence doesn't mean someone removed them. Returns report lines."""
+    here = {i["uid"] for i in sheet["items"]}
+    gone = {i["uid"] for i in baseline["items"] if i["class"] == "PropertyBreak"} - here
+    baseline["items"] = [i for i in baseline["items"] if i["uid"] not in gone]
+    for line in baseline["lines"]:
+        line["path"] = [p for p in line["path"] if p not in gone]
+    return [f"kept from the original file: {len(gone)} spec break(s) that this plant doesn't have"] if gone else []
 
 
 class _Overlay:

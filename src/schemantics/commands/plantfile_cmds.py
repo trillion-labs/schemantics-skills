@@ -8,7 +8,7 @@ import yaml
 
 from ..change.ops import _edit
 from ..cli import register
-from ..plantfile import NotPlantfile, review_updates
+from ..plantfile import NotPlantfile, missing_items, review_updates
 from ..strings import say
 from .dexpi_cmds import find_sheet
 
@@ -35,6 +35,7 @@ def cmd_import_plantfile(args) -> int:
         rel = find_sheet(plant, args.drawing)
         updates, unplaced = review_updates(pf, plant.sheets[rel])
         report.update(drawing=plant.sheets[rel]["sheet"]["drawing_number"], updates=updates, unplaced=unplaced)
+        report["missing"] = missing_items(pf, plant.sheets[rel])
         for item, fields in updates:
             if "review" in fields:
                 item["provenance"] = {**(item.get("provenance") or {}), "review": fields["review"]}
@@ -57,4 +58,8 @@ def cmd_import_plantfile(args) -> int:
         print("  " + line)
     if report["unplaced"]:
         print(say("plantfile_unplaced", items=", ".join(report["unplaced"])))
+    if report["missing"]:
+        names = [i.get("tag") or i.get("name") or i["class"] for i in report["missing"]]
+        more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+        print(say("plantfile_missing", n=len(names), items=", ".join(names[:10]) + more))
     return 0
