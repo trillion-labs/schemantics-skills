@@ -223,6 +223,39 @@ def to_plantfile(
     }
 
 
+def drop_rejected(pf: dict) -> tuple[list[str], int]:
+    """Take rejected objects out of a plantfile, as a review in Schemantics does: the format has no `rejected`, and a
+    file holding one is refused. Their parts (nozzles) and the connections that end on them go too, and references to
+    them. Returns (the rejected tags, how many connections went)."""
+    rejected = [o for o in pf["objects"] if o["status"] == "rejected"]
+    if not rejected:
+        return [], 0
+    gone, size = {o["id"] for o in rejected}, 0
+    while len(gone) != size:  # parts of parts
+        size = len(gone)
+        gone |= {o["id"] for o in pf["objects"] if o.get("parent") in gone}
+
+    def points_at(target: str | None) -> bool:
+        return (target or "").partition("#")[0] in gone
+
+    pf["objects"] = [o for o in pf["objects"] if o["id"] not in gone]
+    kept = [
+        c
+        for c in pf["connections"]
+        if not (
+            points_at(c.get("parent")) or any(points_at((c.get(side) or {}).get("object")) for side in ("from", "to"))
+        )
+    ]
+    dropped, pf["connections"] = len(pf["connections"]) - len(kept), kept
+    for o in pf["objects"]:
+        if "references" in o:
+            refs = {k: [t for t in v if not points_at(t)] for k, v in o["references"].items()}
+            o["references"] = {k: v for k, v in refs.items() if v}
+            if not o["references"]:
+                del o["references"]
+    return [_local_tag(o) or o["id"] for o in rejected], dropped
+
+
 # ---------- text, in Schemantics's own layout (double-quoted strings, block style, indentless lists) ----------
 
 

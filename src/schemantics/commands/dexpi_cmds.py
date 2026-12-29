@@ -228,7 +228,7 @@ def cmd_export(args) -> int:
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     drawing = sheet["sheet"]["drawing_number"]
     if args.format == "plantfile":
-        from ..plantfile import dump_plantfile, to_plantfile
+        from ..plantfile import drop_rejected, dump_plantfile, to_plantfile
 
         plant_info, revision = _plantfile_header(plant, sheet, record, unsaved)
         pf = to_plantfile(
@@ -238,6 +238,15 @@ def cmd_export(args) -> int:
             revision=revision,
             statuses=_statuses(sheet),
         )
+        left_out, connections = drop_rejected(pf)
+        if left_out:
+            note = say(
+                "rejected_left_out",
+                n=len(left_out),
+                items=", ".join(map(normalize_tag, left_out)),
+                connections=connections,
+            )
+            result.report.append(note)
         Path(args.output).write_text(dump_plantfile(pf))
         print(say("exported_plantfile", sheet=drawing, file=args.output))
     else:

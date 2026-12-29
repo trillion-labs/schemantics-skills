@@ -125,3 +125,50 @@ def test_review_results_survive_the_next_export(scan_plant, tmp_path):
     pf = yaml.safe_load(again.read_text())
     assert obj(pf, "TK-100")["status"] == "confirmed"
     assert obj(pf, "P-101")["status"] == "proposed"
+
+
+def _reject(root, tag):
+    """Mark an item rejected, as a review brought back earlier would have."""
+    plant = Plant.load(root)
+    (rel,) = [r for r, s in plant.sheets.items() if any(i.get("tag") == tag for i in s["items"])]
+    sheet = yaml.safe_load((root / rel).read_text())
+    next(i for i in sheet["items"] if i.get("tag") == tag)["provenance"]["review"] = "rejected"
+    (root / rel).write_text(yaml.safe_dump(sheet, sort_keys=False, allow_unicode=True))
+
+
+def _ids_used(pf):
+    """Every object id the file points at."""
+    for o in pf["objects"] + pf["connections"]:
+        if o.get("parent"):
+            yield o["parent"]
+        for targets in (o.get("references") or {}).values():
+            yield from (t.partition("#")[0] for t in targets)
+        for side in ("from", "to"):
+            if o.get(side):
+                yield o[side]["object"]
+
+
+@pytest.mark.parametrize("tag", ["LT-200", "P-101"])  # an instrument, and equipment with nozzles and pipes
+def test_rejected_items_are_left_out_of_the_export(scan_plant, capsys, tag):
+    root, out = scan_plant
+    before = yaml.safe_load(out.read_text())
+    dangling = set(_ids_used(before)) - {o["id"] for o in before["objects"]}
+    _reject(root, tag)
+    capsys.readouterr()
+    assert main(["export", "PID-100", "-o", str(out), "--format", "plantfile", "--root", str(root)]) == 0
+    printed = capsys.readouterr().out
+    pf = yaml.safe_load(out.read_text())
+    assert {o["status"] for o in pf["objects"] + pf["connections"]} <= {"confirmed", "proposed"}
+    assert not [o for o in pf["objects"] if (o["tag"] or "").replace(" ", "-").startswith(tag)]  # nor its nozzles
+    assert obj(pf, "TK-100")
+    assert set(_ids_used(pf)) - {o["id"] for o in pf["objects"]} <= dangling  # nothing points at what is gone
+    assert "eft out" in printed and tag in printed
+    assert len(pf["connections"]) < len(before["connections"]) if tag == "P-101" else True
+    assert item(root, tag)["provenance"]["review"] == "rejected"  # the plant itself is unchanged
+
+
+def test_an_export_without_rejected_items_says_nothing_about_them(scan_plant, capsys):
+    root, out = scan_plant
+    capsys.readouterr()
+    main(["export", "PID-100", "-o", str(out), "--format", "plantfile", "--root", str(root)])
+    assert "eft out" not in capsys.readouterr().out

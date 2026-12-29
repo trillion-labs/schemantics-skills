@@ -25,6 +25,7 @@ agent_missing: "Claude Code was not found. Install it and sign in, then try agai
 agent_failed: "Claude stopped before finishing: {reason}"
 viewer_open: "Open: {url}"
 exported_plantfile: "Exported {sheet} to {file} as a Schemantics plant file (plantfile/0.1)."
+rejected_left_out: "left out {n} item(s) rejected in review ({items}) and {connections} pipe connection(s) that ended on them"
 not_plantfile: "This is not a Schemantics plant file (schema plantfile/0.1), so nothing was changed."
 plantfile_imported: "Brought {n} review result(s) from Schemantics onto {sheet}. They are unsaved until you save a revision."
 plantfile_unplaced: "Not added, because the file has no drawing positions for them; add them with a change: {items}"
