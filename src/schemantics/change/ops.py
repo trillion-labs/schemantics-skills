@@ -14,6 +14,7 @@ from typing import Callable
 from ..dexpi.graphics.symbols import default_size
 from ..model.changeset import ChangeSet
 from ..model.diff import diff_worktree
+from ..model.line_numbers import NAMES, fill_from_numbers, fill_line, set_by_hand
 from ..model.lock import plant_lock
 from ..model.plant import Plant, dump_yaml, tag_key
 from ..model.sources import check_sources
@@ -276,6 +277,10 @@ def set_attribute(root: Path, *, ref: str, key: str, value: str) -> dict:
         rel, t, obj = _locate(plant, ref)
         if (t == "line" and key in LINE_KEYS) or (t != "line" and key in ATTR_KEYS):
             obj[key] = value
+            if t == "line" and key == "line_number":
+                fill_line(obj, plant.index)
+            elif t == "line":
+                set_by_hand(obj, key)
         elif key.startswith("attributes."):
             obj.setdefault("attributes", {})[key.split(".", 1)[1]] = value
         else:
@@ -377,15 +382,19 @@ TAG_KINDS = ("equipment", "valve", "instrument", "line")
 
 
 def tag_format(root: Path, *, kind: str, patterns: list[str], clear: bool = False) -> str:
-    """Set (or clear) the plant's own tag rules for one kind, in plant.yaml. Returns a one-line summary."""
+    """Set (or clear) the plant's own tag rules for one kind, in plant.yaml. Returns a one-line summary.
+    A line format may name its parts, (?P<size>…), (?P<service>…), (?P<class>…): the lines are then read again."""
     root = Path(root)
     if not clear and not patterns:
         raise ChangeRefused("give at least one pattern, or --clear")
     for pat in patterns:
         try:
-            re.compile(pat)
+            named = re.compile(pat).groupindex
         except re.error as e:
             raise ChangeRefused(f"{pat!r} is not a valid pattern ({e})") from None
+        unknown = [n for n in named if n not in NAMES]
+        if kind == "line" and unknown:
+            raise ChangeRefused(f"a line format has no part called {unknown[0]}; use {', '.join(NAMES)}")
     with plant_lock(root):
         plant = Plant.load(root)
         formats = dict(plant.index.get("tag_format") or {})
@@ -397,6 +406,13 @@ def tag_format(root: Path, *, kind: str, patterns: list[str], clear: bool = Fals
             plant.index["tag_format"] = formats
         else:
             plant.index.pop("tag_format", None)
+        read = {rel: fill_from_numbers(s, plant.index) for rel, s in plant.sheets.items()} if kind == "line" else {}
         with ChangeSet(root) as cs:
             cs.write("plant.yaml", dump_yaml(plant.index).encode())
-    return f"{kind} tags: no format" if clear else f"{kind} tags must match {' or '.join(patterns)}"
+            for rel, n in read.items():
+                if n:
+                    cs.write(rel, dump_yaml(plant.sheets[rel]).encode())
+    summary = f"{kind} tags: no format" if clear else f"{kind} tags must match {' or '.join(patterns)}"
+    if any(read.values()):
+        summary += f"; size, service or class changed on {sum(read.values())} pipe(s)"
+    return summary
