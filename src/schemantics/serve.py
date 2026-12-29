@@ -29,7 +29,7 @@ from .dexpi.overlay import ExportInvalid, export_sheet
 from .errors import plain_message
 from .model.diff import diff_worktree, load_at_ref
 from .model.plant import Plant
-from .model.repo import NothingToUndo, revise, undo, unsaved_sheets
+from .model.repo import NewErrors, NothingToUndo, revise, undo, unsaved_sheets
 from .strings import say
 
 
@@ -636,7 +636,9 @@ def _handler(srv_ref: list[Server]):
             desc = (body.get("description") or "").strip() or "Change"
             names = {rel: s["sheet"]["drawing_number"] for rel, s in Plant.load(root).sheets.items()}
             try:
-                revs = revise(root, sheets, desc)
+                revs = revise(root, sheets, desc, accept=str(body.get("accept") or ""))
+            except NewErrors as e:
+                return self._json({"message": plain_message(e), "new_errors": e.errors}, HTTPStatus.CONFLICT)
             except Exception as e:  # review I8/I9: always answer with a sentence
                 return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})

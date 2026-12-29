@@ -416,3 +416,19 @@ def tag_format(root: Path, *, kind: str, patterns: list[str], clear: bool = Fals
     if any(read.values()):
         summary += f"; size, service or class changed on {sum(read.values())} pipe(s)"
     return summary
+
+
+def save_guardrail(root: Path, *, on: bool) -> str:
+    """Whether a revision with new errors needs a reason. On is the default, so only `off` is written down."""
+    root = Path(root)
+    with plant_lock(root):
+        plant = Plant.load(root)
+        if on:
+            plant.index.pop("save_guardrail", None)
+        else:
+            plant.index["save_guardrail"] = False
+        with ChangeSet(root) as cs:
+            cs.write("plant.yaml", dump_yaml(plant.index).encode())
+    if on:
+        return "save guardrail on: new errors need a reason before a revision is saved"
+    return "save guardrail off: revisions are saved even with new errors"

@@ -165,6 +165,9 @@ def revision_line(rev: dict, unsaved: bool = False) -> str:
         parts.append(f"installed {rev['installed_date']}{who}")
     if rev.get("verified_by"):
         parts.append(f"verified by {rev['verified_by']}")
+    if accepted := rev.get("accepted_errors"):
+        n = len(accepted["errors"])
+        parts.append(say("accepted_errors", n=n, errors="error" if n == 1 else "errors", reason=accepted["reason"]))
     return "; ".join(parts)
 
 

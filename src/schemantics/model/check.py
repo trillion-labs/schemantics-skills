@@ -10,8 +10,11 @@ not on the drawing).
 from __future__ import annotations
 
 import re
+import subprocess
+from pathlib import Path
 
 from .continuity import continuity
+from .diff import load_at_ref
 from .line_numbers import number_parts
 from .plant import Plant, tag_key
 
@@ -481,6 +484,14 @@ def check_change(before: Plant, after: Plant) -> list[dict]:
                     _problem("loop_broken", "error", dn, lp["uid"], lp["name"], f"Loop {lp['name']} lost {what}")
                 )
     return out
+
+
+def check_since_saved(root: Path, plant: Plant) -> list[dict]:
+    """Every problem in the plant as it is now, each marked `new` when the last revision didn't have it."""
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True).returncode == 0
+    saved = load_at_ref(root, "HEAD") if has_head else None
+    now = check_plant(plant) + (check_change(saved, plant) if saved else [])
+    return mark_new(now, check_plant(saved) if saved else [])
 
 
 def _final_elements_from(start: str, trips: list[dict], items: dict) -> set[str]:

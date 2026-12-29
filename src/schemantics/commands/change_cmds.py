@@ -69,7 +69,11 @@ def _cfg(p):
     f.add_argument("tag_kind", choices=list(ops.TAG_KINDS))
     f.add_argument("patterns", nargs="*", help="regular expressions; a tag must fully match one")
     f.add_argument("--clear", action="store_true", help="stop checking this kind")
-    for sp in (a, i, r, s, t, m, c, ma, ua, f):
+    g = sub.add_parser(
+        "save-guardrail", help="whether saving a revision with new errors needs a reason (on by default)"
+    )
+    g.add_argument("state", choices=["on", "off"])
+    for sp in (a, i, r, s, t, m, c, ma, ua, f, g):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
@@ -120,6 +124,9 @@ def cmd_change(args) -> int:
         elif args.op == "tag-format":
             summary = ops.tag_format(root, kind=args.tag_kind, patterns=args.patterns, clear=args.clear)
             print(say("changed", summary=summary))
+            return 0
+        elif args.op == "save-guardrail":
+            print(say("changed", summary=ops.save_guardrail(root, on=args.state == "on")))
             return 0
         elif args.op in ("mark-area", "unmark-area"):
             summary = (
