@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boxFromDrag, nextToReview, reviewItems, reviewProgress, unionArea } from "./review";
+import { boxFromDrag, nextToReview, reviewItems, reviewProgress, subsystemText, unionArea } from "./review";
+import { itemMenu } from "./reviewPanel";
 
 const item = (uid: string, conf: number | undefined, extra: any = {}) => ({
   uid, kind: "instrument", class: "ProcessInstrumentationFunction", tag: uid.toUpperCase(),
@@ -17,6 +18,22 @@ describe("reviewItems", () => {
     expect(reviewItems(sheet).map((i) => [i.uid, i.confirmed])).toEqual([["c", false], ["a", true]]);
   });
   it("an empty sheet has nothing to review", () => expect(reviewItems({})).toEqual([]));
+  it("carries the marked subsystem an item sits in", () => {
+    const a = { ...item("a", 0.9), subsystem: { label: "SS-01 Feed", colour: "green" } };
+    expect(reviewItems({ items: [a, item("b", 0.8)] }).map((i) => i.subsystem)).toEqual([undefined, { label: "SS-01 Feed", colour: "green" }]);
+  });
+});
+
+describe("subsystem on the item card", () => {
+  it("names the subsystem, or its colour when no label was read", () => {
+    expect(subsystemText({ label: "SS-01 Feed", colour: "green" })).toBe("Subsystem SS-01 Feed (green)");
+    expect(subsystemText({ colour: "pink" })).toBe("In the pink marked area");
+    expect(subsystemText(undefined)).toBe("");
+  });
+  it("shows it when an item is clicked", () => {
+    const [i] = reviewItems({ items: [{ ...item("a", 0.9), subsystem: { label: "SS-01 Feed", colour: "green" } }] });
+    expect(itemMenu(i)).toContain("Subsystem SS-01 Feed (green)");
+  });
 });
 
 describe("nextToReview", () => {
