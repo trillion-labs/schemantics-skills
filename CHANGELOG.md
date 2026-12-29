@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **DEXPI files without a drawing.** Importing a DEXPI file that holds only plant data now says so and what to do, instead of "Something went wrong". A file with an empty drawing is refused too; before, all its items landed in one corner.
 - The Python package is now `schemantics-skills` (module `schemantics_skills`), so it can sit beside another package named `schemantics`. The `schemantics` command and plant folders work as before.
 - **Notes and marks kept.** Spec breaks, tie-in boxes, set points, note references, the notes block, tables, the border and stamps are read into the page, kept on the sheet, counted by Check and drawn in the SVG, DEXPI and CAD exports (CAD layer `ANNOTATIONS`). One that belongs to an item not on the sheet is a Check warning.
 - **Drawings from a scan carry their text.** The exported DEXPI file now holds tags, line numbers along their pipes, size and name labels for untagged valves, and off-page connectors (a box with the other drawing's number, the name beside it), so other DEXPI tools show them too. Labels go in the first free spot round their symbol, so a dense row of tags no longer overlaps. The SVG view and DXF draw this text from the file, once.

@@ -493,6 +493,9 @@ def test_import_button_imports_a_dexpi_file(tmp_path):
         assert again.status == 409 and "already in this plant" in json.loads(again.read())["message"]
         bad = upload(srv, "/api/import", b"not xml at all", {"X-Filename": "x.xml", "X-Unit": "u"})
         assert bad.status == 422 and "not a DEXPI file" in json.loads(bad.read())["message"]
+        no_drawing = REF.read_bytes().replace(b'"Core/Diagram.Diagram"', b'"Core/Diagram.Other"')
+        bad = upload(srv, "/api/import", no_drawing, {"X-Filename": "x.xml", "X-Unit": "u"})
+        assert bad.status == 422 and "has no drawing in it" in json.loads(bad.read())["message"]
         assert len(Plant.load(root).sheets) == 1
         assert upload(srv, "/api/import", REF.read_bytes(), {"X-Unit": "u"}, cookie=False).status == 403
     finally:
