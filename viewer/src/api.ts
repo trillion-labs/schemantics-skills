@@ -8,6 +8,7 @@ export type PlantData = {
   drawings: Record<string, string>;
   unsaved: string[];
   names?: Record<string, string>;
+  removed_from?: Record<string, string>;
   removed?: { uid: string; name: string; kind?: string; class?: string; sheet?: string }[];
 };
 

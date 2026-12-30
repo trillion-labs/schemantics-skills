@@ -91,3 +91,14 @@ describe("saving with new errors (save guardrail)", () => {
     expect(card.textContent).toContain("The trip is gone");
   });
 });
+
+describe("names of changed things", () => {
+  it("uses the name the server gives, for a signal still on the drawing and for one that is gone", () => {
+    const named: any = {
+      sheets: { S: { items: [], lines: [], signals: [{ uid: "SIG" }] } },
+      names: { SIG: "Signal PI-1 → HV-2", LOOP: "Loop L-1", GONE: "Signal HS-1 → HV-2" },
+      diff: { added: { signals: [{ uid: "SIG" }] }, removed: { signals: [{ uid: "GONE" }] }, changed: [{ uid: "LOOP", type: "loop", fields: { members: [1, 2] } }] },
+    };
+    expect(changeLines(named).map((l) => l.name)).toEqual(["Signal PI-1 → HV-2", "Loop L-1", "Signal HS-1 → HV-2"]);
+  });
+});
