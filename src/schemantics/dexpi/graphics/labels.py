@@ -134,7 +134,7 @@ def plan_labels(geo: Sheet, owners: dict[str, str], sheet: dict) -> list[dict]:
         place(uid, number, SMALL_MM, spots, "line_number")
 
     # off-page connectors: a box with the other sheet's number, the name beside it
-    ends = {(ln["to"].get("connector") or ln["from"].get("connector")): uid for uid, ln in lines.items()}
+    ends = {ln[e]["connector"]: uid for uid, ln in lines.items() for e in ("from", "to") if ln[e].get("connector")}
     for c in sheet.get("connectors") or []:
         bbox = (c.get("position") or {}).get("bbox")
         uid = ends.get(c["uid"])

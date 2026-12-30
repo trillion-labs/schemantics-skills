@@ -76,6 +76,27 @@ def test_off_page_connector_is_a_box_with_the_other_sheet(page):
     assert boxes
 
 
+def test_a_line_that_comes_from_one_sheet_and_goes_to_another_shows_both(page):
+    sheet = from_pidkg(None, page, drawing_rel="drawings/mini.pdf")
+    line = next(ln for ln in sheet["lines"] if "connector" in ln["to"])
+    outlet = next(c for c in sheet["connectors"] if c["uid"] == line["to"]["connector"])
+    inlet = copy.deepcopy(outlet)
+    inlet |= {"uid": "01MB0000000000000000INLET0", "other_sheet": "PID-099", "name": "Feed from storage"}
+    inlet["position"]["bbox"] = [0.02, 0.45, 0.08, 0.48]
+    inlet.pop("dexpi_id", None)
+    sheet["connectors"].append(inlet)
+    line["from"] = {"connector": inlet["uid"]}
+
+    texts, geo, owners = _texts(sheet)
+    of_line = [t for t, uid, _ in texts if uid == line["uid"]]
+    for text in ("PID-099", "Feed from storage", outlet["other_sheet"]):
+        assert of_line.count(text) == 1, text
+    boxes = [p for p in geo.primitives if p.kind == "polyline" and p.closed and owners.get(p.owner) == line["uid"]]
+    x0, _, x1, _ = inlet["position"]["bbox"]
+    left = [b for b in boxes if x0 - 0.01 <= geo.normalize(*b.points[0])[0] <= x1 + 0.01]
+    assert len(boxes) == 2 and len(left) == 1  # one at each end
+
+
 def test_labels_on_a_dense_row_do_not_overlap(page):
     p = copy.deepcopy(page)
     for k in range(6):
