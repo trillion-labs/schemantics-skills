@@ -168,6 +168,27 @@ class Boundary(_Item):
     )
 
 
+ANNOTATION_KINDS = ("spec_break", "tie_in", "set_point", "note_ref", "notes_block", "table", "border", "stamp", "other")
+
+
+class Annotation(_Strict):
+    """Text and boxes on the page that are not plant items: spec breaks, tie-in boxes, set points, note references,
+    the notes block, tables, the border and stamps."""
+
+    id: str = Field(description="Unique within the page.")
+    kind: Literal[ANNOTATION_KINDS]  # type: ignore[valid-type]
+    text: Optional[str] = Field(None, description="Text exactly as printed; lines separated by \\n.")
+    bbox: BBox
+    rotation: Optional[float] = Field(None, description="Clockwise degrees the text is turned on the upright page.")
+    attached_to: Optional[str] = Field(None, description="id of the item or line it belongs to, e.g. a set point.")
+    confidence: float = Field(0.85, ge=0.0, le=1.0)
+
+    @field_validator("bbox")
+    @classmethod
+    def _bbox_ok(cls, v: BBox) -> BBox:
+        return _check_bbox(v)
+
+
 class SheetInfo(_Strict):
     drawing_number: Optional[str] = None
     title: Optional[str] = None
@@ -191,6 +212,7 @@ class PageExtraction(_Strict):
     signals: list[Signal] = Field(default_factory=list)
     off_page_connectors: list[OffPageConnector] = Field(default_factory=list)
     boundaries: list[Boundary] = Field(default_factory=list)
+    annotations: list[Annotation] = Field(default_factory=list)
     tiles_reviewed: list[str] = Field(default_factory=list)
     unreadable: list[str] = Field(default_factory=list, description="Things seen but not legible.")
 

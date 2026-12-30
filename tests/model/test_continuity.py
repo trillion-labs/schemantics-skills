@@ -30,9 +30,11 @@ def pipe(n, frm, to, path=(), size=None, spec=None):
     return {**out, **({"size": size} if size else {}), **({"spec": spec} if spec else {})}
 
 
-def found(items, lines):
+def found(items, lines, annotations=None):
     s = copy.deepcopy(minimal_sheet())
     s["items"], s["lines"] = items, lines
+    if annotations:
+        s["annotations"] = annotations
     s["boundaries"] = [{"uid": e, "name": "EDGE", "direction": "sink"} for e in ENDS]
     plant = Plant(
         index={
@@ -74,6 +76,25 @@ def test_a_marked_class_change_is_fine():
 def test_a_marker_for_something_else_does_not_count():
     assert two_pipes("A1", "B2", "PropertyBreak", attributes={"breaks": "InsulationBreak"}) != []
     assert two_pipes("A1", "B2", "PropertyBreak", attributes={"breaks": "PipingClassBreak, InsulationBreak"}) == []
+
+
+@pytest.mark.parametrize(
+    "kind,on,marked",
+    [
+        ("spec_break", 30, True),  # on one of the two pipes
+        ("spec_break", 20, True),  # on the valve between them
+        ("spec_break", 32, False),  # on another pipe
+        ("spec_break", None, False),  # not known where it belongs
+        ("note_ref", 30, False),
+    ],
+)
+def test_a_spec_break_kept_as_a_note_counts_where_it_is_attached(kind, on, marked):
+    note = {"uid": U(50), "kind": kind, "text": "A1 / B2", "bbox": [0.4, 0.3, 0.45, 0.32]}
+    if on:
+        note["attached_to"] = U(on)
+    lines = [pipe(30, A, U(20), [20], spec="A1"), pipe(31, U(20), B, spec="B2"), pipe(32, A, C, spec="A1")]
+    got = found([item(20, "GateValve")], lines, [note])
+    assert got == ([] if marked else [("class_break_unmarked", U(20))])
 
 
 def test_a_class_change_at_a_branch():

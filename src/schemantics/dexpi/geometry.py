@@ -103,7 +103,9 @@ def read_sheet(root) -> Sheet:
         owner = _owner(o)
         n0 = len(sheet.primitives)
         if t == "PolyLine" and not _inside_shape(o):
-            sheet.primitives.append(Primitive("polyline", data_points(o, "Points"), owner))
+            pts = data_points(o, "Points")
+            closed = len(pts) > 3 and pts[0] == pts[-1]
+            sheet.primitives.append(Primitive("polyline", pts[:-1] if closed else pts, owner, closed=closed))
         elif t in ("Ellipse", "EllipseArc") and not _inside_shape(o):
             c = data_points(o, "Center")[0]
             rx, ry = data_float(o, "HorizontalSemiAxis"), data_float(o, "VerticalSemiAxis")
@@ -152,7 +154,23 @@ def read_sheet(root) -> Sheet:
         if len(sheet.primitives) > n0 and _in_label(o):
             for prim in sheet.primitives[n0:]:
                 prim.extra["label"] = True
+        if len(sheet.primitives) > n0 and _in_annotation(o):
+            for prim in sheet.primitives[n0:]:
+                prim.extra["annotation"] = True
     return sheet
+
+
+ANNOTATION_GROUP = "Annotation_"  # id prefix of the drawing group holding one annotation (fresh.py)
+
+
+def _in_annotation(el) -> bool:
+    """Inside a group that holds a note, set point, table or the border rather than an item's drawing."""
+    p = el.getparent()
+    while p is not None:
+        if p.tag == "Object" and (p.get("id") or "").startswith(ANNOTATION_GROUP):
+            return True
+        p = p.getparent()
+    return False
 
 
 def _in_label(el) -> bool:
@@ -177,7 +195,12 @@ def owner_bboxes(sheet: Sheet, include_text: bool = False) -> dict[str, list[flo
     """Normalized [x0, y0, x1, y1] per represented plant object."""
     acc: dict[str, list[float]] = {}
     for p in sheet.primitives:
-        if p.owner is None or (p.kind == "text" and not include_text) or p.extra.get("label"):
+        if (
+            p.owner is None
+            or (p.kind == "text" and not include_text)
+            or p.extra.get("label")
+            or p.extra.get("annotation")
+        ):
             continue
         for x, y in p.points:
             nx, ny = sheet.normalize(x, y)

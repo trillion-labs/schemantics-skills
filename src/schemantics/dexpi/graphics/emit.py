@@ -85,7 +85,9 @@ def to_mm(nx: float, ny: float, extent=(0.0, 0.0) + SHEET_MM) -> tuple[float, fl
     return x0 + nx * (x1 - x0), y0 + ny * (y1 - y0)
 
 
-def text_object(value: str, x: float, y: float, size: float, represents: str, attributes: tuple[str, ...]):
+def text_object(
+    value: str, x: float, y: float, size: float, represents: str, attributes: tuple[str, ...], rotation: float = 0.0
+):
     """A centred Core/Diagram.Text that shows attributes of `represents`, written like the DEXPI reference P&ID's
     instrument labels (the Text string is what is shown; the template says which attributes it comes from)."""
     o = etree.Element("Object", type="Core/Diagram.Text")
@@ -99,7 +101,7 @@ def text_object(value: str, x: float, y: float, size: float, represents: str, at
     etree.SubElement(font, "String").text = "Calibri"
     pos = etree.SubElement(o, "Data", property="Position")
     pos.append(point(x, y))
-    data(o, "Rotation", double(0))
+    data(o, "Rotation", double(rotation))
     data(o, "Size", double(size))
     tpl = etree.SubElement(o, "Components", property="Template")
     tt = etree.SubElement(tpl, "Object", type="Core/Diagram.TextTemplate")
