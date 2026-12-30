@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fixed: an export could replace the original drawing.** Every file an export writes is now checked first. If one would land on a file of the plant, including the drawings folder, nothing is written.
 - **Fixed: changed signals and loops showed as internal codes.** The viewer and the change commands now name them, for example "Signal HS4750.01 → HV4750.01" and "Loop L-4750.01". A removed signal now shows in the viewer's changes, and can be saved when it is the only one.
 - **Fixed: a DEXPI drawing could not be exported after removing a valve or other item on a pipe.** The export now closes the gap: the pipes on its two sides become one, in the data and as drawn, and a valve's actuator goes with it.
 - **New errors need a reason before saving.** `schemantics revise` refuses to save a change that adds errors since the last revision and lists them. `--accept "<reason>"` saves anyway; the reason and the errors stay with the revision and show in the export report. The viewer lists the errors in the side panel with a box for the reason. `schemantics change save-guardrail off` switches this off for a plant.
