@@ -296,6 +296,16 @@ test("a save with new errors asks for a reason in the side panel", async ({ page
     await expect(page.locator("#right table")).toContainText("Saved with 2 new errors accepted: The new valve comes next week");
     await page.locator("[data-rev='2']").click();
     await expect(page.getByTestId("accepted-errors")).toContainText("The new valve comes next week");
+
+    // a removed signal is a change of its own: it is named, listed and can be saved
+    await page.getByRole("button", { name: "Back to current drawing" }).click();
+    const index = JSON.parse(execFileSync("uv", ["run", "--quiet", "--project", REPO, "python", "-c",
+      "import json, sys; from pathlib import Path; from schemantics.model.plant import Plant; " +
+      "print(json.dumps([s['uid'] for x in Plant.load(Path(sys.argv[1])).sheets.values() for s in x['signals']]))", plant]).toString());
+    cli("change", "remove", index[0]);
+    await expect(page.getByTestId("changes").locator("li")).toHaveCount(1);
+    await expect(page.getByTestId("changes")).toContainText(/Removed\s*Signal .+ → .+/);
+    await expect(page.getByRole("button", { name: "Save as revision" })).toBeEnabled();
   } finally {
     view.kill();
   }

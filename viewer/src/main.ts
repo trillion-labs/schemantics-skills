@@ -24,8 +24,7 @@ let current = "";
 /** Unsaved changes on the sheet being shown (the server's diff covers the whole plant). */
 function sheetDiff(): any {
   if (!data || !data.sheets[current]) return { added: {}, changed: [], removed: {} };
-  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
-  return diffForSheet(data.diff, data.sheets[current], current, removedSheet);
+  return diffForSheet(data.diff, data.sheets[current], current, data.removed_from);
 }
 /** The new errors that stopped the last save, and the change they were found in. */
 let refused: { errors: Problem[]; change: string } | null = null;
@@ -270,9 +269,8 @@ function render(keepView = false) {
   const rev = latestRev(sheet);
   pill.textContent = revView ? S.viewing(revView.rev) : changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
   pill.className = "pill " + (revView ? "" : changes.length ? "rev" : "live");
-  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
   const unsavedBySheet = Object.fromEntries(
-    Object.entries(data.sheets).map(([uid, s]) => [uid, changeLines(data!, diffForSheet(data!.diff, s, uid, removedSheet)).length]),
+    Object.entries(data.sheets).map(([uid, s]) => [uid, changeLines(data!, diffForSheet(data!.diff, s, uid, data!.removed_from)).length]),
   );
   renderLeft($("left"), data, current, changes, viewing, unsavedBySheet);
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
@@ -294,8 +292,7 @@ function render(keepView = false) {
       playRun = runPlay(revView ? revView.sheet : sheet, scenario);
       renderPlayPanel($("right"), revView ? revView.sheet : sheet, playRun, scenario.trips || [], compare);
     } else if (revView) {
-      const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
-      renderRevisionPanel($("right"), data!, current, revView, changeLines(data!, revView.diff, names));
+      renderRevisionPanel($("right"), data!, current, revView, changeLines(data!, revView.diff, revView.names));
     } else {
       if (refused?.change !== changeKey()) refused = null; // the change moved on: the list may no longer hold
       renderRight($("right"), data!, current, changes, refused?.errors);

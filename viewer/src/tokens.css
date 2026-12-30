@@ -99,7 +99,8 @@ td{padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
 .field:focus{outline:2px solid var(--blue);outline-offset:-1px}
 @media (max-width:680px){.crumb{display:none}}
 .status{white-space:nowrap;min-width:0}
-.status>span{flex:none}
+.status>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.status>.work,.status button{flex:none}
 .status .mono{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .nowrap{white-space:nowrap}
 .status .msg{overflow:hidden;text-overflow:ellipsis}
@@ -129,7 +130,7 @@ td{padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
 .left{grid-column:1}.center{grid-column:2}.right{grid-column:3}
 .app>*{grid-row:1}
 .chg li{align-items:center}
-.chg .what{flex:1;min-width:0}
+.chg .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .chg .locate{padding:2px 8px;font-size:12px;flex:none}
 @keyframes flash{0%,100%{opacity:1}50%{opacity:.25}}
 #inner .flash{animation:flash .4s ease-in-out 4}
