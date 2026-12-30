@@ -103,7 +103,9 @@ def read_sheet(root) -> Sheet:
         owner = _owner(o)
         n0 = len(sheet.primitives)
         if t == "PolyLine" and not _inside_shape(o):
-            sheet.primitives.append(Primitive("polyline", data_points(o, "Points"), owner))
+            pts = data_points(o, "Points")
+            closed = len(pts) > 3 and pts[0] == pts[-1]
+            sheet.primitives.append(Primitive("polyline", pts[:-1] if closed else pts, owner, closed=closed))
         elif t in ("Ellipse", "EllipseArc") and not _inside_shape(o):
             c = data_points(o, "Center")[0]
             rx, ry = data_float(o, "HorizontalSemiAxis"), data_float(o, "VerticalSemiAxis")
