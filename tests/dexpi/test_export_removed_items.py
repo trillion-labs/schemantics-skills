@@ -1,6 +1,7 @@
 """Removing an item that sits on a pipe: the exported DEXPI file is valid, and the pipe runs straight through."""
 
 import contextlib
+import copy
 import io
 from pathlib import Path
 
@@ -11,10 +12,12 @@ from schemantics.change import ops
 from schemantics.cli import main
 from schemantics.dexpi.overlay import export_sheet
 from schemantics.dexpi.project import project
+from schemantics.dexpi.remove import remove_from_pipe
 from schemantics.dexpi.xml import data_points, index_ids, parse, refs
 from schemantics.model.plant import Plant
 
 REF = Path(__file__).resolve().parents[2] / "examples" / "dexpi-reference-pid.xml"
+USAGE = "Core/Diagram.ShapeUsage"
 REL = "units/area-47/123-a93.plant.yaml"
 
 
@@ -77,11 +80,14 @@ def shape(sheet):
     return {did[i["uid"]] for i in sheet["items"]}, lines, signals, loops
 
 
-def test_the_example_has_several_items_to_remove(plant):
-    assert len(on_pipes(sheet_of(plant))) >= 4
+REMOVABLE = 8  # every item in the middle of a pipe in the example
 
 
-@pytest.mark.parametrize("n", range(4))
+def test_every_removable_item_is_tested(plant):
+    assert len(on_pipes(sheet_of(plant))) == REMOVABLE
+
+
+@pytest.mark.parametrize("n", range(REMOVABLE))
 def test_one_removed_item_leaves_a_valid_file_that_reads_back_the_same(plant, n):
     item = on_pipes(sheet_of(plant))[n]
     source = etree.fromstring(REF.read_bytes())
@@ -103,11 +109,35 @@ def test_one_removed_item_leaves_a_valid_file_that_reads_back_the_same(plant, n)
 
 
 def test_all_of_them_at_once(plant):
+    before = {p for pts in drawn(etree.fromstring(REF.read_bytes())) for p in pts}
     for item in on_pipes(sheet_of(plant)):
         ops.remove(plant, ref=item["uid"])
-    _, result = export(plant)
+    xml, result = export(plant)
     sheet = sheet_of(plant)
     assert shape(project(result.xml, drawing_number="123/A93", existing=sheet)) == shape(sheet)
+    assert before <= {p for pts in drawn(xml) for p in pts}  # every drawn pipe still runs through all its points
+
+
+def test_what_else_was_drawn_with_the_second_pipe_stays(plant):
+    """A symbol drawn on the pipe after the valve still belongs to the pipe once the two are one."""
+    source = etree.fromstring(REF.read_bytes())
+    ids = index_ids(source)
+    group = next(
+        g
+        for g in source.iter("Object")
+        if g.get("type") == "Core/Diagram.RepresentationGroup" and refs(g, "Represents") == ["Pipe4"]
+    )
+    mark = copy.deepcopy(group.find("Components/Object[@type='Core/Diagram.Static']"))
+    symbol = copy.deepcopy(next(o for o in ids["Pipe4"].getroottree().iter("Object") if o.get("type") == USAGE))
+    symbol.set("id", "MarkOnPipe4")
+    elements = mark.find("Components[@property='Elements']")
+    for old in list(elements):
+        elements.remove(old)
+    elements.append(symbol)
+    group.find("Components[@property='Groups']").append(mark)
+    remove_from_pipe(source, "GlobeValve2")
+    assert "MarkOnPipe4" in index_ids(source)
+    assert "Pipe4" not in index_ids(source)
 
 
 def test_a_valve_takes_its_actuator_with_it_and_leaves_the_others(plant):
