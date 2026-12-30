@@ -8,7 +8,9 @@ from pathlib import Path
 from ..change import ops
 from ..cli import register
 from ..model.changeset import ChangeRejected
+from ..model.diff import load_at_ref
 from ..model.lock import PlantBusy
+from ..model.names import labels
 from ..model.plant import AmbiguousRef, Plant, UnknownRef
 from ..model.sources import SourceModified
 from ..strings import say
@@ -79,15 +81,14 @@ def _cfg(p):
 
 
 def _summary(root: Path, d: dict) -> str:
-    idx = Plant.load(root).by_uid()
+    names = {**labels(load_at_ref(root, "HEAD")), **labels(Plant.load(root))}
 
-    def name(uid):
-        o = idx.get(uid, (None, None, {}))[2]
-        return o.get("tag") or o.get("line_number") or o.get("class") or uid
+    def name(o: dict) -> str:
+        return names.get(o["uid"]) or o["uid"]
 
-    parts = [f"added {name(a['uid'])}" for k in d["added"] for a in d["added"][k]]
-    parts += [f"removed {r['uid']}" for k in d["removed"] for r in d["removed"][k]]
-    parts += [f"updated {name(c['uid'])} ({', '.join(c['fields'])})" for c in d["changed"]]
+    parts = [f"added {name(a)}" for k in d["added"] for a in d["added"][k]]
+    parts += [f"removed {name(r)}" for k in d["removed"] for r in d["removed"][k]]
+    parts += [f"updated {name(c)} ({', '.join(c['fields'])})" for c in d["changed"]]
     return "; ".join(parts) or "nothing"
 
 

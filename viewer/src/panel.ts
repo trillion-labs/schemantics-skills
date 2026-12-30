@@ -7,13 +7,14 @@ export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function objName(data: PlantData, uid: string): string {
+  if (data.names?.[uid]) return data.names[uid];
   for (const s of Object.values(data.sheets)) {
     for (const k of ["items", "lines", "signals", "connectors", "boundaries"]) {
       const o = (s[k] || []).find((x: any) => x.uid === uid);
       if (o) return o.tag || o.line_number || o.name || o.class || (k === "signals" ? "signal" : uid);
     }
   }
-  return data.names?.[uid] || uid;
+  return uid;
 }
 
 export function latestRev(sheet: any): string {
