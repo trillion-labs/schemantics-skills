@@ -46,7 +46,8 @@ export async function exportDexpi(url: string): Promise<{ ok: boolean; notes: st
 /** A review change made in the viewer: confirm, fix, mark-area, unmark-area, add-item, insert-in-line. */
 export const change = (body: Record<string, unknown>) => post("/api/change", body);
 export const undo = () => post("/api/undo", {});
-export const revise = (description: string) => post("/api/revise", { description });
+/** Save the changes as the next revision. New errors refuse the save (`new_errors`) unless `accept` gives a reason. */
+export const revise = (description: string, accept = "") => post("/api/revise", { description, accept });
 
 export type AskHandlers = { progress(text: string): void; done(text: string): void; error(msg: string): void; conflict(msg: string): void };
 

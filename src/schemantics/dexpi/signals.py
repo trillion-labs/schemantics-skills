@@ -13,6 +13,7 @@ from lxml import etree
 from .classes import is_a
 from .graphics.emit import point, to_mm
 from .ids import mint_dexpi_id
+from .remove import delete
 from .xml import local, refs, set_string
 
 PIF = "Plant/Instrumentation.ProcessInstrumentationFunction"
@@ -130,12 +131,7 @@ def _centre(obj: dict) -> tuple[float, float]:
 
 def remove_signal(root, sid: str) -> bool:
     """Remove a signal and whatever draws it. Returns False if it was not in the file."""
-    el = _find(root, sid)
-    if el is None:
+    if _find(root, sid) is None:
         return False
-    el.getparent().remove(el)
-    for g in list(root.iter("Object")):
-        rep = g.find("References[@property='Represents']")
-        if g.get("type") == "Core/Diagram.RepresentationGroup" and rep is not None and rep.get("objects") == f"#{sid}":
-            g.getparent().remove(g)
+    delete(root, sid)
     return True
