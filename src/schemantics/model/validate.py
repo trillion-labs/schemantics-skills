@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
@@ -47,6 +48,14 @@ def validate(plant: Plant) -> list[Issue]:
     issues: list[Issue] = []
     for e in _validator("plant-index.v1.schema.json").iter_errors(plant.index):
         issues.append(Issue("schema", "plant.yaml", None, e.message))
+    for kind, patterns in (plant.index.get("tag_format") or {}).items():
+        for pat in patterns if isinstance(patterns, list) else []:
+            try:
+                re.compile(pat)
+            except (re.error, TypeError) as e:
+                issues.append(
+                    Issue("tag_format", "plant.yaml", None, f"tag_format {kind}: {pat!r} is not a valid pattern ({e})")
+                )
     schema_ok = set()
     for path, sheet in plant.sheets.items():
         errs = list(_validator("plant.v1.schema.json").iter_errors(sheet))
@@ -127,21 +136,7 @@ def _rules_2_3(plant: Plant) -> list[Issue]:
     for comp, lines in in_paths.items():
         if len(lines) > 1:
             out.append(Issue("R3", idx[comp][0], comp, f"{comp} is in the path of {len(lines)} lines"))
-    for path, t, obj in plant.objects():
-        if (
-            t == "item"
-            and obj["kind"] == "piping_component"
-            and obj["uid"] not in in_paths
-            and not _is_line_end(plant, obj["uid"])
-        ):
-            out.append(Issue("R3", path, obj["uid"], f"{obj.get('tag') or obj['uid']} is not on any line"))
     return out
-
-
-def _is_line_end(plant: Plant, uid: str) -> bool:
-    return any(
-        t == "line" and (o["from"].get("item") == uid or o["to"].get("item") == uid) for _, t, o in plant.objects()
-    )
 
 
 def _check_end(end: dict, line_uid: str, path: str, kind, bad, plant: Plant) -> None:
@@ -171,6 +166,11 @@ def _rule4(plant: Plant) -> list[Issue]:
             x0, y0, x1, y1 = pos["bbox"]
             if not (x0 < x1 and y0 < y1):
                 out.append(Issue("R4", path, obj["uid"], f"position box of {obj.get('tag') or obj['uid']} is inverted"))
+    for path, sheet in plant.sheets.items():
+        for a in sheet.get("review_areas") or []:
+            x0, y0, x1, y1 = a["bbox"]
+            if not (x0 < x1 and y0 < y1):
+                out.append(Issue("R4", path, a["uid"], f"marked area {a['uid']} is inverted"))
     return out
 
 

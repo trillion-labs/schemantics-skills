@@ -1,18 +1,20 @@
 // Sidebar and right panel rendering (plain DOM, escaped text).
 import type { PlantData } from "./api";
+import type { Problem } from "./checkPanel";
 import { S } from "./strings";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function objName(data: PlantData, uid: string): string {
+  if (data.names?.[uid]) return data.names[uid];
   for (const s of Object.values(data.sheets)) {
     for (const k of ["items", "lines", "signals", "connectors", "boundaries"]) {
       const o = (s[k] || []).find((x: any) => x.uid === uid);
       if (o) return o.tag || o.line_number || o.name || o.class || (k === "signals" ? "signal" : uid);
     }
   }
-  return data.names?.[uid] || uid;
+  return uid;
 }
 
 export function latestRev(sheet: any): string {
@@ -79,7 +81,20 @@ export function asBuiltRev(revisions: any[]): string | null {
   return r ? String(r.rev) : null;
 }
 
-export function renderRight(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[]): void {
+/** The new errors that stopped a save, and the box for the engineer's reason to save anyway. */
+function newErrorsBox(refused: Problem[]): string {
+  return `<div class="card newerrors" data-testid="new-errors" role="group" aria-label="${esc(S.newErrorsTitle(refused.length))}">
+    <b>${esc(S.newErrorsTitle(refused.length))}</b>
+    <ul class="chg">${refused.map((p) => `<li><span class="what">${esc(p.message)} <span class="muted small mono">${esc(p.sheet)}</span></span><button type="button" class="locate" data-locate="${esc(p.uid)}" data-locate-sheet="${esc(p.sheet)}" aria-label="${esc(S.locate)} ${esc(p.name)}">${esc(S.locate)}</button></li>`).join("")}</ul>
+    <p class="muted small">${esc(S.newErrorsHelp)}</p>
+    <input id="acceptReason" class="field" aria-label="${esc(S.acceptReason)}" placeholder="${esc(S.acceptReason)}">
+  </div>`;
+}
+
+const acceptedLine = (r: any) => (r?.accepted_errors ? S.acceptedErrors(r.accepted_errors.errors.length, r.accepted_errors.reason) : "");
+
+/** `refused`: the new errors that stopped the last save, while they still hold. */
+export function renderRight(el: HTMLElement, data: PlantData, current: string, changes: ChangeLine[], refused: Problem[] = []): void {
   const sheet = data.sheets[current];
   const revs = [...(sheet?.sheet?.revisions || [])].reverse();
   el.innerHTML = `
@@ -92,14 +107,17 @@ export function renderRight(el: HTMLElement, data: PlantData, current: string, c
         ? `<ul class="chg" data-testid="changes">${changes.map(changeRow).join("")}</ul>`
         : `<span class="muted">${esc(S.nothingChanged)}</span>`
     }</div>
-    <div class="actions">
+    <form id="saveForm" class="actions" novalidate>
       ${changes.length ? `<input id="revDesc" class="field" aria-label="${esc(S.revisionDescription)}" placeholder="${esc(S.revisionDescription)}">` : ""}
-      <button class="primary" id="saveRev" ${changes.length ? "" : "disabled"}>${esc(S.saveAsRevision)}</button>
+      ${changes.length && refused.length ? newErrorsBox(refused) : ""}
+      <button class="primary" type="submit" id="saveRev" ${changes.length ? "" : "disabled"}>${esc(changes.length && refused.length ? S.saveWithReason : S.saveAsRevision)}</button>
+    </form>
+    <div class="actions">
       <a id="export" class="pill" style="text-align:center;padding:6px" href="/api/export/${esc(current)}" download>${esc(S.exportDexpi)}</a>
     </div>
     <h3>${esc(S.revisions)}</h3>
     <table><thead><tr><th>Rev</th><th>${esc(S.date)}</th><th>${esc(S.status)}</th><th>${esc(S.description)}</th></tr></thead>
-    <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}${whoLine(r) ? `<div class="muted small">${esc(whoLine(r))}</div>` : ""}</td><td>${esc(r.description || "")}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${revs.map((r: any) => `<tr><td class="mono">${esc(r.rev)}</td><td class="nowrap">${esc(r.date)}</td><td>${esc(r.status)}${whoLine(r) ? `<div class="muted small">${esc(whoLine(r))}</div>` : ""}</td><td>${esc(r.description || "")}${acceptedLine(r) ? `<div class="muted small">${esc(acceptedLine(r))}</div>` : ""}</td></tr>`).join("")}</tbody></table>`;
 }
 
 export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: string, rev: any, lines: ChangeLine[]): void {
@@ -108,6 +126,7 @@ export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: s
     <h2 class="mono">${esc(sheet?.sheet?.drawing_number)}</h2>
     <div class="muted">${esc(S.rev(rev.rev))} · ${esc(recordOf(sheet, rev.rev).status || rev.status)} · ${esc(rev.date)}</div>
     <p>${esc(rev.description || "")}</p>
+    ${acceptedCard(recordOf(sheet, rev.rev))}
     <h3>${esc(rev.previous === null ? S.firstRevision : S.changedIn(rev.rev, rev.previous))}</h3>
     <div class="card">${
       lines.length
@@ -116,6 +135,12 @@ export function renderRevisionPanel(el: HTMLElement, data: PlantData, current: s
     }</div>
     ${statusForm(sheet, rev.rev)}
     <div class="actions"><button id="backToCurrent">${esc(S.backToCurrent)}</button></div>`;
+}
+
+function acceptedCard(r: any): string {
+  if (!r.accepted_errors) return "";
+  return `<div class="card" data-testid="accepted-errors"><b>${esc(acceptedLine(r))}</b>
+    <ul class="chg">${r.accepted_errors.errors.map((e: any) => `<li><span class="what">${esc(e.message)}</span></li>`).join("")}</ul></div>`;
 }
 
 /** The current record of a revision (its status may have moved on since the revision was saved). */

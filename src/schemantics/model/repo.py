@@ -21,6 +21,14 @@ class StatusRefused(Exception):
     """A revision status change that isn't allowed; the message says why, in drawing terms."""
 
 
+class NewErrors(Exception):
+    """A save refused because Check finds errors that the last revision didn't have."""
+
+    def __init__(self, errors: list[dict]):
+        super().__init__("; ".join(e["message"] for e in errors))
+        self.errors = errors
+
+
 # A revision's life: each step forward; "superseded" is set when a later revision becomes as-built.
 LIFECYCLE = ["draft", "issued-for-review", "issued-for-approval", "approved", "issued-for-construction", "as-built"]
 
@@ -117,26 +125,40 @@ def _next_rev(revisions: list[dict]) -> str:
     return str(max(numbers) + 1 if numbers else 0)
 
 
-def revise(root: Path, sheets: list[str], description: str) -> dict[str, str]:
+def revise(root: Path, sheets: list[str], description: str, accept: str | None = None) -> dict[str, str]:
+    """Save these sheets as their next revision. New errors on them refuse the save (NewErrors), unless `accept`
+    gives a person's reason, which is kept with the revision, or the plant has switched the guardrail off."""
+    from .check import check_since_saved
     from .sources import check_sources
 
     root = Path(root)
     with plant_lock(root):
         check_sources(root)  # review I9: never save an altered original DEXPI file into history
         plant = Plant.load(root)
+        reason = (accept or "").strip()
+        errors: list[dict] = []
+        if plant.index.get("save_guardrail", True):
+            drawings = {plant.sheets[rel]["sheet"]["drawing_number"] for rel in sheets}
+            found = check_since_saved(root, plant)
+            errors = [p for p in found if p["new"] and p["severity"] == "error" and p["sheet"] in drawings]
+        if errors and not reason:
+            raise NewErrors(errors)
         new: dict[str, str] = {}
         with ChangeSet(root) as cs:
             for rel in sheets:
                 sheet = plant.sheets[rel]
                 rev = _next_rev(sheet["sheet"]["revisions"])
-                sheet["sheet"]["revisions"].append(
-                    {
-                        "rev": rev,
-                        "date": dt.date.today().isoformat(),
-                        "status": "issued-for-review",
-                        "description": description,
-                    }
-                )
+                entry = {
+                    "rev": rev,
+                    "date": dt.date.today().isoformat(),
+                    "status": "issued-for-review",
+                    "description": description,
+                }
+                own = [e for e in errors if e["sheet"] == sheet["sheet"]["drawing_number"]]
+                if own:
+                    kept = [{"rule": e["rule"], "message": e["message"]} for e in own]
+                    entry["accepted_errors"] = {"reason": reason, "errors": kept}
+                sheet["sheet"]["revisions"].append(entry)
                 cs.write(rel, dump_yaml(sheet).encode())
                 new[rel] = rev
         files = _sheet_files(root, Plant.load(root), list(new))

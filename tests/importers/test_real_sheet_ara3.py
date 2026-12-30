@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from schemantics._vendor.pidkg.validate import validate_bytes
 from schemantics.cli import main
@@ -66,8 +67,16 @@ def test_check_finds_no_errors_on_the_real_sheet(root, capsys):
     data = check(root, capsys)
     assert data["counts"]["error"] == 0
     warned = {p["rule"] for p in data["problems"] if p["severity"] == "warning"}
-    assert warned <= {"instrument_without_loop", "unconfirmed", "missing_tag", "unpaired_offpage"}
-    assert "unconfirmed" in warned  # every item was read from a scan and waits for an engineer
+    assert warned <= {
+        "instrument_without_loop",
+        "unconfirmed",
+        "missing_tag",
+        "unpaired_offpage",
+        "no_signals_read",
+    }
+    assert {"unconfirmed", "no_signals_read"} <= warned  # signals weren't read; sizes come from the line numbers
+    (cov,) = [p for p in data["problems"] if p["rule"] == "read_coverage"]
+    assert "102 instruments, 3 valves, 8 lines (6 with a size), 0 signal lines" in cov["message"]
 
 
 def test_rev1_change_on_the_real_sheet(root, capsys):
@@ -111,3 +120,20 @@ def test_export_is_valid_dexpi(root, tmp_path):
     assert xml.count(b'type="Plant/Instrumentation.ProcessInstrumentationFunction"') == 102
     for t in (b"<String>103V</String>", b"E-101", b"FH-101"):  # instrument tags are split into letters and number
         assert t in xml
+
+
+def test_a_tag_format_for_the_real_sheet_raises_no_warnings(root, capsys):
+    """The plant's own tag rules, written for this sheet: every tag and line number follows them."""
+    index = yaml.safe_load((root / "plant.yaml").read_text())
+    index["tag_format"] = {
+        "instrument": [r"[A-Z]{1,7}-\d{3}[A-Z]?\d?", r"[A-Z]{3}-[A-Z]{3}-\d{3}[A-Z]?"],
+        "equipment": [r"[A-Z]{1,4}-\d{3}[A-Z]?"],
+        "line": [r'\d{1,2}"-[A-Z]{3}-\d-[A-Z]{1,2}'],
+    }
+    (root / "plant.yaml").write_text(yaml.safe_dump(index, sort_keys=False))
+    assert main(["validate", "--root", str(root)]) == 0
+    capsys.readouterr()
+    assert [p for p in check(root, capsys)["problems"] if p["rule"] == "tag_format"] == []
+    index["tag_format"]["instrument"] = [r"[A-Z]{2}-\d{3}"]  # too strict: now some instruments break it
+    (root / "plant.yaml").write_text(yaml.safe_dump(index, sort_keys=False))
+    assert [p for p in check(root, capsys)["problems"] if p["rule"] == "tag_format"]

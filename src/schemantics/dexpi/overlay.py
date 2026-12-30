@@ -16,10 +16,12 @@ from lxml import etree
 from schemantics._vendor.pidkg.validate import validate_bytes
 
 from ..model.diff import diff_plants
+from ..model.line_numbers import without_parsed
 from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
 from .project import project
+from .remove import remove_from_pipe
 from .signals import add_signal, remove_signal
 from .xml import components, index_ids, parse, refs, set_multilanguage, set_reference, set_string
 
@@ -49,11 +51,13 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
         from .graphics.fresh import export_fresh  # scan sheets: built from scratch (Task 5)
 
         return export_fresh(sheet)
+    sheet = without_parsed(sheet)  # read from line numbers by us, not said by the file
     baseline = project(source, drawing_number=sheet["sheet"]["drawing_number"], existing=sheet)
     baseline["sheet"] = sheet["sheet"]  # title-block data lives in plant.yaml; only drawn objects are overlaid
+    kept = _keep_breaks(baseline, sheet)
     d = diff_plants(_single(baseline), _single(sheet))
     if not (any(d["added"].values()) or any(d["removed"].values()) or d["changed"]):
-        return ExportResult(source, [])
+        return ExportResult(source, kept)
     root = parse(source)
     ov = _Overlay(root, sheet, baseline)
     ov.apply(d)
@@ -61,7 +65,18 @@ def export_sheet(sheet: dict, source: bytes | None) -> ExportResult:
     result = validate_bytes(xml)
     if not result.ok:
         raise ExportInvalid([*result.xsd_errors, *result.model_errors])
-    return ExportResult(xml, ov.report)
+    return ExportResult(xml, kept + ov.report)
+
+
+def _keep_breaks(baseline: dict, sheet: dict) -> list[str]:
+    """Spec breaks in the file that the plant doesn't have stay in the file: a plant imported before they were read
+    never had them, so their absence doesn't mean someone removed them. Returns report lines."""
+    here = {i["uid"] for i in sheet["items"]}
+    gone = {i["uid"] for i in baseline["items"] if i["class"] == "PropertyBreak"} - here
+    baseline["items"] = [i for i in baseline["items"] if i["uid"] not in gone]
+    for line in baseline["lines"]:
+        line["path"] = [p for p in line["path"] if p not in gone]
+    return [f"kept from the original file: {len(gone)} spec break(s) that this plant doesn't have"] if gone else []
 
 
 class _Overlay:
@@ -84,6 +99,7 @@ class _Overlay:
 
     def apply(self, d: dict) -> None:
         added_items = {a["uid"] for a in d["added"]["items"]}
+        removed_items = {r["uid"] for r in d["removed"]["items"]}
         for ch in d["changed"]:
             if ch["type"] == "line":
                 fields = dict(ch["fields"])
@@ -109,7 +125,12 @@ class _Overlay:
             elif ch["type"] == "signal":
                 self._signal_fields_not_kept(self.objs[ch["uid"]], set(ch["fields"]))
             else:
-                self._not_written(ch["uid"], ch["fields"])
+                fields = dict(ch["fields"])
+                if ch["type"] == "loop" and "members" in fields:
+                    old, new = fields["members"]
+                    if new == [m for m in old if m["uid"] not in removed_items]:
+                        fields.pop("members")  # a removed item leaves its loop in the file too
+                self._not_written(ch["uid"], fields)
         for a in d["added"]["items"]:
             if a["uid"] not in self.handled:
                 item = self.objs[a["uid"]]
@@ -117,8 +138,9 @@ class _Overlay:
                     self._add_standalone(item)
                 else:
                     self.report.append(f"not exported yet: added item {item.get('tag') or a['uid']} (not on a line)")
-        for kind, entries in d["removed"].items():
-            for r in entries:
+        # signals first: a signal that ended on a removed valve also goes with the valve
+        for kind in sorted(d["removed"], key=lambda k: k != "signals"):
+            for r in d["removed"][kind]:
                 base = self.base.get(r["uid"]) or {}
                 if kind == "items" and base.get("kind") == "piping_component":
                     self._remove_component(r["uid"])
@@ -318,22 +340,11 @@ class _Overlay:
 
     def _remove_component(self, uid: str) -> None:
         did = self.did(uid)
-        obj = self.ids.get(did)
-        if obj is None:
+        if did not in self.ids:
             return
-        seg = obj.getparent().getparent()
-        pipes = components(seg, "Connections")
-        into = next((p for p in pipes if (refs(p, "TargetItem") or [None])[0] == did), None)
-        out = next((p for p in pipes if (refs(p, "SourceItem") or [None])[0] == did), None)
-        if into is not None and out is not None:
-            for prop in ("TargetItem", "TargetNode"):
-                tgt = refs(out, prop)
-                if tgt:
-                    _set_ref(into, prop, tgt[0])
-            out.getparent().remove(out)
-        obj.getparent().remove(obj)
-        for g in self._groups_for(did):
-            g.getparent().remove(g)
+        if not remove_from_pipe(self.root, did):
+            name = self.base[uid].get("tag") or self.base[uid]["class"]
+            self.report.append(f"{name}: removed, but the pipe through its place could not be drawn")
         self.ids = index_ids(self.root)
 
     def _draw(self, item: dict, represents: str, node_ids: tuple[str, ...] = ()) -> None:

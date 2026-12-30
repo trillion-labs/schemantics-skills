@@ -242,6 +242,22 @@ def test_revise_endpoint(server, plant):
     assert r.status == 200 and json.loads(r.read())["revisions"] == {"123/A93": "1"}
 
 
+def test_revise_endpoint_lists_new_errors_and_takes_a_reason(server, plant):
+    from schemantics.change import ops
+
+    ops.add_signal(plant, frm="P4711", to="HV4750.01", type="electrical", purpose="trip")
+    assert req(server, "POST", "/api/revise", body={"description": "Add the trip"}).status == 200
+    ops.remove(plant, ref="HV4750.01")
+    r = req(server, "POST", "/api/revise", body={"description": "Remove the valve"})
+    data = json.loads(r.read())
+    assert r.status == 409 and {e["rule"] for e in data["new_errors"]} == {"interlock_broken", "loop_broken"}
+    assert "--accept" not in data["message"]  # a person in the viewer has no command line
+    r = req(server, "POST", "/api/revise", body={"description": "Remove the valve", "accept": "Moves next week"})
+    assert r.status == 200
+    (sheet,) = Plant.load(plant).sheets.values()
+    assert sheet["sheet"]["revisions"][-1]["accepted_errors"]["reason"] == "Moves next week"
+
+
 def test_set_status_endpoint(server, plant):
     """R7: the viewer records a revision's next step with a person's name."""
     from schemantics.change import ops
@@ -493,6 +509,9 @@ def test_import_button_imports_a_dexpi_file(tmp_path):
         assert again.status == 409 and "already in this plant" in json.loads(again.read())["message"]
         bad = upload(srv, "/api/import", b"not xml at all", {"X-Filename": "x.xml", "X-Unit": "u"})
         assert bad.status == 422 and "not a DEXPI file" in json.loads(bad.read())["message"]
+        no_drawing = REF.read_bytes().replace(b'"Core/Diagram.Diagram"', b'"Core/Diagram.Other"')
+        bad = upload(srv, "/api/import", no_drawing, {"X-Filename": "x.xml", "X-Unit": "u"})
+        assert bad.status == 422 and "has no drawing in it" in json.loads(bad.read())["message"]
         assert len(Plant.load(root).sheets) == 1
         assert upload(srv, "/api/import", REF.read_bytes(), {"X-Unit": "u"}, cookie=False).status == 403
     finally:
