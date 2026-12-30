@@ -21,6 +21,7 @@ from ..model.plant import Plant
 from .classes import component_number_property
 from .ids import mint_dexpi_id
 from .project import project
+from .remove import remove_from_pipe
 from .signals import add_signal, remove_signal
 from .xml import components, index_ids, parse, refs, set_multilanguage, set_reference, set_string
 
@@ -98,6 +99,7 @@ class _Overlay:
 
     def apply(self, d: dict) -> None:
         added_items = {a["uid"] for a in d["added"]["items"]}
+        removed_items = {r["uid"] for r in d["removed"]["items"]}
         for ch in d["changed"]:
             if ch["type"] == "line":
                 fields = dict(ch["fields"])
@@ -123,7 +125,12 @@ class _Overlay:
             elif ch["type"] == "signal":
                 self._signal_fields_not_kept(self.objs[ch["uid"]], set(ch["fields"]))
             else:
-                self._not_written(ch["uid"], ch["fields"])
+                fields = dict(ch["fields"])
+                if ch["type"] == "loop" and "members" in fields:
+                    old, new = fields["members"]
+                    if new == [m for m in old if m["uid"] not in removed_items]:
+                        fields.pop("members")  # a removed item leaves its loop in the file too
+                self._not_written(ch["uid"], fields)
         for a in d["added"]["items"]:
             if a["uid"] not in self.handled:
                 item = self.objs[a["uid"]]
@@ -131,8 +138,9 @@ class _Overlay:
                     self._add_standalone(item)
                 else:
                     self.report.append(f"not exported yet: added item {item.get('tag') or a['uid']} (not on a line)")
-        for kind, entries in d["removed"].items():
-            for r in entries:
+        # signals first: a signal that ended on a removed valve also goes with the valve
+        for kind in sorted(d["removed"], key=lambda k: k != "signals"):
+            for r in d["removed"][kind]:
                 base = self.base.get(r["uid"]) or {}
                 if kind == "items" and base.get("kind") == "piping_component":
                     self._remove_component(r["uid"])
@@ -332,22 +340,11 @@ class _Overlay:
 
     def _remove_component(self, uid: str) -> None:
         did = self.did(uid)
-        obj = self.ids.get(did)
-        if obj is None:
+        if did not in self.ids:
             return
-        seg = obj.getparent().getparent()
-        pipes = components(seg, "Connections")
-        into = next((p for p in pipes if (refs(p, "TargetItem") or [None])[0] == did), None)
-        out = next((p for p in pipes if (refs(p, "SourceItem") or [None])[0] == did), None)
-        if into is not None and out is not None:
-            for prop in ("TargetItem", "TargetNode"):
-                tgt = refs(out, prop)
-                if tgt:
-                    _set_ref(into, prop, tgt[0])
-            out.getparent().remove(out)
-        obj.getparent().remove(obj)
-        for g in self._groups_for(did):
-            g.getparent().remove(g)
+        if not remove_from_pipe(self.root, did):
+            name = self.base[uid].get("tag") or self.base[uid]["class"]
+            self.report.append(f"{name}: removed, but the pipe through its place could not be drawn")
         self.ids = index_ids(self.root)
 
     def _draw(self, item: dict, represents: str, node_ids: tuple[str, ...] = ()) -> None:

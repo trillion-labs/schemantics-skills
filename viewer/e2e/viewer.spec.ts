@@ -236,3 +236,77 @@ test("change, undo, redo, save as revision, export", async ({ page }) => {
   await page.getByRole("button", { name: "Ask Claude to import" }).click();
   await expect(page.getByPlaceholder("Describe a change, or ask about the plant")).toHaveValue(/inbox\/sheet 3\.pdf/);
 });
+
+test("a save with new errors asks for a reason in the side panel", async ({ page }) => {
+  const plant = join(mkdtempSync(join(tmpdir(), "schemantics-e2e-")), "plant");
+  const cli = (...args: string[]) => execFileSync(BIN, [...args, "--root", plant]);
+  cli("init", "Guardrail plant");
+  cli("import-dexpi", join(REPO, "examples/dexpi-reference-pid.xml"), "--unit", "area-47");
+  cli("change", "add-signal", "--from", "P4711", "--to", "HV4750.01", "--type", "electrical", "--purpose", "trip");
+  cli("revise", "Add the trip");
+  cli("change", "remove", "HV4750.01");
+  const view = spawn(BIN, ["view", "--root", plant, "--no-browser"], { stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    const address = await new Promise<string>((ok, fail) => {
+      view.stdout!.on("data", (b: Buffer) => {
+        const m = /Open: (\S+)/.exec(b.toString());
+        if (m) ok(m[1]);
+      });
+      view.on("exit", () => fail(new Error("server exited")));
+    });
+    await page.goto(address);
+    await page.getByRole("button", { name: "Drawing", exact: true }).click();
+    const description = page.getByPlaceholder("What is this revision for?");
+    await description.fill("Remove the valve");
+    await page.getByRole("button", { name: "Save as revision" }).click();
+
+    // refused: the errors and a reason box, next to the drawing, with the description still there
+    const errors = page.getByTestId("new-errors");
+    await expect(errors.locator("li")).toHaveCount(2);
+    await expect(page.getByTestId("sheet-svg")).toBeVisible();
+    await expect(page.locator("#acceptReason")).toBeFocused();
+    await expect(description).toHaveValue("Remove the valve");
+    await expect(page.getByTestId("rev-pill")).toHaveText("Rev 2 (unsaved)");
+
+    // an empty reason is not a reason
+    await page.getByRole("button", { name: "Save with this reason" }).click();
+    await expect(errors).toBeVisible();
+    await expect(page.getByTestId("rev-pill")).toHaveText("Rev 2 (unsaved)");
+
+    // a reload keeps what was typed
+    await page.locator("#acceptReason").fill("The new valve comes next week");
+    const redrawn = page.waitForResponse((r) => r.url().endsWith("/api/plant"));
+    const touched = new Date(Date.now() + 1000);
+    utimesSync(join(plant, "plant.yaml"), touched, touched);
+    await redrawn;
+    await page.waitForTimeout(200);
+    await expect(page.locator("#acceptReason")).toHaveValue("The new valve comes next week");
+
+    // the change itself moves on: the old list no longer holds, so the reason is asked again
+    cli("change", "set-attribute", "P4711", "tag", "P4711A");
+    await expect(errors).toHaveCount(0);
+    await expect(description).toHaveValue("Remove the valve");
+    await page.getByRole("button", { name: "Save as revision" }).click();
+    await expect(errors.locator("li")).toHaveCount(2);
+
+    await page.locator("#acceptReason").fill("The new valve comes next week");
+    await page.getByRole("button", { name: "Save with this reason" }).click();
+    await expect(page.getByTestId("rev-pill")).toHaveText("Rev 2");
+    await expect(errors).toHaveCount(0);
+    await expect(page.locator("#right table")).toContainText("Saved with 2 new errors accepted: The new valve comes next week");
+    await page.locator("[data-rev='2']").click();
+    await expect(page.getByTestId("accepted-errors")).toContainText("The new valve comes next week");
+
+    // a removed signal is a change of its own: it is named, listed and can be saved
+    await page.getByRole("button", { name: "Back to current drawing" }).click();
+    const index = JSON.parse(execFileSync("uv", ["run", "--quiet", "--project", REPO, "python", "-c",
+      "import json, sys; from pathlib import Path; from schemantics.model.plant import Plant; " +
+      "print(json.dumps([s['uid'] for x in Plant.load(Path(sys.argv[1])).sheets.values() for s in x['signals']]))", plant]).toString());
+    cli("change", "remove", index[0]);
+    await expect(page.getByTestId("changes").locator("li")).toHaveCount(1);
+    await expect(page.getByTestId("changes")).toContainText(/Removed\s*Signal .+ → .+/);
+    await expect(page.getByRole("button", { name: "Save as revision" })).toBeEnabled();
+  } finally {
+    view.kill();
+  }
+});

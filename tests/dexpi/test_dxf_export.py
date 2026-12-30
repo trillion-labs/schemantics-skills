@@ -14,6 +14,7 @@ from schemantics.cli import main
 from schemantics.dexpi.graphics.dxf import to_dxf
 from schemantics.dexpi.overlay import export_sheet
 from schemantics.importers.pidkg import from_pidkg
+from schemantics.model.plant import Plant
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "pidkg" / "mini_plant"
 
@@ -168,3 +169,40 @@ def test_cli_puts_a_real_scan_underneath(tmp_path, capsys):
     (image,) = ezdxf.readfile(out).modelspace().query("IMAGE")
     assert image.image_def.dxf.filename == "pid-100.scan.png"
     assert "layer SCAN" in capsys.readouterr().out
+
+
+def _files(*folders):
+    return {p: p.read_bytes() for f in folders for p in sorted(f.rglob("*")) if p.is_file() and ".git" not in p.parts}
+
+
+@pytest.mark.parametrize("beside", ["pid-100.dxf", "pid-100.check.csv", "pid-100.scan.png"])
+@pytest.mark.parametrize("own", ["plant file", "plant.yaml", "source drawing"])
+def test_no_file_of_the_export_may_replace_one_of_the_plants_own(tmp_path, capsys, beside, own):
+    """A DXF export writes up to three files. If any one leads to a file of the plant, none is written."""
+    root = tmp_path / "plant"
+    main(["init", "Demo", "--root", str(root)])
+    work = tmp_path / "work"
+    shutil.copytree(FIX, work)
+    drawing = tmp_path / "mini.pdf"
+    Image.new("RGB", (1190, 842), "white").save(drawing, "PDF", resolution=72)
+    assert main(["import-pidkg", str(work), "--unit", "feed", "--drawing", str(drawing), "--root", str(root)]) == 0
+    sheet = next(iter(Plant.load(root).sheets.values()))["sheet"]
+    target = {
+        "plant file": next((root / "units").rglob("*.yaml")),
+        "plant.yaml": root / "plant.yaml",
+        "source drawing": root / sheet["source"]["file"],
+    }[own]
+    out = tmp_path / "out"
+    out.mkdir()
+    for name in ("pid-100.dxf", "pid-100.check.csv", "pid-100.scan.png"):
+        (out / name).write_text("an earlier export")
+    (out / beside).unlink()
+    (out / beside).symlink_to(target)
+    before = _files(root, out)
+    capsys.readouterr()
+
+    assert main(["export", "PID-100", "-o", str(out / "pid-100.dxf"), "--format", "dxf", "--root", str(root)]) == 1
+
+    said = capsys.readouterr().out
+    assert beside in said and "nothing was written" in said
+    assert _files(root, out) == before

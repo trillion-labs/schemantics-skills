@@ -343,6 +343,25 @@
           "type": "string",
           "minLength": 1
         },
+        "accepted_errors": {
+          "description": "New errors this revision was saved with, and the reason a person gave.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason", "errors"],
+          "properties": {
+            "reason": {"type": "string", "minLength": 1},
+            "errors": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["rule", "message"],
+                "properties": {"rule": {"type": "string"}, "message": {"type": "string"}}
+              }
+            }
+          }
+        },
         "history": {
           "type": "array",
           "items": {

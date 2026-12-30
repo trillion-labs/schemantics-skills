@@ -242,6 +242,22 @@ def test_revise_endpoint(server, plant):
     assert r.status == 200 and json.loads(r.read())["revisions"] == {"123/A93": "1"}
 
 
+def test_revise_endpoint_lists_new_errors_and_takes_a_reason(server, plant):
+    from schemantics.change import ops
+
+    ops.add_signal(plant, frm="P4711", to="HV4750.01", type="electrical", purpose="trip")
+    assert req(server, "POST", "/api/revise", body={"description": "Add the trip"}).status == 200
+    ops.remove(plant, ref="HV4750.01")
+    r = req(server, "POST", "/api/revise", body={"description": "Remove the valve"})
+    data = json.loads(r.read())
+    assert r.status == 409 and {e["rule"] for e in data["new_errors"]} == {"interlock_broken", "loop_broken"}
+    assert "--accept" not in data["message"]  # a person in the viewer has no command line
+    r = req(server, "POST", "/api/revise", body={"description": "Remove the valve", "accept": "Moves next week"})
+    assert r.status == 200
+    (sheet,) = Plant.load(plant).sheets.values()
+    assert sheet["sheet"]["revisions"][-1]["accepted_errors"]["reason"] == "Moves next week"
+
+
 def test_set_status_endpoint(server, plant):
     """R7: the viewer records a revision's next step with a person's name."""
     from schemantics.change import ops

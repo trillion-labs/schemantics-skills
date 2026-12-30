@@ -166,6 +166,9 @@ def revision_line(rev: dict, unsaved: bool = False) -> str:
         parts.append(f"installed {rev['installed_date']}{who}")
     if rev.get("verified_by"):
         parts.append(f"verified by {rev['verified_by']}")
+    if accepted := rev.get("accepted_errors"):
+        n = len(accepted["errors"])
+        parts.append(say("accepted_errors", n=n, errors="error" if n == 1 else "errors", reason=accepted["reason"]))
     return "; ".join(parts)
 
 
@@ -183,12 +186,17 @@ def _statuses(sheet: dict) -> dict[str, str]:
     return out
 
 
+def dxf_files(out: Path) -> dict[str, Path]:
+    """Every file a DXF export may write: the drawing, the list of what to check, and the scan underneath."""
+    return {"drawing": out, "check": out.with_suffix(".check.csv"), "scan": out.with_suffix(".scan.png")}
+
+
 def _scan_png(root: Path, sheet: dict, out: Path) -> Path | None:
     """The sheet's scan as a PNG beside the DXF, to lay underneath it. None if it can't be rendered."""
     src = sheet["sheet"]["source"]
     if src["kind"] == "dexpi":
         return None
-    path, png = root / src["file"], out.with_suffix(".scan.png")
+    path, png = root / src["file"], dxf_files(out)["scan"]
     try:
         if path.suffix.lower() == ".pdf":
             import pypdfium2 as pdfium
@@ -217,7 +225,7 @@ def _export_dxf(root: Path, sheet: dict, xml: bytes, out: Path) -> None:
     scan = _scan_png(root, sheet, out)
     doc, rows = to_dxf(sheet, xml, scan_image=scan)
     doc.saveas(out)
-    check = out.with_suffix(".check.csv")
+    check = dxf_files(out)["check"]
     with check.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
@@ -237,7 +245,7 @@ def _export_dxf(root: Path, sheet: dict, xml: bytes, out: Path) -> None:
     )
 
 
-PROTECTED = ("units", ".schemantics", ".git")
+PROTECTED = ("units", "drawings", ".schemantics", ".git")
 
 
 def protected_output(root: Path, out: Path) -> bool:
@@ -252,9 +260,11 @@ def protected_output(root: Path, out: Path) -> bool:
 @register("export", _cfg_export)
 def cmd_export(args) -> int:
     root = Path(args.root)
-    if protected_output(root, Path(args.output)):
-        print(say("export_protected", file=args.output))
-        return 1
+    out = Path(args.output)
+    for path in dxf_files(out).values() if args.format == "dxf" else [out]:  # all of them, before writing any
+        if protected_output(root, path):
+            print(say("export_protected", file=path))
+            return 1
     check_sources(root)
     plant = Plant.load(root)
     rel = find_sheet(plant, args.sheet)

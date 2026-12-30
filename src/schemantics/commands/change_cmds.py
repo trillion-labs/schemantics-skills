@@ -8,7 +8,9 @@ from pathlib import Path
 from ..change import ops
 from ..cli import register
 from ..model.changeset import ChangeRejected
+from ..model.diff import load_at_ref
 from ..model.lock import PlantBusy
+from ..model.names import labels
 from ..model.plant import AmbiguousRef, Plant, UnknownRef
 from ..model.sources import SourceModified
 from ..strings import say
@@ -69,21 +71,24 @@ def _cfg(p):
     f.add_argument("tag_kind", choices=list(ops.TAG_KINDS))
     f.add_argument("patterns", nargs="*", help="regular expressions; a tag must fully match one")
     f.add_argument("--clear", action="store_true", help="stop checking this kind")
-    for sp in (a, i, r, s, t, m, c, ma, ua, f):
+    g = sub.add_parser(
+        "save-guardrail", help="whether saving a revision with new errors needs a reason (on by default)"
+    )
+    g.add_argument("state", choices=["on", "off"])
+    for sp in (a, i, r, s, t, m, c, ma, ua, f, g):
         sp.add_argument("--root", default=".")
         sp.add_argument("--json", action="store_true", help="print the change details as JSON")
 
 
 def _summary(root: Path, d: dict) -> str:
-    idx = Plant.load(root).by_uid()
+    names = {**labels(load_at_ref(root, "HEAD")), **labels(Plant.load(root))}
 
-    def name(uid):
-        o = idx.get(uid, (None, None, {}))[2]
-        return o.get("tag") or o.get("line_number") or o.get("class") or uid
+    def name(o: dict) -> str:
+        return names.get(o["uid"]) or o["uid"]
 
-    parts = [f"added {name(a['uid'])}" for k in d["added"] for a in d["added"][k]]
-    parts += [f"removed {r['uid']}" for k in d["removed"] for r in d["removed"][k]]
-    parts += [f"updated {name(c['uid'])} ({', '.join(c['fields'])})" for c in d["changed"]]
+    parts = [f"added {name(a)}" for k in d["added"] for a in d["added"][k]]
+    parts += [f"removed {name(r)}" for k in d["removed"] for r in d["removed"][k]]
+    parts += [f"updated {name(c)} ({', '.join(c['fields'])})" for c in d["changed"]]
     return "; ".join(parts) or "nothing"
 
 
@@ -120,6 +125,9 @@ def cmd_change(args) -> int:
         elif args.op == "tag-format":
             summary = ops.tag_format(root, kind=args.tag_kind, patterns=args.patterns, clear=args.clear)
             print(say("changed", summary=summary))
+            return 0
+        elif args.op == "save-guardrail":
+            print(say("changed", summary=ops.save_guardrail(root, on=args.state == "on")))
             return 0
         elif args.op in ("mark-area", "unmark-area"):
             summary = (

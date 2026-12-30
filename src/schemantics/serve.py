@@ -28,8 +28,9 @@ from .dexpi.graphics.svg import render_svg
 from .dexpi.overlay import ExportInvalid, export_sheet
 from .errors import plain_message
 from .model.diff import diff_worktree, load_at_ref
+from .model.names import labels
 from .model.plant import Plant
-from .model.repo import NothingToUndo, revise, undo, unsaved_sheets
+from .model.repo import NewErrors, NothingToUndo, revise, undo, unsaved_sheets
 from .strings import say
 
 
@@ -147,14 +148,15 @@ def plant_data(root: Path) -> dict:
         diff = diff_worktree(root)
     except Exception:
         diff = {"added": {}, "removed": {}, "changed": []}
-    names, removed = {}, []
+    names, removed, removed_from = labels(plant), [], {}
     if any(diff["removed"].values()):
-        old = load_at_ref(root, "HEAD").by_uid()
+        last = load_at_ref(root, "HEAD")
+        old, names = last.by_uid(), {**labels(last), **names}
         sheet_of_file = {s["file"]: uid for uid, s in sheets.items()}
         for lst in diff["removed"].values():
             for o in lst:
                 rel, _, obj = old.get(o["uid"], (None, None, {}))
-                names[o["uid"]] = obj.get("tag") or obj.get("line_number") or obj.get("class") or o["uid"]
+                removed_from[o["uid"]] = sheet_of_file.get(rel)
                 if obj.get("kind"):
                     removed.append(
                         {
@@ -173,7 +175,8 @@ def plant_data(root: Path) -> dict:
         "diff": diff,
         "drawings": drawings,
         "names": names,
-        "removed": removed,
+        "removed": removed,  # items only: the views draw these
+        "removed_from": removed_from,  # everything removed -> the sheet it was on
         "unsaved": [
             plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets
         ],
@@ -207,7 +210,8 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
     i = revs.index(rev)
     previous = revs[i - 1] if i > 0 else None
     before = at(rev_tag(sheet_now["drawing_number"], previous)) if previous else None
-    diff = diff_plants(Plant(index={}, sheets={rel: (before or (sheet,))[0]}), Plant(index={}, sheets={rel: sheet}))
+    old_plant, new_plant = Plant(index={}, sheets={rel: (before or (sheet,))[0]}), Plant(index={}, sheets={rel: sheet})
+    diff = diff_plants(old_plant, new_plant)
     removed = []
     if before:
         old = {o["uid"]: o for o in before[0].get("items") or []}
@@ -236,6 +240,7 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
         "status": entry.get("status"),
         "svg": render_svg(xml, sheet),
         "diff": diff,
+        "names": {**labels(old_plant), **labels(new_plant)},
         "removed": removed,
         "sheet": sheet,  # the 3D views draw the revision's own plant data
     }
@@ -636,7 +641,9 @@ def _handler(srv_ref: list[Server]):
             desc = (body.get("description") or "").strip() or "Change"
             names = {rel: s["sheet"]["drawing_number"] for rel, s in Plant.load(root).sheets.items()}
             try:
-                revs = revise(root, sheets, desc)
+                revs = revise(root, sheets, desc, accept=str(body.get("accept") or ""))
+            except NewErrors as e:
+                return self._json({"message": plain_message(e), "new_errors": e.errors}, HTTPStatus.CONFLICT)
             except Exception as e:  # review I8/I9: always answer with a sentence
                 return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})

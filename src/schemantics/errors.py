@@ -10,6 +10,7 @@ def plain_message(e: Exception) -> str:
     from .model.changeset import ChangeRejected
     from .model.lock import PlantBusy
     from .model.plant import AmbiguousRef, UnknownRef
+    from .model.repo import NewErrors
     from .model.sources import SourceModified
     from .strings import say
 
@@ -22,6 +23,8 @@ def plain_message(e: Exception) -> str:
             drawings=", ".join(e.drawings) or "this drawing",
             example=f"{(e.drawings or ['<drawing>'])[0]}:{e.ref}",
         )
+    if isinstance(e, NewErrors):
+        return say("new_errors", n=len(e.errors), errors="error" if len(e.errors) == 1 else "errors")
     if isinstance(e, PlantBusy):
         return say("busy")
     if isinstance(e, SourceModified):

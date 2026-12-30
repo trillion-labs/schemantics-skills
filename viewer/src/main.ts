@@ -24,9 +24,11 @@ let current = "";
 /** Unsaved changes on the sheet being shown (the server's diff covers the whole plant). */
 function sheetDiff(): any {
   if (!data || !data.sheets[current]) return { added: {}, changed: [], removed: {} };
-  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
-  return diffForSheet(data.diff, data.sheets[current], current, removedSheet);
+  return diffForSheet(data.diff, data.sheets[current], current, data.removed_from);
 }
+/** The new errors that stopped the last save, and the change they were found in. */
+let refused: { errors: Problem[]; change: string } | null = null;
+const changeKey = () => JSON.stringify(data?.diff ?? null);
 let selection: string[] = [];
 let chat: ChatState = initialChat;
 let lastChange = "";
@@ -267,9 +269,8 @@ function render(keepView = false) {
   const rev = latestRev(sheet);
   pill.textContent = revView ? S.viewing(revView.rev) : changes.length ? S.nextRev(nextRev(rev)) : S.rev(rev);
   pill.className = "pill " + (revView ? "" : changes.length ? "rev" : "live");
-  const removedSheet = Object.fromEntries((data.removed || []).map((r: any) => [r.uid, r.sheet]));
   const unsavedBySheet = Object.fromEntries(
-    Object.entries(data.sheets).map(([uid, s]) => [uid, changeLines(data!, diffForSheet(data!.diff, s, uid, removedSheet)).length]),
+    Object.entries(data.sheets).map(([uid, s]) => [uid, changeLines(data!, diffForSheet(data!.diff, s, uid, data!.removed_from)).length]),
   );
   renderLeft($("left"), data, current, changes, viewing, unsavedBySheet);
   const revNums = (sheet.sheet.revisions || []).map((r: any) => String(r.rev)).reverse();
@@ -291,10 +292,10 @@ function render(keepView = false) {
       playRun = runPlay(revView ? revView.sheet : sheet, scenario);
       renderPlayPanel($("right"), revView ? revView.sheet : sheet, playRun, scenario.trips || [], compare);
     } else if (revView) {
-      const names = Object.fromEntries((revView.removed || []).map((r: any) => [r.uid, r.name]));
-      renderRevisionPanel($("right"), data!, current, revView, changeLines(data!, revView.diff, names));
+      renderRevisionPanel($("right"), data!, current, revView, changeLines(data!, revView.diff, revView.names));
     } else {
-      renderRight($("right"), data!, current, changes);
+      if (refused?.change !== changeKey()) refused = null; // the change moved on: the list may no longer hold
+      renderRight($("right"), data!, current, changes, refused?.errors);
     }
   });
   drawSheet(keepView);
@@ -451,22 +452,29 @@ $("right").addEventListener("click", async (e) => {
     else if (r.notes) toast(S.exportNotes(r.notes.split("\n").length));
     return;
   }
-  if (target.id !== "saveRev") return;
-  const input = $<HTMLInputElement>("revDesc");
-  const description = input?.value.trim() || "";
-  if (!description) {
-    input?.focus();
-    toast(S.revisionDescription);
+});
+
+// Save the changes as the next revision. New errors stop it until they are fixed or a person gives a reason.
+$("right").addEventListener("submit", async (e) => {
+  if ((e.target as HTMLElement).id !== "saveForm" || !data) return;
+  e.preventDefault();
+  const missing = [$<HTMLInputElement>("revDesc"), $<HTMLInputElement>("acceptReason")].find((f) => f && !f.value.trim());
+  if (missing) {
+    missing.focus();
+    toast(missing.placeholder);
     return;
   }
-  const r = await revise(description);
+  const saving = changeKey();
+  const r = await revise($<HTMLInputElement>("revDesc").value.trim(), $<HTMLInputElement>("acceptReason")?.value.trim());
+  refused = r.data.new_errors ? { errors: r.data.new_errors, change: saving } : null;
   if (r.ok) {
     lastChange = "";
     chat = initialChat;
+    ($("saveForm") as HTMLFormElement | null)?.reset(); // the next revision starts empty; a refused one keeps what was typed
     toast(S.savedAs(r.data.revisions));
-  }
-  else toast(r.data.message || `HTTP ${r.status}`);
+  } else if (!refused) toast(r.data.message || `HTTP ${r.status}`);
   await refresh();
+  if (refused) $("acceptReason")?.focus();
 });
 
 // Record a revision's next step (R7): the name always comes from the person, never from Claude.
@@ -580,13 +588,13 @@ async function setChecking(on: boolean) {
 }
 
 $("right").addEventListener("click", (e) => {
-  if (!checking) return;
   const t = e.target as HTMLElement;
-  if (t.id === "checkClose") return void setChecking(false);
-  if (t.id === "checkNewOnly") {
+  if (checking && t.id === "checkClose") return void setChecking(false);
+  if (checking && t.id === "checkNewOnly") {
     checkNewOnly = (t as HTMLInputElement).checked;
     return render(true);
   }
+  // a problem (from Check, or one that stopped a save) can be on another sheet: go there before Locate runs
   const loc = t.closest<HTMLElement>("[data-locate-sheet]");
   if (loc) {
     const target = Object.entries(data?.sheets || {}).find(([, s]: any) => s.sheet.drawing_number === loc.dataset.locateSheet)?.[0];
