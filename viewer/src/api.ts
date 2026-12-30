@@ -8,7 +8,8 @@ export type PlantData = {
   drawings: Record<string, string>;
   unsaved: string[];
   names?: Record<string, string>;
-  removed?: { uid: string; name: string; kind?: string; class?: string }[];
+  removed_from?: Record<string, string>;
+  removed?: { uid: string; name: string; kind?: string; class?: string; sheet?: string }[];
 };
 
 export async function getPlant(): Promise<PlantData> {
@@ -43,8 +44,11 @@ export async function exportDexpi(url: string): Promise<{ ok: boolean; notes: st
   }
 }
 
+/** A review change made in the viewer: confirm, fix, mark-area, unmark-area, add-item, insert-in-line. */
+export const change = (body: Record<string, unknown>) => post("/api/change", body);
 export const undo = () => post("/api/undo", {});
-export const revise = (description: string) => post("/api/revise", { description });
+/** Save the changes as the next revision. New errors refuse the save (`new_errors`) unless `accept` gives a reason. */
+export const revise = (description: string, accept = "") => post("/api/revise", { description, accept });
 
 export type AskHandlers = { progress(text: string): void; done(text: string): void; error(msg: string): void; conflict(msg: string): void };
 
@@ -84,4 +88,8 @@ export async function ask(text: string, selection: string[], h: AskHandlers): Pr
 export function onPlantChanged(cb: () => void): void {
   const es = new EventSource("/api/events");
   es.addEventListener("plant-changed", cb);
+}
+
+export async function setStatus(body: { sheet: string; rev: string; status: string; by: string; date?: string; installed_by?: string }) {
+  return post("/api/set-status", body);
 }

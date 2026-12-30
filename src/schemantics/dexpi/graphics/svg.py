@@ -22,10 +22,14 @@ def _owner_map(root, sheet: dict) -> dict[str, str]:
         from .fresh import fresh_object_ids
 
         out.update(fresh_object_ids(sheet))
+    from ..ids import mint_dexpi_id
+
     for t in ("items", "lines", "connectors"):
         for o in sheet.get(t) or []:
             if o.get("dexpi_id"):
                 out[o["dexpi_id"]] = o["uid"]
+            elif t == "items" and o.get("class"):  # added in a change: the export mints its id the same way
+                out[mint_dexpi_id(o["class"], o["uid"])] = o["uid"]
             for n in o.get("nozzles") or []:
                 if n.get("dexpi_id"):
                     out[n["dexpi_id"]] = o["uid"]

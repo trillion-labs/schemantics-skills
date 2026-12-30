@@ -1,15 +1,29 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="Schemantics: change P&IDs in plain words" src="docs/assets/banner-light.svg" width="100%">
+</picture>
+
 # schemantics-skills
+
+[![Try it: schemantics.ai](docs/assets/try-schemantics.svg)](https://schemantics.ai/console?utm_source=github&utm_medium=readme&utm_campaign=schemantics-skills&utm_content=try-it)
 
 A Claude Code plugin for version control and visualisation of MOC (management of change) on P&IDs.
 
 Load a P&ID from a DEXPI 2.0.1 file or a scanned drawing, change it by telling Claude what you want, save numbered revisions, review every change on the drawing, in 3D and in the engineering lists, and export valid DEXPI.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/viewer-dark.png">
+  <img alt="The Schemantics viewer: a new valve V-120 marked in red on the drawing, with the list of changes and the revision table beside it" src="docs/assets/viewer-light.png" width="100%">
+</picture>
+
+<sub>A new valve, V-120, marked in red before it is saved as Rev 1. Drawing: DEXPI reference P&ID, © DEXPI Initiative, CC BY 4.0.</sub>
 
 ## What you get
 
 - **Import:** DEXPI 2.0.1 XML (graphics kept as drawn), or PDFs and scans read by Claude.
 - **Safe changes:** Claude edits the plant only through checked commands (insert a valve, add an instrument, draw a trip signal, retag, move, remove). Every change is validated before it is saved, and can be discarded.
 - **Revisions:** Rev 0, 1, 2… per drawing, each with a description. Click a revision to see what it changed.
-- **Viewer:** the drawing with revision clouds, Topology and Plant 3D views, and the line list, instrument index, valve list and cause and effect, with every changed row marked. A chat box sends change requests to your own Claude Code.
+- **Viewer:** the drawing with changes marked in red, Topology and Plant 3D views, and the line list, instrument index, valve list and cause and effect, with every changed row marked. A chat box sends change requests to your own Claude Code.
 - **Export:** DEXPI 2.0.1, checked against the official schema; an unchanged drawing exports byte for byte as it came in.
 
 Everything runs on your computer. No API keys: the chat box uses your own Claude Code sign-in.
@@ -46,7 +60,7 @@ schemantics import-dexpi examples/dexpi-reference-pid.xml --unit area-47 --root 
 schemantics view --root demo-plant
 ```
 
-Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the cloud on the drawing, and click **Save as revision**.
+Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Review the change, marked in red on the drawing, and click **Save as revision**.
 
 ## Skills
 
@@ -58,7 +72,7 @@ Then, in the viewer's chat box: "Insert a ball valve V-120 after HV4750.01". Rev
 
 ## Status
 
-Early version. DEXPI 1.3/1.4 import and re-importing a newer issue of an existing drawing are not supported yet.
+Early version ([what's new](CHANGELOG.md)). DEXPI 1.3/1.4 import and re-importing a newer issue of an existing drawing are not supported yet.
 
 ## Licence
 

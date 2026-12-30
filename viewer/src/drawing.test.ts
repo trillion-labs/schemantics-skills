@@ -1,24 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedUids, cloudPath, clusters, selectionFromClick } from "./drawing";
-
-function pathPoints(d: string): [number, number][] {
-  return [...d.matchAll(/(?:M|\s)(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
-}
-
-describe("cloudPath", () => {
-  it("is a closed path enclosing the padded box", () => {
-    const d = cloudPath({ x0: 100, y0: 50, x1: 160, y1: 80 }, 10);
-    expect(d.startsWith("M")).toBe(true);
-    expect(d.trim().endsWith("Z")).toBe(true);
-    const pts = pathPoints(d);
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    expect(Math.min(...xs)).toBeLessThanOrEqual(90);
-    expect(Math.max(...xs)).toBeGreaterThanOrEqual(170);
-    expect(Math.min(...ys)).toBeLessThanOrEqual(40);
-    expect(Math.max(...ys)).toBeGreaterThanOrEqual(90);
-    expect(d).toContain(" A");
-  });
-});
+import { changedUids, clusters, selectionFromClick } from "./drawing";
 
 describe("clusters", () => {
   it("merges nearby boxes and keeps far ones apart", () => {
@@ -38,7 +19,7 @@ describe("selectionFromClick", () => {
 });
 
 describe("changedUids", () => {
-  it("does not cloud a whole pipe when its only change is an inserted item", () => {
+  it("does not mark a whole pipe when its only change is an inserted item", () => {
     const s = changedUids({ added: { items: [{ uid: "V" }] }, changed: [{ uid: "L", type: "line", fields: { path: [["A"], ["A", "V"]] } }], removed: {} });
     expect([...s]).toEqual(["V"]);
   });
@@ -62,5 +43,33 @@ describe("zoomToBox", () => {
   });
   it("never zooms past the maximum for tiny items", () => {
     expect(zoomToBox({ x0: 10, y0: 10, x1: 10.1, y1: 10.1 }, 800, 600).k).toBe(8);
+  });
+});
+
+import { diffForSheet } from "./drawing";
+
+describe("diffForSheet", () => {
+  // Real-sheet benchmark: with unsaved changes on one sheet, another sheet showed them as its own "Rev 2 (unsaved)".
+  const sheetA = { items: [{ uid: "A1" }, { uid: "V9" }], lines: [{ uid: "LA" }], signals: [{ uid: "SA" }] };
+  const diff = {
+    added: { items: [{ uid: "V9" }, { uid: "B7" }], signals: [{ uid: "SA" }] },
+    changed: [{ uid: "LA", type: "line", fields: { path: [[], ["V9"]] } }, { uid: "LB", type: "line", fields: { path: [[], ["B7"]] } }],
+    removed: { items: [{ uid: "OLD_A" }, { uid: "OLD_B" }] },
+  };
+  const removedSheet = { OLD_A: "sheetA", OLD_B: "sheetB" };
+
+  it("keeps only what is on this sheet", () => {
+    const d = diffForSheet(diff, sheetA, "sheetA", removedSheet);
+    expect(d.added.items.map((o: any) => o.uid)).toEqual(["V9"]);
+    expect(d.added.signals.map((o: any) => o.uid)).toEqual(["SA"]);
+    expect(d.changed.map((c: any) => c.uid)).toEqual(["LA"]);
+    expect(d.removed.items.map((o: any) => o.uid)).toEqual(["OLD_A"]);
+  });
+
+  it("a sheet with nothing changed gets an empty diff", () => {
+    const d = diffForSheet(diff, { items: [{ uid: "Z" }] }, "sheetC", removedSheet);
+    expect(Object.values(d.added).flat()).toEqual([]);
+    expect(d.changed).toEqual([]);
+    expect(Object.values(d.removed).flat()).toEqual([]);
   });
 });

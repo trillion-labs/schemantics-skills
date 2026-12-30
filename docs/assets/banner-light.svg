@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Schemantics: change P&amp;IDs in plain words">
+  <title>Schemantics: change P&amp;IDs in plain words</title>
+  <clipPath id="c"><rect width="1280" height="320" rx="20"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="1280" height="320" fill="#f3f1ea"/>
+    <path d="M0 64H1280M0 128H1280M0 192H1280M0 256H1280M64 0V320M128 0V320M192 0V320M256 0V320M320 0V320M384 0V320M448 0V320M512 0V320M576 0V320M640 0V320M704 0V320M768 0V320M832 0V320M896 0V320M960 0V320M1024 0V320M1088 0V320M1152 0V320M1216 0V320" stroke="#15171c" stroke-opacity=".07" stroke-width="1"/>
+  </g>
+  <g font-family="Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+    <rect x="64" y="60" width="44" height="44" rx="10" fill="#15171c"/>
+    <text x="86" y="91" text-anchor="middle" font-size="27" font-weight="600" fill="#dcf794">S</text>
+    <text x="122" y="91" font-size="26" font-weight="500" fill="#15171c">Schemantics</text>
+    <text x="64" y="178" font-size="52" font-weight="600" fill="#15171c" letter-spacing="-1">Change P&amp;IDs in plain words.</text>
+    <text x="64" y="230" font-size="24" fill="#646a75">Checked edits, numbered revisions, valid DEXPI 2.0.1. Runs in Claude Code.</text>
+  </g>
+  <g transform="translate(900 96)" fill="none" stroke-width="3" stroke-linejoin="round">
+    <g stroke="#15171c">
+      <path d="M0 96H96M176 96H232M296 96H340"/>
+      <path d="M136 56V40M118 40H154"/>
+      <path d="M232 64H296V128H232Z"/>
+      <circle cx="264" cy="20" r="24"/>
+      <path d="M264 44V64" stroke-dasharray="5 5"/>
+    </g>
+    <rect x="96" y="56" width="80" height="80" rx="16" fill="#dcf794" stroke="none"/>
+    <path d="M108 74L136 96L108 118Z M164 74L136 96L164 118Z M136 96V56" stroke="#15171c"/>
+  </g>
+  <g font-family="Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" font-weight="500" fill="#15171c" text-anchor="middle">
+    <text x="1164" y="114">PT</text>
+    <text x="1164" y="129" font-weight="400">120</text>
+    <text x="1036" y="262">V-120</text>
+  </g>
+</svg>

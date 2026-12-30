@@ -8,10 +8,12 @@ from pathlib import Path
 import yaml
 
 from ..cli import register
+from ..model.repo import unsaved_sheets
 from ..dexpi.overlay import ExportInvalid, export_sheet
-from ..dexpi.project import WrongDexpiVersion, project
+from ..dexpi.project import NotDrawable, WrongDexpiVersion, check_drawable, check_version, project
 from ..dexpi.xml import data_str, parse
 from ..model.changeset import ChangeSet
+from ..model.line_numbers import fill_from_numbers
 from ..model.lock import plant_lock
 from ..model.paths import inside_plant
 from ..model.plant import Plant, UnknownRef, dump_yaml, normalize_tag
@@ -57,9 +59,11 @@ class DrawingExists(Exception):
 
 def import_dexpi(root: Path, data: bytes, *, unit: str, drawing: str | None = None, stem: str = "drawing") -> dict:
     """Import one DEXPI 2.0.1 file as Rev 0 of a new drawing. Shared by the CLI and the viewer.
-    Raises WrongDexpiVersion, lxml XMLSyntaxError (not XML) or DrawingExists; writes nothing in those cases."""
+    Raises WrongDexpiVersion, NotDrawable, lxml XMLSyntaxError (not XML) or DrawingExists; writes nothing then."""
     root = Path(root)
     xml = parse(data)
+    check_version(xml)
+    check_drawable(xml)
     meta = next((o for o in xml.iter("Object") if o.get("type") == "Plant/Diagram.PlantMetaData"), None)
     drawing = (drawing or "").strip() or (data_str(meta, "DrawingNumber") if meta is not None else None) or stem
     uid_unit = unit_id(unit)
@@ -70,6 +74,7 @@ def import_dexpi(root: Path, data: bytes, *, unit: str, drawing: str | None = No
         index = yaml.safe_load((root / "plant.yaml").read_text())
         if import_clash(root, index, [rel_sheet], [drawing]):
             raise DrawingExists(drawing)
+        fill_from_numbers(sheet, index)
         units = index.setdefault("units", [])
         entry = next((u for u in units if u["id"] == uid_unit), None)
         if entry is None:
@@ -91,7 +96,7 @@ def cmd_import(args) -> int:
     src = Path(args.file)
     try:
         done = import_dexpi(Path(args.root), src.read_bytes(), unit=args.unit, drawing=args.drawing, stem=src.stem)
-    except WrongDexpiVersion as e:
+    except (WrongDexpiVersion, NotDrawable) as e:
         print(str(e))
         return 1
     except DrawingExists as e:
@@ -121,10 +126,16 @@ def _cfg_export(p):
         default="dexpi",
         help="dexpi: DEXPI 2.0.1 XML; plantfile: Schemantics plant.yaml (plantfile/0.1)",
     )
+    p.add_argument("--as-built", action="store_true", help="export the as-built revision (installed and verified)")
     p.add_argument("--root", default=".")
 
 
-def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
+RECORDED = ("status", "approvals", "installed_date", "installed_by", "verified_by")
+
+
+def _plantfile_header(plant: Plant, sheet: dict, record: dict, unsaved: bool) -> tuple[dict, dict]:
+    """The plant and revision blocks. `record` is the revision as it stands now: its status, approver and verifier are
+    recorded after it was saved, so the saved sheet doesn't hold them. Unsaved changes were approved by no one."""
     revs = sheet["sheet"].get("revisions") or [{"rev": "0", "date": ""}]
     last = revs[-1]
     number = int(last["rev"]) if str(last["rev"]).isdigit() else len(revs) - 1
@@ -137,8 +148,27 @@ def _plantfile_header(plant: Plant, sheet: dict) -> tuple[dict, dict]:
             "parent": number - 1 if number > 0 else None,
             "mode": "replace",
             "created_at": f"{last['date']}T00:00:00+00:00" if last.get("date") else None,
+            **({"status": "unsaved"} if unsaved else {k: record[k] for k in RECORDED if record.get(k)}),
         },
     )
+
+
+def revision_line(rev: dict, unsaved: bool = False) -> str:
+    """One line for the export report: which revision, its status, and who approved, installed and verified it."""
+    if unsaved:
+        return say("revision_unsaved", rev=rev["rev"])
+    parts = [f"revision {rev['rev']}: {rev.get('status', '')}"]
+    for a in rev.get("approvals") or []:
+        parts.append(f"approved by {a['by']} on {a['date']}")
+    if rev.get("installed_date"):
+        who = f" by {rev['installed_by']}" if rev.get("installed_by") else ""
+        parts.append(f"installed {rev['installed_date']}{who}")
+    if rev.get("verified_by"):
+        parts.append(f"verified by {rev['verified_by']}")
+    if accepted := rev.get("accepted_errors"):
+        n = len(accepted["errors"])
+        parts.append(say("accepted_errors", n=n, errors="error" if n == 1 else "errors", reason=accepted["reason"]))
+    return "; ".join(parts)
 
 
 def _statuses(sheet: dict) -> dict[str, str]:
@@ -177,6 +207,20 @@ def cmd_export(args) -> int:
     plant = Plant.load(root)
     rel = find_sheet(plant, args.sheet)
     sheet = plant.sheets[rel]
+    record = (sheet["sheet"].get("revisions") or [{}])[-1]
+    unsaved = rel in unsaved_sheets(root)
+    if args.as_built:
+        built = [r for r in sheet["sheet"].get("revisions") or [] if r.get("status") == "as-built"]
+        if not built:
+            print(say("no_as_built", sheet=sheet["sheet"]["drawing_number"]))
+            return 1
+        record = built[-1]
+        if record is not sheet["sheet"]["revisions"][-1] or unsaved:
+            from ..model.diff import load_at_ref
+            from ..model.repo import rev_tag
+
+            sheet = load_at_ref(root, rev_tag(sheet["sheet"]["drawing_number"], record["rev"])).sheets[rel]
+            unsaved = False
     src_rel = sheet["sheet"]["source"].get("file") if sheet["sheet"]["source"]["kind"] == "dexpi" else None
     source = (root / src_rel).read_bytes() if src_rel else None
     try:
@@ -187,9 +231,9 @@ def cmd_export(args) -> int:
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     drawing = sheet["sheet"]["drawing_number"]
     if args.format == "plantfile":
-        from ..plantfile import dump_plantfile, to_plantfile
+        from ..plantfile import drop_rejected, dump_plantfile, to_plantfile
 
-        plant_info, revision = _plantfile_header(plant, sheet)
+        plant_info, revision = _plantfile_header(plant, sheet, record, unsaved)
         pf = to_plantfile(
             result.xml,
             doc_name=f"{slug(drawing).upper()}.dexpi.xml",
@@ -197,11 +241,23 @@ def cmd_export(args) -> int:
             revision=revision,
             statuses=_statuses(sheet),
         )
+        left_out, connections = drop_rejected(pf)
+        if left_out:
+            note = say(
+                "rejected_left_out",
+                n=len(left_out),
+                items=", ".join(map(normalize_tag, left_out)),
+                connections=connections,
+            )
+            result.report.append(note)
         Path(args.output).write_text(dump_plantfile(pf))
         print(say("exported_plantfile", sheet=drawing, file=args.output))
     else:
         Path(args.output).write_bytes(result.xml)
         print(say("exported", sheet=drawing, file=args.output))
+    if record.get("rev") is not None:  # which revision this is, and who approved and verified it (not a warning)
+        line = revision_line(record, unsaved)
+        print("  " + line[:1].upper() + line[1:])
     for line in result.report:
         print("  note:", line)
     return 0

@@ -92,6 +92,7 @@ Use one of these for an item's `kind`. Each maps to a DEXPI 2.0.1 class. If noth
 | `strainer` | Strainer |
 | `filter` | UnclassifiedPipingComponent |
 | `reducer` | PipeReducer |
+| `spec_break` | PropertyBreak |
 | `blind` | BlindFlange |
 | `spectacle_blind` | LineBlind |
 | `flexible_hose` | Hose |

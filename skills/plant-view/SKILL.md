@@ -1,6 +1,6 @@
 ---
 name: plant-view
-description: Open the schemantics plant viewer in the browser: the P&ID drawing with revision clouds around changes, the revision list, DEXPI export, and a chat box that sends change requests to Claude. Use when the user wants to see, review or work on a plant's drawings visually.
+description: Open the schemantics plant viewer in the browser: the P&ID drawing with changes marked in red and a revision triangle, the revision list, DEXPI export, and a chat box that sends change requests to Claude. Use when the user wants to see, review or work on a plant's drawings visually.
 ---
 
 # Open the plant viewer

@@ -28,8 +28,9 @@ from .dexpi.graphics.svg import render_svg
 from .dexpi.overlay import ExportInvalid, export_sheet
 from .errors import plain_message
 from .model.diff import diff_worktree, load_at_ref
+from .model.names import labels
 from .model.plant import Plant
-from .model.repo import NothingToUndo, revise, undo, unsaved_sheets
+from .model.repo import NewErrors, NothingToUndo, revise, undo, unsaved_sheets
 from .strings import say
 
 
@@ -147,16 +148,24 @@ def plant_data(root: Path) -> dict:
         diff = diff_worktree(root)
     except Exception:
         diff = {"added": {}, "removed": {}, "changed": []}
-    names, removed = {}, []
+    names, removed, removed_from = labels(plant), [], {}
     if any(diff["removed"].values()):
-        old = load_at_ref(root, "HEAD").by_uid()
+        last = load_at_ref(root, "HEAD")
+        old, names = last.by_uid(), {**labels(last), **names}
+        sheet_of_file = {s["file"]: uid for uid, s in sheets.items()}
         for lst in diff["removed"].values():
             for o in lst:
-                obj = old.get(o["uid"], (None, None, {}))[2]
-                names[o["uid"]] = obj.get("tag") or obj.get("line_number") or obj.get("class") or o["uid"]
+                rel, _, obj = old.get(o["uid"], (None, None, {}))
+                removed_from[o["uid"]] = sheet_of_file.get(rel)
                 if obj.get("kind"):
                     removed.append(
-                        {"uid": o["uid"], "name": names[o["uid"]], "kind": obj["kind"], "class": obj["class"]}
+                        {
+                            "uid": o["uid"],
+                            "name": names[o["uid"]],
+                            "kind": obj["kind"],
+                            "class": obj["class"],
+                            "sheet": sheet_of_file.get(rel),
+                        }
                     )
     return {
         "name": (plant.index.get("plant") or {}).get("name", ""),
@@ -166,7 +175,8 @@ def plant_data(root: Path) -> dict:
         "diff": diff,
         "drawings": drawings,
         "names": names,
-        "removed": removed,
+        "removed": removed,  # items only: the views draw these
+        "removed_from": removed_from,  # everything removed -> the sheet it was on
         "unsaved": [
             plant.sheets[rel]["sheet"]["drawing_number"] for rel in unsaved_sheets(root) if rel in plant.sheets
         ],
@@ -200,7 +210,8 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
     i = revs.index(rev)
     previous = revs[i - 1] if i > 0 else None
     before = at(rev_tag(sheet_now["drawing_number"], previous)) if previous else None
-    diff = diff_plants(Plant(index={}, sheets={rel: (before or (sheet,))[0]}), Plant(index={}, sheets={rel: sheet}))
+    old_plant, new_plant = Plant(index={}, sheets={rel: (before or (sheet,))[0]}), Plant(index={}, sheets={rel: sheet})
+    diff = diff_plants(old_plant, new_plant)
     removed = []
     if before:
         old = {o["uid"]: o for o in before[0].get("items") or []}
@@ -229,9 +240,64 @@ def revision_data(root: Path, sheet_uid: str, rev: str) -> dict | None:
         "status": entry.get("status"),
         "svg": render_svg(xml, sheet),
         "diff": diff,
+        "names": {**labels(old_plant), **labels(new_plant)},
         "removed": removed,
         "sheet": sheet,  # the 3D views draw the revision's own plant data
     }
+
+
+def review_change(root: Path, body: dict) -> str:
+    """Run one review operation sent by the viewer: confirm, fix, mark-area, unmark-area, add-item, insert-in-line."""
+    from .change import ops
+
+    op = body.get("op")
+    by = str(body.get("by") or "").strip()
+
+    def drawing() -> str | None:
+        uid = body.get("sheet")
+        if not uid:
+            return None
+        for s in Plant.load(root).sheets.values():
+            if s["sheet"]["uid"] == uid:
+                return s["sheet"]["drawing_number"]
+        raise ops.ChangeRefused("that drawing is no longer in this plant")
+
+    def box() -> str:
+        b = body.get("bbox")
+        if not (isinstance(b, list) and len(b) == 4 and all(isinstance(v, (int, float)) for v in b)):
+            raise ops.ChangeRefused("draw a box on the drawing first")
+        return ",".join(str(v) for v in b)
+
+    if op == "confirm":
+        return ops.confirm(root, refs=[str(r) for r in body.get("refs") or []], by=by)
+    if op == "fix":
+        if not by:
+            raise ops.ChangeRefused("say who confirms it: enter your name")
+        ref = str(body.get("ref") or "")
+        ops.set_attribute(root, ref=ref, key="tag", value=str(body.get("tag") or "").strip())
+        return ops.confirm(root, refs=[ref], by=by)
+    if op == "mark-area":
+        state = body.get("state")
+        if state not in ("reviewed", "unreadable"):
+            raise ops.ChangeRefused("mark the area reviewed or unreadable")
+        return ops.mark_area(root, bbox=box(), state=state, by=by, note=body.get("note") or None, sheet=drawing())
+    if op == "unmark-area":
+        return ops.unmark_area(root, uid=str(body.get("uid") or ""))
+    if op == "add-item":
+        kind = body.get("kind")
+        if kind not in ("instrument", "equipment"):
+            raise ops.ChangeRefused("add an instrument or equipment here; a valve goes on its pipe")
+        ops.add_item(
+            root, cls=str(body.get("cls") or ""), kind=kind, tag=body.get("tag") or None, bbox=box(), sheet=drawing()
+        )
+        return f"added {body.get('tag') or 'the item'}"
+    if op == "insert-in-line":
+        ops.insert_in_line(
+            root, line=str(body.get("line") or ""), after=None, cls=str(body.get("cls") or ""),
+            tag=body.get("tag") or None, bbox=box(),
+        )  # fmt: skip
+        return f"added {body.get('tag') or 'the valve'}"
+    raise ops.ChangeRefused("the viewer can't make that change")
 
 
 def _plant_mtimes(root: Path) -> tuple:
@@ -378,6 +444,20 @@ def _handler(srv_ref: list[Server]):
             body = self._body()
             if path == "/api/ask":
                 return self._ask(body)
+            if path == "/api/set-status":
+                if not self.srv.busy.acquire(blocking=False):
+                    return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+                try:
+                    return self._set_status(body)
+                finally:
+                    self.srv.busy.release()
+            if path == "/api/change":
+                if not self.srv.busy.acquire(blocking=False):
+                    return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
+                try:
+                    return self._change(body)
+                finally:
+                    self.srv.busy.release()
             if path in ("/api/undo", "/api/revise"):
                 if not self.srv.busy.acquire(blocking=False):
                     return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
@@ -402,7 +482,7 @@ def _handler(srv_ref: list[Server]):
                 return self._json({"message": say("busy")}, HTTPStatus.CONFLICT)
             try:
                 from .commands.dexpi_cmds import DrawingExists, import_dexpi
-                from .dexpi.project import WrongDexpiVersion
+                from .dexpi.project import NotDrawable, WrongDexpiVersion
 
                 try:
                     done = import_dexpi(
@@ -414,7 +494,7 @@ def _handler(srv_ref: list[Server]):
                     )
                 except DrawingExists as e:
                     return self._json({"message": say("drawing_exists", sheet=e.drawing)}, HTTPStatus.CONFLICT)
-                except WrongDexpiVersion as e:
+                except (WrongDexpiVersion, NotDrawable) as e:
                     return self._json({"message": str(e)}, HTTPStatus.UNPROCESSABLE_ENTITY)
                 except Exception as e:
                     status = (
@@ -561,10 +641,41 @@ def _handler(srv_ref: list[Server]):
             desc = (body.get("description") or "").strip() or "Change"
             names = {rel: s["sheet"]["drawing_number"] for rel, s in Plant.load(root).sheets.items()}
             try:
-                revs = revise(root, sheets, desc)
+                revs = revise(root, sheets, desc, accept=str(body.get("accept") or ""))
+            except NewErrors as e:
+                return self._json({"message": plain_message(e), "new_errors": e.errors}, HTTPStatus.CONFLICT)
             except Exception as e:  # review I8/I9: always answer with a sentence
                 return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
             self._json({"revisions": {names.get(rel, rel): rev for rel, rev in revs.items()}})
+
+        def _change(self, body: dict) -> None:
+            """The viewer's review tools. Each runs the same change operation the command line does."""
+            try:
+                message = review_change(self.srv.root, body)
+            except Exception as e:  # always answer with a sentence
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
+            self._json({"message": message})
+
+        def _set_status(self, body: dict) -> None:
+            from .model.repo import StatusRefused, set_status
+
+            try:
+                rev = set_status(
+                    self.srv.root,
+                    str(body.get("sheet") or ""),
+                    str(body.get("rev") or ""),
+                    str(body.get("status") or ""),
+                    by=str(body.get("by") or ""),
+                    date=body.get("date") or None,
+                    installed_by=body.get("installed_by") or None,
+                    note=body.get("note") or None,
+                    reopen=body.get("reopen") or None,
+                )
+            except StatusRefused as e:
+                return self._json({"message": str(e)}, HTTPStatus.CONFLICT)
+            except Exception as e:  # always answer with a sentence
+                return self._json({"message": plain_message(e)}, HTTPStatus.CONFLICT)
+            self._json({"rev": rev["rev"], "status": rev["status"]})
 
         def _ask(self, body: dict) -> None:
             if not self.srv.busy.acquire(blocking=False):

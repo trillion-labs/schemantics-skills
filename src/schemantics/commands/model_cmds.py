@@ -34,17 +34,18 @@ def _cfg_diff(p):
     p.add_argument("--worktree", action="store_true", help="changes since the last saved revision")
     p.add_argument("--base-dir")
     p.add_argument("--head-dir")
+    p.add_argument("--layout-free", action="store_true", help="leave out moved items, redrawn routes and drawing files")
 
 
 @register("diff", _cfg_diff)
 def cmd_diff(args) -> int:
-    root = Path(args.root)
+    root, layout = Path(args.root), not args.layout_free
     if args.base_dir and args.head_dir:
-        d = diff_plants(Plant.load(Path(args.base_dir)), Plant.load(Path(args.head_dir)))
+        d = diff_plants(Plant.load(Path(args.base_dir)), Plant.load(Path(args.head_dir)), layout)
     elif args.worktree or not args.refs:
-        d = diff_worktree(root)
+        d = diff_worktree(root, layout)
     else:
         base, head = (args.refs + ["HEAD"])[:2]
-        d = diff_plants(load_at_ref(root, base), load_at_ref(root, head))
+        d = diff_plants(load_at_ref(root, base), load_at_ref(root, head), layout)
     print(json.dumps(d, indent=1))
     return 0

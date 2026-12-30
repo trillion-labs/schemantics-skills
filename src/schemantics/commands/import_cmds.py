@@ -10,6 +10,7 @@ import yaml
 from ..cli import register
 from ..importers.pidkg import ImportEmpty, from_pidkg
 from ..model.changeset import ChangeSet
+from ..model.line_numbers import fill_from_numbers
 from ..model.lock import plant_lock
 from ..model.plant import dump_yaml
 from ..model.repo import record_revision
@@ -66,7 +67,11 @@ def cmd_import_pidkg(args) -> int:
             routes_file = work / "routes" / page_file.name
             routes = json.loads(routes_file.read_text()).get("routes") if routes_file.exists() else None
             number = drawing.stem if len(pages) == 1 else f"{drawing.stem}-{extraction.get('page', 1)}"
-            sheet = from_pidkg(graph, extraction, drawing_rel=drawing_rel, routes=routes, default_number=number)
+            markups_file = work / "pages" / f"page_{extraction.get('page', 1):02d}" / "markups.json"
+            markups = json.loads(markups_file.read_text()).get("areas") if markups_file.exists() else None
+            sheet = from_pidkg(
+                graph, extraction, drawing_rel=drawing_rel, routes=routes, default_number=number, markups=markups
+            )
             sheets[f"units/{unit_id(args.unit)}/{slug(sheet['sheet']['drawing_number'])}.plant.yaml"] = sheet
     except ImportEmpty as e:
         print(say("import_empty", reason=str(e)))
@@ -88,6 +93,8 @@ def cmd_import_pidkg(args) -> int:
         if entry is None:
             entry = {"id": unit, "name": args.unit, "sheets": []}
             index["units"].append(entry)
+        for sheet in sheets.values():
+            fill_from_numbers(sheet, index)
         for rel in sheets:
             if rel not in entry["sheets"]:
                 entry["sheets"].append(rel)
