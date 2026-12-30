@@ -91,6 +91,7 @@ def remove_from_pipe(root, item_id: str) -> bool:
     for prop in ends:
         _point_to(keep, prop, refs(drop, prop))
     was_drawn, still_drawn = _join_drawn(root, nodes, keep)
+    _keep_drawn_with(root, drop.get("id"), keep.get("id"))
     delete(root, item_id, drop.get("id"))
     return still_drawn or not was_drawn
 
@@ -121,7 +122,26 @@ def _join_drawn(root, nodes: set[str], pipe) -> tuple[bool, bool]:
     _point_to(line, "Source", source)
     _point_to(line, "Target", target)
     _set_corners(line, points)
+    if before is not None and after is not None:
+        _detach(after)
     return True, True
+
+
+def _keep_drawn_with(root, dropped: str, kept: str) -> None:
+    """Whatever else was drawn with the dropped pipe (its open end, symbols on it) now belongs to the kept one."""
+    groups = [o for o in root.iter("Object") if o.get("type") == "Core/Diagram.RepresentationGroup"]
+    old = [g for g in groups if refs(g, "Represents") == [dropped]]
+    new = next((g for g in groups if refs(g, "Represents") == [kept]), None)
+    if new is None:
+        for g in old:
+            _point_to(g, "Represents", [kept])
+        return
+    for holder in [h for g in old for h in g.findall("Components")]:
+        into = new.find(f"Components[@property='{holder.get('property')}']")
+        if into is None:
+            into = etree.Element("Components", property=holder.get("property"))
+            new.insert(0, into)
+        into.extend(list(holder))
 
 
 def _placed(at: dict, nodes: list[str]) -> list[str]:
