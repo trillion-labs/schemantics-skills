@@ -159,10 +159,11 @@ def kind_of(obj) -> str:
 LABEL_SIZE = 7.0
 
 
-def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None:
-    """Tags for a sheet drawn by export_fresh (its symbols carry no text). Instrument bubbles show their letters and
-    number inside, as on a P&ID; other tags go beside their symbol, in the first spot that touches no other label
-    or symbol (below, above, right, left)."""
+def tag_labels(geo: Sheet, owners: dict, sheet: dict, xy) -> list[dict]:
+    """Where to put each tag on a sheet drawn by export_fresh (its symbols carry no text), in the units `xy` returns.
+    Instrument bubbles show their letters and number inside, as on a P&ID (`part` letters / number); other tags go
+    beside their symbol, in the first spot that touches no other label or symbol (below, above, right, left).
+    Shared by the SVG and DXF writers."""
     items = {i["uid"]: i for i in sheet.get("items") or []}
     boxes: dict[str, list[float]] = {}
     for p in geo.primitives:
@@ -174,15 +175,10 @@ def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None
             b = boxes.setdefault(uid, [x, y, x, y])
             b[0], b[1], b[2], b[3] = min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)
     taken = list(boxes.values())
+    out: list[dict] = []
 
     def free(b) -> bool:
         return not any(b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3] for o in taken)
-
-    def text(uid, x, y, size, value) -> None:
-        groups.setdefault(uid, []).append(
-            f'<text x="{_fmt(x)}" y="{_fmt(y)}" font-size="{_fmt(size)}" text-anchor="middle" '
-            f'dominant-baseline="central">{escape(value)}</text>'
-        )
 
     for uid, b in boxes.items():
         tag = items[uid].get("tag")
@@ -193,8 +189,8 @@ def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None
         if items[uid]["kind"] == "instrument" and m and w > 0:
             letters, number = m.groups()
             size = min(w * 0.9 / (max(len(letters), len(number)) * 0.6), h * 0.32)
-            text(uid, cx, cy - h * 0.18, size, letters)
-            text(uid, cx, cy + h * 0.2, size, number)
+            out.append({"uid": uid, "x": cx, "y": cy - h * 0.18, "size": size, "text": letters, "part": "letters"})
+            out.append({"uid": uid, "x": cx, "y": cy + h * 0.2, "size": size, "text": number, "part": "number"})
             continue
         size = LABEL_SIZE
         tw, gap = len(tag) * size * 0.6, 2.0
@@ -208,4 +204,13 @@ def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None
             if free(lb):
                 break
         taken.append(lb)
-        text(uid, x, y, size, tag)
+        out.append({"uid": uid, "x": x, "y": y, "size": size, "text": tag, "part": "tag"})
+    return out
+
+
+def _tag_labels(geo: Sheet, owners: dict, sheet: dict, xy, groups: dict) -> None:
+    for lb in tag_labels(geo, owners, sheet, xy):
+        groups.setdefault(lb["uid"], []).append(
+            f'<text x="{_fmt(lb["x"])}" y="{_fmt(lb["y"])}" font-size="{_fmt(lb["size"])}" text-anchor="middle" '
+            f'dominant-baseline="central">{escape(lb["text"])}</text>'
+        )
